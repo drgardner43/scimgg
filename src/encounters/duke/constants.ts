@@ -4,12 +4,12 @@ export const DUKE_ORB_NPC_ID = 11708;
 // https://www.youtube.com/watch?v=YwYTtOvnuck&t=116s
 export const DUKE_BILE_POOL_LOC_ID = 30032;
 
-export const DUKE_FIRST_ATTACK_DELAY_TICKS = 5;
 // https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Awakened_mode
 export const DUKE_POISON_TOLERANCE = 370;
-// Regular-mode feed captures: 20261126-235612-Duke-Sucellus.jsonl:6500, :6533 and :6568.
+// Opener observations in the Duke facts spec (A1:t8–16 and A6:t730–738).
 export const DUKE_POISON_PER_DOSE = 125;
 export const DUKE_WAKE_AFTER_FEED_TICKS = 1;
+export const DUKE_FIRST_ATTACK_DELAY_TICKS = 5;
 // 20261126-232238-Duke.jsonl:4330–4432 and 20261127-005253-Duke-Sucellus_2.jsonl:12874–12983.
 // The arrival delay includes the windup in both phases.
 export const DUKE_MAGIC_FLIGHT_TICKS = 4;

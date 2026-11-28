@@ -23,7 +23,6 @@ import { SPELL_VISUALS } from '../src/data/spellVisuals';
 import { PLAYER_ANIMATION_SEQ_IDS } from '../src/data/weaponAnimations';
 import { getMeleeSweep, HANDWRITTEN_WEAPON_COMBAT_VISUALS } from '../src/data/weaponCombatVisuals';
 import { WEAPON_ANIMATION_SETS, WEAPON_COMBAT_VISUALS } from '../src/data/weaponCombatVisuals.generated';
-import { DUKE_GAZE_OVERLAY } from '../src/encounters/duke/constants';
 import { LOBBY_BOSS_NPCS, LOBBY_PORTALS } from '../src/encounters/lobby/metadata';
 import { ENCOUNTER_CORE_MODULES } from '../src/encounters/modules';
 import {
@@ -132,8 +131,6 @@ export function collectCacheRoots(usage?: CacheUsage): CacheRoots {
     }
   }
   for (const id of PLAYER_ANIMATION_SEQ_IDS) add(roots.seqs, id, 'PLAYER_ANIMATION_SEQ_IDS');
-  add(roots.models, DUKE_GAZE_OVERLAY.modelId, 'Duke Freezing Gaze overlay');
-  for (const id of DUKE_GAZE_OVERLAY.sequenceIds) add(roots.seqs, id, 'Duke Freezing Gaze overlay');
 
   // Equipment and items.
   const catalog = getEquipmentCatalog();
@@ -163,6 +160,11 @@ export function collectCacheRoots(usage?: CacheUsage): CacheRoots {
     if (primary) add(roots.npcs, primary.npcTypeId, `${kind} render config primaryNpc`);
     for (const npc of config.preloadNpcTypes ?? []) {
       add(roots.npcs, npc.npcTypeId, `${kind} render config preloadNpcTypes`);
+    }
+    for (const { modelId, sequenceIds } of config.animatedModels ?? []) {
+      const label = `${kind} render config animated model ${modelId}`;
+      add(roots.models, modelId, label);
+      for (const id of sequenceIds) add(roots.seqs, id, label);
     }
   }
   for (const [seqId, label] of collectDeclaredNpcSeqIds()) add(roots.seqs, seqId, label);

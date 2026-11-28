@@ -364,8 +364,8 @@ export class DukeEncounter implements Encounter {
 
   onNpcDefeated(defeat: EncounterNpcDefeat, ctx: EncounterContext, ownership: EncounterCompletionOwnership): void {
     if (defeat.npcId !== WARDEN_ID) return;
-    // 20261128-021737-Duke-Sucellus.jsonl:8062–8178. The committed bolt still
-    // flies after Duke dies, with no hit or impact graphic.
+    // The regular Duke defeat sample (R2:t182–185 in the capture analysis)
+    // shows the committed flight continuing with no hit or impact graphic.
     const flights = this.hazards
       .filter(({ kind, impactTick }) => kind === 'magic' && ctx.tick < impactTick)
       .map((hazard) => ({ ...hazard, missed: true }));
@@ -384,8 +384,8 @@ export class DukeEncounter implements Encounter {
 
   resolveHazards(ctx: EncounterContext): EnvironmentalDamage[] {
     const warden = ctx.world.getNpc(WARDEN_ID);
-    // 20261127-014756-Duke-Sucellus_5.jsonl:11183–11385. Check the pool
-    // before removing its LOC on the ninth tick since placement.
+    // A5:t359 in the capture analysis shows damage on the removal tick.
+    // Check contact before removing the pool on the ninth tick since placement.
     const onBilePool = this.hazards.some(
       ({ kind, impactTick, expiresTick, tiles }) =>
         kind === 'bile' && impactTick <= ctx.tick && ctx.tick <= expiresTick && sameTile(ctx.playerPos, tiles[0]),
@@ -424,8 +424,8 @@ export class DukeEncounter implements Encounter {
         if (!ctx.rollCombat || !ctx.applyNpcImpact) throw new Error('Duke bolt needs NPC impact resolution');
         const attacker = dukeFormulaActor(warden);
         const accurate = ctx.rollCombat() < attackAccuracy(attacker, ctx, 'magic');
-        // 20261127-005253-Duke-Sucellus_2.jsonl:12983–12991. The arriving
-        // bolt hits ahead of the bile pool and the next windup's icicles.
+        // A2:t434 in the capture analysis puts the bolt ahead of the bile pool and
+        // new icicles. The player hit queue drains after the NPC turn.
         ctx.applyNpcImpact({
           attackerId: warden.id,
           targetId: player.id,

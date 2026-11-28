@@ -2,7 +2,6 @@ import type { ActorFrameState, FrameSoundTracker } from '../../audio/FrameSoundT
 import { DUKE_KIND } from '../../encounters/catalog';
 import { COVER_TILES, PILLARS, square, VENTS, WARDEN_TILE } from '../../encounters/duke/arena';
 import { DUKE_GROUND_ICICLES, DUKE_ORB_NPC_ID, DUKE_SEQS, DUKE_SPOT_ANIMS } from '../../encounters/duke/constants';
-import { DUKE_RENDER_CONFIG } from '../../encounters/duke/renderConfig';
 import type { DukePose, WardenHazardKind } from '../../encounters/duke/snapshot';
 import { DUKE_ASLEEP_NPC_ID, DUKE_NPC_ID, LEGACY_DUKE_TYPE_ID, WARDEN_ID, WARDEN_SIZE } from '../../npcs/duke/duke';
 import { NpcType } from '../../rs/config/npctype/NpcType';
@@ -362,7 +361,4 @@ export class DukeSceneCompositor extends SceneCompositor {
 }
 
 export const createDukeSceneBuilder: SceneBuilderFactory = (options) =>
-  configureEncounterScene(new DukeSceneCompositor(() => options.cacheManager.getModelLoader()), {
-    ...options,
-    encounterRenderConfig: options.encounterRenderConfig ?? DUKE_RENDER_CONFIG,
-  });
+  configureEncounterScene(new DukeSceneCompositor(() => options.cacheManager.getModelLoader()), options);

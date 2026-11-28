@@ -257,7 +257,6 @@ export class DukeEffects {
             activeIds.add(id);
           }
         } else if (!hazard.missed) {
-          // The impact is attached to the player in 20261127-002024-Duke-Sucellus_1.jsonl:8637.
           play(`${id}-impact`, DUKE_SPOT_ANIMS.magicImpact, playerVisualPosition, impactTick);
         }
       } else if (kind === 'vent' || kind === 'gasSpit') {

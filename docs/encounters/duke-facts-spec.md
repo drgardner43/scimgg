@@ -147,9 +147,12 @@ targets the player at visible tile `[30, 50]` while the true tile is
 The sim rolls bolt accuracy with Duke's 465 Magic and +150 magic attack
 bonus. At arrival the shared NPC hit resolution applies Protect from Magic,
 caps the hit at current player HP, and applies Elysian spirit shield
-mitigation. The bolt lands before the next windup's icicles. The impact graphic
-and sound use the same accuracy result. A committed flight can release after
-Duke dies, with the impact canceled, as observed in regular mode (R2:L8062–8178).
+mitigation. The bolt precedes new icicles in A2:t434, A5:t328, and A8:t315,
+and the overlapping bile-pool hit in A2:t434. The player hit queue drains after the
+NPC turn, so the encounter applies the committed impact through the shared
+combat resolver in `resolveHazards`. The impact graphic and sound use the
+same accuracy result. The sim keeps committed flights and cancels their
+impact on defeat, modeled on regular Duke (R2:L8062–8178).
 Any magic hit, including a protected hit for zero, disqualifies a perfect kill under the
 published rule. Icicle chip damage is allowed. The recordings do not settle
 how an otherwise perfect kill handles a confirmed miss. See the

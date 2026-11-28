@@ -942,7 +942,7 @@ function normalizeStartingHpPerEncounter(value: unknown): Record<string, number>
   for (const [kind, hp] of Object.entries(value)) {
     if (typeof hp === 'number' && Number.isFinite(hp) && hp >= 1) result[kind] = Math.floor(hp);
   }
-  return consolidateRetiredEncounterKinds(result, (owned, retired) => owned ?? retired).map;
+  return result;
 }
 
 const TICK_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
@@ -1105,7 +1105,7 @@ function parseModifiersPerEncounter(value: unknown): Record<string, EncounterMod
     }
     result[encounter] = tiers;
   }
-  return consolidateRetiredEncounterKinds(result, (owned, retired) => owned ?? retired).map;
+  return result;
 }
 
 function parseAttackStylePerCategory(value: unknown): Record<string, number> {

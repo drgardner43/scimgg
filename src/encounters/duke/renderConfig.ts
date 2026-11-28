@@ -1,16 +1,15 @@
 import { DUKE_ASLEEP_NPC_ID, DUKE_NPC_ID, WARDEN_ID, WARDEN_SIZE } from '../../npcs/duke/duke';
 import type { SceneObjectLocData } from '../../render/graphics/SceneObjectRenderer';
 import type { SceneObjectSpec } from '../../render/graphics/sceneObjectTypes';
-import type { EncounterRenderConfig } from '../../render/scene/encounterRenderConfig';
+import type { AuthoredEncounterRenderConfig } from '../../render/scene/encounterRenderConfig';
 import { LocModelType } from '../../rs/config/loctype/LocModelType';
 import { DUKE_KIND } from '../catalog';
 import { WARDEN_TILE } from './arena';
-import { DUKE_BILE_POOL_LOC_ID, DUKE_MAP_SQUARE, DUKE_ORB_NPC_ID, DUKE_SEQS, DUKE_SPOT_ANIMS } from './constants';
+import { DUKE_BILE_POOL_LOC_ID, DUKE_GAZE_OVERLAY, DUKE_ORB_NPC_ID, DUKE_SEQS, DUKE_SPOT_ANIMS } from './constants';
 
 const POOL_LOCAL_TRANSFORM = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
-export const DUKE_RENDER_CONFIG: EncounterRenderConfig = {
-  terrainMapSquare: DUKE_MAP_SQUARE,
+export const DUKE_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
   locRender: { bounds: { minX: 19, maxX: 43, minY: 33, maxY: 62 }, marginTiles: 0, levels: [0, 1] },
   primaryNpc: {
     actorId: WARDEN_ID,
@@ -42,6 +41,7 @@ export const DUKE_RENDER_CONFIG: EncounterRenderConfig = {
     { npcTypeId: DUKE_ORB_NPC_ID },
   ],
   spotAnimIds: Object.values(DUKE_SPOT_ANIMS),
+  animatedModels: [DUKE_GAZE_OVERLAY],
   createSceneObjectController: () => ({
     consumeEvents() {},
     update({ state }) {
