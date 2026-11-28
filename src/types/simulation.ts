@@ -251,6 +251,8 @@ export interface NpcSnapshot {
   despawnTimerLeadTicks?: number;
   /** Health bar stays up while the NPC is targetable, not only after a hit. */
   alwaysShowHealthBar?: boolean;
+  /** Values shown by health bars when they represent encounter progress. */
+  healthBarVitals?: { readonly hp: number; readonly maxHp: number };
   /** Hits show its health bar even while it is untargetable (see `NpcActor`). */
   healthBarWhenUntargetable?: boolean;
   /** `'practice'` when a practice aid spawned it; mechanic toggles do not hide those. */

@@ -111,6 +111,13 @@ function newEncounterSeed(): number {
   return Math.floor(Math.random() * 0x100000000);
 }
 
+function makeDukeAwake(duke: NpcActor): void {
+  duke.npcTypeId = DUKE_NPC_ID;
+  duke.attackBlockedUntilTick = undefined;
+  duke.healthBarVitals = undefined;
+  duke.alwaysShowHealthBar = true;
+}
+
 // The associated cache effects finish within two ticks after the damage window.
 function visualEndTick({ kind, expiresTick }: WardenHazard): number {
   if (kind === 'vent') return expiresTick + DUKE_VENT_FADE_TICKS;
@@ -301,8 +308,7 @@ export class DukeEncounter implements Encounter {
     this.clearHazards();
     duke.combat.attackSpeed = cadence;
     if (awake) {
-      duke.npcTypeId = DUKE_NPC_ID;
-      duke.attackBlockedUntilTick = undefined;
+      makeDukeAwake(duke);
       duke.combat.nextActionTick = nextAttackTick;
       if (hp <= ENRAGE_HP) {
         // 20261127-025030-Duke-Sucellus_10.jsonl ticks 346–358 show three basics before the volley.
@@ -330,6 +336,8 @@ export class DukeEncounter implements Encounter {
     const duke = createWarden(WARDEN_TILE, this.startHp, wardenCadence(this.startHp));
     if (this.startHp <= VENTS_HP) {
       this.restartWardenPhase(duke, this.startHp, SIMULATION_START_TICK, true);
+    } else {
+      duke.healthBarVitals = { hp: 0, maxHp: DUKE_POISON_TOLERANCE };
     }
     return duke;
   }
@@ -510,13 +518,15 @@ export class DukeEncounter implements Encounter {
       message(ctx, 'You need Arder-musca poison to feed Duke.');
       return;
     }
-    plan.poisonToleranceFilled = Math.min(DUKE_POISON_TOLERANCE, plan.poisonToleranceFilled + DUKE_POISON_PER_DOSE);
+    // A1:t8–10 and A6:t730–732 show progress on the NPC's health bar and poison splats.
+    const amount = Math.min(DUKE_POISON_PER_DOSE, DUKE_POISON_TOLERANCE - plan.poisonToleranceFilled);
+    plan.poisonToleranceFilled += amount;
+    duke.healthBarVitals = { hp: plan.poisonToleranceFilled, maxHp: DUKE_POISON_TOLERANCE };
+    ctx.tickEvents.emit({ type: 'hitsplat_spawned', targetId: duke.id, amount, hitsplatType: 'poison' });
     emitDukeAudio(ctx.tickEvents, 'feed');
     if (plan.poisonToleranceFilled === DUKE_POISON_TOLERANCE) {
       plan.openingAttackTick = ctx.tick + DUKE_WAKE_AFTER_FEED_TICKS + DUKE_FIRST_ATTACK_DELAY_TICKS;
       message(ctx, 'Duke is waking up.');
-    } else {
-      message(ctx, `Poison tolerance ${plan.poisonToleranceFilled}/${DUKE_POISON_TOLERANCE}.`);
     }
   }
 
@@ -533,8 +543,7 @@ export class DukeEncounter implements Encounter {
     if (!plan || plan.openingAttackTick === null || !ctx.world.getPlayer()?.alive) return { environmentalDamages: [] };
     const wakeTick = plan.openingAttackTick - DUKE_FIRST_ATTACK_DELAY_TICKS;
     if (actor.npcTypeId === DUKE_ASLEEP_NPC_ID && ctx.tick >= wakeTick) {
-      actor.npcTypeId = DUKE_NPC_ID;
-      actor.attackBlockedUntilTick = undefined;
+      makeDukeAwake(actor);
       actor.combat.nextActionTick = plan.openingAttackTick;
       this.playPose(ctx.tickEvents, wakeTick, 'wake');
       emitDukeAudio(ctx.tickEvents, 'wake', DUKE_CENTER_TILE);

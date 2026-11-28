@@ -66,7 +66,6 @@ export function createWarden(position: Coordinate, hp: number, attackSpeed: numb
       alive: true,
       history: new Map(),
       vitals: { hp, maxHp: WARDEN_MAX_HP },
-      alwaysShowHealthBar: true,
       formulaStats: {
         ...formulaStats,
         // https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Battle_phase

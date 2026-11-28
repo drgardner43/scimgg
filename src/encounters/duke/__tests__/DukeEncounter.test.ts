@@ -42,6 +42,7 @@ import {
   DUKE_ORB_CONTACT_CAPTURE,
   DUKE_ORB_DAMAGE_CAPTURE,
   DUKE_PHASE_VOLLEY_CAPTURES,
+  DUKE_POISON_FEED_CAPTURE,
   DUKE_PROTECTED_CHIP_CAPTURE,
   DUKE_SLAM_REENTRIES,
   DUKE_UNPROTECTED_CHIP_CAPTURE,
@@ -152,7 +153,11 @@ describe('Awakened Duke', () => {
     }
     advanceTo(engine, 12, underDuke);
     expect(engine.getState().playerPosition).toEqual(front);
-    expect(engine.getState().npcs[0]).toMatchObject({ npcTypeId: 12167, hp: 1697 });
+    expect(engine.getState().npcs[0]).toMatchObject({
+      npcTypeId: 12167,
+      hp: 1697,
+      healthBarVitals: { hp: 0, maxHp: 370 },
+    });
     expect(engine.getState().damageHistory).toHaveLength(0);
     expect(snapshot(engine).state.poisonToleranceFilled).toBe(0);
     expect(snapshot(engine).visuals.pose).toBeUndefined();
@@ -287,13 +292,20 @@ describe('Awakened Duke', () => {
 
     advanceTo(engine, 2, frontTile);
     expect(engine.acceptsEncounterInput(input)).toBe(true);
-    for (const [index, tolerance] of [125, 250, 370].entries()) {
+    for (const [index, { progress, splat }] of DUKE_POISON_FEED_CAPTURE.entries()) {
       engine.applyAction(feed);
       engine.applyAction(feed); // Repeated same-tick clicks make one feed.
       advanceTo(engine, 3 + index, frontTile);
       expect(engine.getState().inventory[0]).toEqual({ id: ARDER_MUSCA_POISON_ITEM_ID });
-      expect(snapshot(engine).state.poisonToleranceFilled).toBe(tolerance);
-      expect(engine.getState().npcs[0]).toMatchObject({ hp: 1697, npcTypeId: 12167 });
+      expect(snapshot(engine).state.poisonToleranceFilled).toBe(progress);
+      expect(engine.getState().npcs[0]).toMatchObject({
+        hp: 1697,
+        npcTypeId: 12167,
+        healthBarVitals: { hp: progress, maxHp: 370 },
+      });
+      expect(engine.getLastTickEvents().filter(({ type }) => type === 'hitsplat_spawned')).toMatchObject([
+        { targetId: WARDEN_ID, amount: splat, hitsplatType: 'poison' },
+      ]);
       expect(engine.getState().npcs[0].attackTimer).toBeUndefined();
       expect(snapshot(engine).visuals.pose).toBeUndefined();
     }
@@ -304,8 +316,12 @@ describe('Awakened Duke', () => {
     advanceTo(engine, 6, frontTile);
     expect(engine.getState().npcs[0]).toMatchObject({
       npcTypeId: 12191,
+      hp: 1697,
+      maxHp: 1697,
+      alwaysShowHealthBar: true,
       attackTimer: { nextAttackTick: 11, attackSpeed: 5 },
     });
+    expect(engine.getState().npcs[0].healthBarVitals).toBeUndefined();
     expect(engine.getState().inventory[0]).toEqual({ id: ARDER_MUSCA_POISON_ITEM_ID });
     expect(engine.acceptsEncounterInput(input)).toBe(false);
     expect(snapshot(engine).visuals.pose).toEqual({ clip: 'wake', startTick: 6 });

@@ -1,5 +1,13 @@
 import type { Coordinate } from '../../../../types/simulation';
 
+// A1:t8–10 (20261127-002024-Duke-Sucellus_1.jsonl:4449–4508) and A6:t730–732.
+// The sleeping NPC's bar advances through 54/160, 108/160, and 160/160.
+export const DUKE_POISON_FEED_CAPTURE = [
+  { progress: 125, splat: 125 },
+  { progress: 250, splat: 125 },
+  { progress: 370, splat: 120 },
+] as const;
+
 // 20261127-024405-Duke-Sucellus_9.jsonl:8217–8541. At 201 Duke aims away
 // from the armed west grate. At 203 and 208 the player is in gas between pulses.
 export const DUKE_VENT_DAMAGE_CAPTURE = {

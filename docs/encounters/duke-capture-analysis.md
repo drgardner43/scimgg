@@ -167,9 +167,9 @@ on revision 243. The player feeds Duke at the start and leaves the arena
 at tick 250 with Duke at 470 HP, above the enrage threshold.
 
 - **Feed and wakeup.** The inventory loses one dose per tick at 7–9.
-  The tolerance meter updates one tick after each inventory change,
-  showing 125, 250 and 370 at ticks 8–10. The corresponding splats are
-  125, 125 and 120, capped by the remaining tolerance. This run uses
+  The sleeping NPC's health-bar ratio advances to 54/160, 108/160 and
+  160/160 on ticks 8–10, one tick after each inventory change. The
+  corresponding poison splats are 125, 125 and 120. This run uses
   sleeping NPC 12167. At tick 11 it switches to 12191 and starts
   sequence 10179, followed by the first melee windup at tick 16.
   The player swings at ticks 12 and 16, and is back in cover by tick 17.
@@ -723,7 +723,8 @@ The Awakened phase and damage samples use the 12 Awakened recordings.
   and records the matching tolerance splats 125, 125 and 120 on ticks
   8–10. A6 repeats those offsets at 729–731 and 730–732. These are two
   complete Awakened feeding sequences (A1:L4432–4502, A6:L21608–21678).
-  The sim applies the meter change on Feed with an unlimited stack.
+  Both captures show the same three increments on the sleeping NPC's health bar.
+  The sim applies the bar update and poison splat on Feed with an unlimited stack.
 - **Sleeping type.** A1:t0, A7:t0 and A8:t0 show NPC 12167 at Duke's
   combat anchor. A6 feeds 12167 during the second opener, after spawning
   12166 at the room entrance on t499 (A6:L12419 and L21621–21678).

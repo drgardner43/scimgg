@@ -51,7 +51,7 @@ boundary. Placement, animation, and damage may occur on different ticks.
 | Timing | Value | Code | Capture evidence (n) | Status |
 |---|---|---|---|---|
 | Awakened poison tolerance | 125 per dose, capped at 370 after three | C `DUKE_POISON_PER_DOSE`, `DUKE_POISON_TOLERANCE` | A1:t8–10, A6:t730–732 | VERIFIED |
-| Inventory decrement → tolerance update | Meter updates one tick after inventory | E `onNpcInteraction` updates tolerance on Feed | A1:t7–10, A6:t729–732 | VERIFIED in both complete Awakened feed sequences |
+| Inventory decrement → feed hitsplat and bar | The sleeping NPC's bar and poison hitsplat update one tick after inventory | E `onNpcInteraction` updates the bar on Feed | A1:t7–10, A6:t729–732 | VERIFIED in both complete Awakened feed sequences |
 | Final tolerance → wake → first attack | Wake +1 from the final tolerance update, first attack +5 from wake | C `DUKE_WAKE_AFTER_FEED_TICKS`, `DUKE_FIRST_ATTACK_DELAY_TICKS` | A1:t10→11→16, A6:t732→733→738, R three complete openers | VERIFIED for the stated boundaries |
 | Basic attack cadence | 5 ticks before enrage, 4 during enrage | E `wardenCadence` | A2:t258–270, A8:t304–319, and A10:t317→322 and enrage window | VERIFIED |
 | Exact enrage threshold | 440 HP | P `ENRAGE_HP` | Phase timings agree with the [published threshold](https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Awakened_mode) | WIKI-ONLY for exact HP |
@@ -72,12 +72,14 @@ boundary. Placement, animation, and damage may occur on different ticks.
 ## 1. Actors and arena
 
 An opening attempt starts with Duke asleep. **Feed** adds one dose per tick while
-Arder-musca poison is in the inventory. Three feeds fill the 370-point tolerance meter. The sim
-uses an unlimited stack for the poison, consistent with other loadout stacks. The wake animation
-starts one tick after the final tolerance update. Duke's attack timer starts at wake, with the
-first basic queued for five ticks later. A six-tick weapon can swing at wake
-+1 and again on the shatter tick after stepping out. A1 and A6 show the inventory
-decrement one tick before each meter update. The sim updates the tolerance on the Feed tick. [Opener audit](./duke-capture-analysis.md#opener-type-and-feed-timing) ·
+Arder-musca poison is in the inventory. While Duke sleeps, his health bar represents the
+370 points of poison progress, with green hitsplats of 125, 125, and 120. The sim uses an
+unlimited poison stack, consistent with other loadout stacks, and applies the progress and
+hitsplat on the Feed tick. A1 and A6 show inventory decrement one tick before the hitsplats.
+The wake animation starts one tick after the final feed result. The bar switches to combat
+HP when Duke wakes, and his attack timer starts with the first basic queued five ticks later.
+A six-tick weapon can swing at wake +1 and again on the shatter tick after stepping out.
+[Opener audit](./duke-capture-analysis.md#opener-type-and-feed-timing) ·
 [Awakened strategy](https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Awakened_mode)
 
 The arena renders terrain and scenery from map square `(47, 100)`, archive
