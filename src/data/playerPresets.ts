@@ -1430,7 +1430,7 @@ export const EQUIPMENT_PRESETS: Record<string, Record<string, EncounterPreset>> 
 // https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Equipment
 // The Awakened loadout opens with Burning claws and carries Scythe and Emberlight as switches.
 const dukeEquipment = {
-  head: 30750, // Oathplate helm
+  head: 30777, // Radiant oathplate helm
   cape: 21295, // Infernal cape
   amulet: 29804, // Amulet of rancour (s)
   weapon: 29577, // Burning claws

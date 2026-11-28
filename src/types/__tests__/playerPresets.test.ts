@@ -31,7 +31,7 @@ describe('shipped preset equipment coverage', () => {
     const { equipment, inventory } = getDefaultLoadout('duke');
 
     expect(equipment.weapon).toBe(29577);
-    expect(equipment.head).toBe(30750); // Oathplate helm
+    expect(equipment.head).toBe(30777); // Radiant oathplate helm
     expect(equipment.shield).toBeUndefined();
     expect(inventory).toHaveLength(28);
     const names = inventory.map(

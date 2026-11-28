@@ -279,8 +279,8 @@ The simulator uses 1,289 HP for four flares, 1,103 HP for bile eligibility, 560 
 delay for replay takeover. [Modeled HP gates](./duke-unverified.md#attack-selection-and-thresholds)
 
 The default loadout adapts the Duke strategy's melee gear and special-attack recommendations.
-It opens with Burning claws and Oathplate helm equipped, with a Scythe of Vitur, Emberlight,
-and an Avernic defender as switches. [Duke equipment](https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Equipment)
+It opens with Burning claws and Radiant oathplate helm equipped, with a Scythe of Vitur,
+Emberlight, and an Avernic defender as switches. [Duke equipment](https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Equipment)
 
 The simulated Awakened attempt starts with two non-divine super combat potions, five super
 restores, five Saradomin brews, three halibut, nine anglerfish, and one unlimited stack of
