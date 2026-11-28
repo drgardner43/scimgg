@@ -327,7 +327,7 @@ export class DukeSceneCompositor extends SceneCompositor {
     const tiles = new Map<string, { kind: keyof typeof HAZARD_COLORS; tile: Coordinate; active: boolean }>();
     for (const hazard of hazards) {
       if (hazard.kind === 'magic' || hazard.kind === 'spikes' || hazard.kind === 'slam') continue;
-      if (!is2D && (hazard.kind === 'vent' || hazard.kind === 'bile')) continue;
+      if (!is2D && (hazard.kind === 'gaze' || hazard.kind === 'vent' || hazard.kind === 'bile')) continue;
       const active = hazard.impactTick <= tick;
       for (const tile of hazard.tiles) {
         const key = `${hazard.kind}-${tile[0]}-${tile[1]}`;

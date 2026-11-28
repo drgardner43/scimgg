@@ -576,7 +576,7 @@ export class DukeEncounter implements Encounter {
       // 20261127-002024-Duke-Sucellus_1.jsonl:5148–5470 (ticks 41–62).
       plan.autosUntilGas ??= 3;
       plan.basicAfterGaze = true;
-      message(ctx, 'Freezing gaze. Move behind a pillar onto a teal tile.');
+      message(ctx, 'Freezing gaze. Move behind a pillar.');
     } else if (plan.autosUntilGas === 0 && !plan.basicAfterGaze) {
       // A basic follows Gaze and then the due volley begins.
       // 20261126-232238-Duke.jsonl, ticks 139–150.

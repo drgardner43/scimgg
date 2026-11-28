@@ -714,7 +714,7 @@ it.skipIf(skipWithoutRealCache('pinned'))(
 );
 
 it.skipIf(skipWithoutRealCache('pinned'))(
-  'animates the cache eye and screen overlay during Freezing Gaze',
+  'animates the cache eye and screen overlay on an unmarked 3D floor during Freezing Gaze',
   async () => {
     const { cache, info } = await openRealCache([0, 1, 2, 7, 22], 'pinned');
     const configs = cache.getIndex(2);
@@ -725,6 +725,7 @@ it.skipIf(skipWithoutRealCache('pinned'))(
     const scene = new DukeSceneCompositor(() => models);
     try {
       scene.setEncounterRenderConfig(DUKE_RENDER_CONFIG);
+      scene['terrainHeights'] = Array.from({ length: 65 }, () => new Int32Array(65));
       await scene.loadNpc(npcs, animation);
       const engine = new SimulationEngine({
         encounter: new DukeEncounter(),
@@ -748,6 +749,9 @@ it.skipIf(skipWithoutRealCache('pinned'))(
           },
           projection,
           viewport,
+        );
+        expect(queue.commands).not.toContainEqual(
+          expect.objectContaining({ kind: 'mesh3d', meshId: expect.stringMatching(/^duke-gaze-[01]-/) }),
         );
         return queue.commands.find((command) => command.kind === 'mesh3d' && command.clipSpace) as
           | NpcMesh3DCommand

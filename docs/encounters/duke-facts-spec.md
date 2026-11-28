@@ -271,8 +271,8 @@ Sequences, graphics, and sounds come from the pinned cache and the cited capture
 
 The 3D renderer shows flares as projectiles and smoke and uses the cache LOC for bile pools. The
 simulator displays each pool for nine ticks, with damage starting one tick after placement. Later
-drips on the same tile preserve its expiry. The 2D renderer marks flares and pools with tile
-overlays. Both views mark gaze cover. [Recorded pool placement](https://www.youtube.com/watch?v=YwYTtOvnuck&t=116s)
+drips on the same tile preserve its expiry. The 2D renderer uses tile overlays for flares, pools,
+and gaze cover. [Recorded pool placement](https://www.youtube.com/watch?v=YwYTtOvnuck&t=116s)
 
 ## 4. Phase setup
 
