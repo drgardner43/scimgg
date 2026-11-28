@@ -292,9 +292,9 @@ ticks 0–343 and 0–419, respectively. Both fights are underway at tick 0.
 - **Orb.** Both captures keep 12 ticks between all spawns. The nine
   nonlethal contacts deal 25–27 damage on the tick after sharing a
   true tile. The first orbs spawn at ticks 198 and 252, three ticks
-  after boss damage with the bar at 53/160 in both cases. That puts the
-  apparent arming point around one third HP. The exact HP cutoff is
-  open. See lines 7884–7965 in the fourth capture and 9084–9149 in the fifth.
+  after boss damage with the overhead bar at 53/160 in both cases. The
+  boss HUD reports exact drops from 576 to 555 and 561 to 558 HP.
+  See A4:L7839–7965 and A5:L9023–9149.
 - **Bile.** The fourth capture has two casts in seven eligible volleys.
   The fifth has five in seven, including three consecutive casts at
   ticks 96, 143 and 190. Each cast starts four ticks after the final
@@ -630,6 +630,11 @@ The Awakened phase and damage samples use the 12 Awakened recordings.
   at `[29, 48]` and Duke picks `[28, 50]` over `[28, 46]`
   (A12:L7142–7181). The sample contains no same-row choice between tied nearest
   grates.
+- **Flare count.** The nearest single-flare sample starts at 1,312 HP in
+  A3:t18 (L4499–4528). A0 starts a four-flare volley at t71 with 1,247 HP
+  on the preceding tick and 1,244 HP by the windup cue (L5636–5768).
+  These samples agree with the published 76% cutoff of 1,289 HP on a
+  1,697-HP boss. [Awakened strategy](https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Awakened_mode)
 - **Bile.** 34 of 69 complete four-flare volleys with a preceding HP bar
   at 103/160 or lower are followed by bile. This sample requires all four
   offsets and a recorded next action within five ticks of the last flare.
@@ -640,18 +645,23 @@ The Awakened phase and damage samples use the 12 Awakened recordings.
   eligibility and rule out a mandatory skipped volley. They leave the
   exact HP comparison, sampling tick, and random or history-dependent rule open.
   [Published eligibility](https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Awakened_mode)
-- **Orb cutoff.** The table sums all positive splats on the awake NPC
-  from a full-HP opener, including splats without the player-owned flag. At each crossing, the first orb appears three ticks
-  later. An inclusive cutoff must be at least the highest post-hit value
-  and below the lowest pre-hit value. The four crossings still leave
-  every integer from 547 to 569 possible.
+- **Orb cutoff.** The boss HUD's current HP (varbit 6099) is available
+  during the fight, including recordings that begin after wakeup. For the
+  four full-HP openers below, HUD values agree with subtracting all
+  positive splats from 1,697 HP. At each crossing the first orb appears
+  three ticks later. An inclusive cutoff must be at least the highest
+  post-hit value and below the lowest pre-hit value. A5 narrows the
+  window to 558–560 HP. A9 independently records a first orb after
+  reaching 558 HP.
 
 | Capture | HP-change tick | HP before → after | First orb | Crossing and spawn lines |
 |---|---:|---:|---:|---|
-| A1 | 224 | 584 → 542 | 227 | L8369–8425 |
-| A6, second attempt | 998 | 570 → 537 | 1001 | L26692–26758 |
-| A7 | 252 | 581 → 547 | 255 | L9307–9382 |
-| A8 | 244 | 582 → 518 | 247 | L8749–8817 |
+| A1 | 224 | 584 → 542 | 227 | L8338–8425 |
+| A5 | 249 | 561 → 558 | 252 | L9023–9131 |
+| A6, second attempt | 998 | 570 → 537 | 1001 | L26639–26758 |
+| A7 | 252 | 581 → 547 | 255 | L9255–9382 |
+| A8 | 244 | 582 → 518 | 247 | L8648–8817 |
+| A9 | 145 | 584 → 558 | 148 | L7063–7197 |
 
 - **Orb side.** 54 spawns are west and 57 east when the player is alive
   in the snapshots before and at the spawn. A3:t255 and A8:t247 provide

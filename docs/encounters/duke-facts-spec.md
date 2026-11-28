@@ -173,6 +173,13 @@ and [Awakened strategy guide](https://oldschool.runescape.wiki/w/Duke_Sucellus/S
 
 ### Gas flares and bile
 
+Duke launches one flare at 1,290 HP or higher and four at 1,289 HP or
+lower, the whole-HP boundary for less than 76%. At 1,103 HP or lower
+(65%), bile can follow the final flare. The sim rolls for bile at that
+windup, so eligible volleys can be followed by bile or by a basic attack.
+[Awakened strategy](https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Awakened_mode) ·
+[Trigger and selection samples](./duke-capture-analysis.md#trigger-and-selection-samples)
+
 The four-flare volley launches at offsets 0, 3, 5, and 7 ticks. In the
 [uninterrupted Awakened footage](https://www.youtube.com/watch?v=h-Pqf0Y0td4&t=203s),
 the four spit animations start around 3:24.3, 3:26.2, 3:27.3, and 3:28.6.
@@ -233,7 +240,10 @@ still play those effects from their snapshots.
 ### Orb of Darkness
 
 The first orb spawns in the front lane three ticks after Duke crosses its activation threshold.
-Orbs spawn every 12 ticks and travel one tile per tick. The exact HP cutoff remains open.
+The Wiki places the first orb around 32% HP. Exact HUD values put the
+activation cutoff between 558 and 560 HP, and the sim uses 560. Orbs
+spawn every 12 ticks and travel one tile per tick.
+[Awakened strategy](https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Awakened_mode) ·
 [Orb model](./duke-unverified.md#attack-selection-and-thresholds)
 
 Sharing a true tile with the orb causes it to disappear and hit on the following tick. It deals up to

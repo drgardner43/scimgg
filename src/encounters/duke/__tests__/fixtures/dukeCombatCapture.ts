@@ -143,8 +143,8 @@ export const DUKE_HIT_SOUND_CAPTURES = [
   { firstHitBlocked: false, tick: 133, hitSounds: 1 },
 ];
 
-// 20261127-022231-Duke-Sucellus_7.jsonl:9307–9382. Boss HP from damage since wakeup.
-export const DUKE_ORB_ACTIVATION_CAPTURE = { thresholdTick: 252, spawnTick: 255, hpAfterHit: 547 };
+// 20261127-014756-Duke-Sucellus_5.jsonl:9023–9131. Boss HUD HP (varbit 6099).
+export const DUKE_ORB_ACTIVATION_CAPTURE = { thresholdTick: 249, spawnTick: 252, hpBeforeHit: 561, hpAfterHit: 558 };
 
 // 20261127-025030-Duke-Sucellus_10.jsonl:11893–12031.
 export const DUKE_FAILED_GAZE_CAPTURE = {

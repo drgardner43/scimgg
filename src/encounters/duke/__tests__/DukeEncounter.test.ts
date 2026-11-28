@@ -18,7 +18,7 @@ import { DUKE_KIND } from '../../catalog';
 import { reconstructReplayPrefix } from '../../simulationEngineFactory';
 import { SLUG_TO_KIND } from '../../slugs';
 import { ORB_LANE, START_TILE, VENTS } from '../arena';
-import { BILE_HP, DUKE_CONTROLS, dukeStartHp, ENRAGE_HP, ORB_HP } from '../controls';
+import { BILE_HP, DUKE_CONTROLS, dukeStartHp, ENRAGE_HP } from '../controls';
 import { DukeEncounter } from '../DukeEncounter';
 import { DUKE_RENDER_CONFIG } from '../renderConfig';
 import {
@@ -1151,6 +1151,20 @@ describe('Awakened Duke', () => {
   });
 
   it.each([
+    { hp: 1290, flares: 1, bile: false },
+    { hp: 1289, flares: 4, bile: false },
+    { hp: 1104, flares: 4, bile: false },
+    { hp: 1103, flares: 4, bile: true },
+  ])('checks the first volley and bile eligibility at $hp HP', ({ hp, flares, bile }) => {
+    const engine = createDukeRun();
+    engine.setBossHp(hp);
+    startAwakeDukeOpening(engine);
+
+    expect(advanceThroughFlareLaunches(engine, 63)).toHaveLength(flares);
+    expect(snapshot(engine).state.bileTicksRemaining > 0).toBe(bile);
+  });
+
+  it.each([
     { phase: 'opening', expected: [56, 96] },
     { phase: 'bile', expected: [63, 105] },
   ])('forces bile after consecutive $phase volleys with Always Bile enabled', ({ phase, expected }) => {
@@ -1332,13 +1346,14 @@ describe('Awakened Duke', () => {
   });
 
   it('starts the orb delay on the threshold hit, including a player attack late in that tick', () => {
+    const { hpBeforeHit, hpAfterHit, spawnTick, thresholdTick } = DUKE_ORB_ACTIVATION_CAPTURE;
     const engine = createDukeRun();
     const front: Coordinate = [31, 51];
     startAwakeDukeOpening(engine);
     advanceTo(engine, 7, front);
-    engine.setBossHp(ORB_HP + 1);
+    engine.setBossHp(hpBeforeHit);
     engine.setAttackTarget(WARDEN_ID);
-    const random = mockCombatRolls(engine).mockReturnValueOnce(0.5).mockReturnValueOnce(0).mockReturnValueOnce(0.95);
+    const random = mockCombatRolls(engine).mockReturnValueOnce(0.5).mockReturnValueOnce(0).mockReturnValueOnce(0.3);
     try {
       advanceTo(engine, 8, front);
     } finally {
@@ -1346,9 +1361,8 @@ describe('Awakened Duke', () => {
     }
     engine.setAttackTarget(null);
     advanceTo(engine, 9, front);
-    expect(engine.getState().npcs[0].hp).toBeGreaterThanOrEqual(DUKE_ORB_ACTIVATION_CAPTURE.hpAfterHit);
-    expect(engine.getState().npcs[0].hp).toBeLessThanOrEqual(ORB_HP);
-    const simSpawn = 9 + DUKE_ORB_ACTIVATION_CAPTURE.spawnTick - DUKE_ORB_ACTIVATION_CAPTURE.thresholdTick;
+    expect(engine.getState().npcs[0].hp).toBe(hpAfterHit);
+    const simSpawn = 9 + spawnTick - thresholdTick;
     advanceTo(engine, simSpawn - 1);
     expect(snapshot(engine).visuals.orbTile).toBeNull();
     advanceTo(engine, simSpawn);
