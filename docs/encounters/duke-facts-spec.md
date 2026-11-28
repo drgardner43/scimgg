@@ -153,8 +153,11 @@ mitigation. The bolt precedes new icicles in A2:t434, A5:t328, and A8:t315,
 and the overlapping bile-pool hit in A2:t434. The player hit queue drains after the
 NPC turn, so the encounter applies the committed impact through the shared
 combat resolver in `resolveHazards`. The impact graphic and sound use the
-same accuracy result. The sim keeps committed flights and cancels their
-impact on defeat, modeled on regular Duke (R2:L8062–8178).
+same accuracy result. The sim applies the regular Duke defeat behavior
+observed in R2:t181–185 to Awakened Duke. A committed bolt finishes its
+flight after Duke dies, with its hit and impact effects canceled.
+[Defeat capture](./duke-capture-analysis.md#hit-order-and-pool-expiry-replay)
+
 Any magic hit, including a protected hit for zero, disqualifies a perfect kill under the
 published rule. Icicle chip damage is allowed. The recordings do not settle
 how an otherwise perfect kill handles a confirmed miss. See the
