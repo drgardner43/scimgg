@@ -364,7 +364,13 @@ export class DukeEncounter implements Encounter {
 
   onNpcDefeated(defeat: EncounterNpcDefeat, ctx: EncounterContext, ownership: EncounterCompletionOwnership): void {
     if (defeat.npcId !== WARDEN_ID) return;
+    // 20261128-021737-Duke-Sucellus.jsonl:8062–8178. The committed bolt still
+    // flies after Duke dies, with no hit or impact graphic.
+    const flights = this.hazards
+      .filter(({ kind, impactTick }) => kind === 'magic' && ctx.tick < impactTick)
+      .map((hazard) => ({ ...hazard, missed: true }));
     this.clearHazards();
+    this.hazards = flights;
     emitDukeAudio(ctx.tickEvents, 'defeat', DUKE_CENTER_TILE);
     if (ownership !== 'encounter-owned') return;
     this.outcome = {
@@ -378,9 +384,15 @@ export class DukeEncounter implements Encounter {
 
   resolveHazards(ctx: EncounterContext): EnvironmentalDamage[] {
     const warden = ctx.world.getNpc(WARDEN_ID);
+    // 20261127-014756-Duke-Sucellus_5.jsonl:11183–11385. Check the pool
+    // before removing its LOC on the ninth tick since placement.
+    const onBilePool = this.hazards.some(
+      ({ kind, impactTick, expiresTick, tiles }) =>
+        kind === 'bile' && impactTick <= ctx.tick && ctx.tick <= expiresTick && sameTile(ctx.playerPos, tiles[0]),
+    );
+    this.hazards = this.hazards.filter((hazard) => ctx.tick < visualEndTick(hazard));
     if (!warden?.alive) return [];
 
-    this.hazards = this.hazards.filter((hazard) => ctx.tick < visualEndTick(hazard));
     const damages: EnvironmentalDamage[] = [];
     const ventClouds = new Map<string, WardenHazard>();
     for (const [index, hazard] of this.hazards.entries()) {
@@ -405,25 +417,25 @@ export class DukeEncounter implements Encounter {
         }
         continue;
       }
-      if (kind === 'spikes' || kind === 'gasSpit' || ctx.tick < impactTick || ctx.tick >= expiresTick) continue;
+      if (ctx.tick < impactTick || ctx.tick >= expiresTick) continue;
       if (kind === 'magic') {
         const player = ctx.world.getPlayer();
         if (!player?.alive) continue;
-        if (!ctx.rollCombat || !ctx.queueNpcHit) throw new Error('Duke bolt needs the NPC hit queue');
+        if (!ctx.rollCombat || !ctx.applyNpcImpact) throw new Error('Duke bolt needs NPC impact resolution');
         const attacker = dukeFormulaActor(warden);
         const accurate = ctx.rollCombat() < attackAccuracy(attacker, ctx, 'magic');
-        ctx.queueNpcHit({
+        // 20261127-005253-Duke-Sucellus_2.jsonl:12983–12991. The arriving
+        // bolt hits ahead of the bile pool and the next windup's icicles.
+        ctx.applyNpcImpact({
           attackerId: warden.id,
           targetId: player.id,
           style: 'magic',
           attackKind: 'magic_fire',
           rolledDamage: [0, calculateNpcMaxHit(attacker, 'magic')],
           accuracySucceeded: accurate,
-          impactDelayTicks: 0,
           prayerCheckAt: 'impact',
           prayerReduction: BOLT_PRAYER_REDUCTION,
-          // The flight has already reached the player before either actor takes its turn.
-          sourceDeathPolicy: 'persist',
+          sourceDeathPolicy: 'cancel-before-impact',
         });
         this.hazards[index] = { ...hazard, tiles: [ctx.playerPos], missed: !accurate };
         if (accurate) {
@@ -441,15 +453,17 @@ export class DukeEncounter implements Encounter {
         }
         continue;
       }
-      if (kind === 'slam') emitDukeAudio(ctx.tickEvents, kind);
-      if (tiles.some((tile) => sameTile(ctx.playerPos, tile))) {
-        damages.push(
-          kind === 'slam'
-            ? { ...SLAM_DAMAGE, baseDamage: [0, calculateNpcMaxHit(dukeFormulaActor(warden), 'melee_crush')] }
-            : HAZARD_DAMAGE[kind],
-        );
+      if (kind === 'slam') {
+        emitDukeAudio(ctx.tickEvents, kind);
+        if (tiles.some((tile) => sameTile(ctx.playerPos, tile))) {
+          damages.push({
+            ...SLAM_DAMAGE,
+            baseDamage: [0, calculateNpcMaxHit(dukeFormulaActor(warden), 'melee_crush')],
+          });
+        }
       }
     }
+    if (onBilePool) damages.push(HAZARD_DAMAGE.bile);
     for (const { tiles, landingTick, impactTick, expiresTick } of ventClouds.values()) {
       if (ctx.tick === landingTick) {
         emitDukeAudio(ctx.tickEvents, 'vent', tiles[4]);
@@ -516,7 +530,7 @@ export class DukeEncounter implements Encounter {
 
   processNpcTick(actor: NpcActor, ctx: EncounterContext, mechanics: Partial<MechanicsConfig>): EncounterTickResult {
     const plan = getWardenPlan(actor);
-    if (!plan || plan.openingAttackTick === null) return { environmentalDamages: [] };
+    if (!plan || plan.openingAttackTick === null || !ctx.world.getPlayer()?.alive) return { environmentalDamages: [] };
     const wakeTick = plan.openingAttackTick - DUKE_FIRST_ATTACK_DELAY_TICKS;
     if (actor.npcTypeId === DUKE_ASLEEP_NPC_ID && ctx.tick >= wakeTick) {
       actor.npcTypeId = DUKE_NPC_ID;

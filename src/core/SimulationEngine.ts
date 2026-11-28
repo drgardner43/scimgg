@@ -588,6 +588,7 @@ export class SimulationEngine {
       spawnNpc: (actor: NpcActor): void => this.spawnEncounterNpc(actor),
       despawnNpc: (npcId: ActorId): void => this.despawnEncounterNpc(npcId),
       queueNpcHit: (attack) => this.queueNpcHit(attack),
+      applyNpcImpact: (attack) => this.applyNpcImpact(attack),
       rollCombat: this.rollCombat,
       inputs,
       npcMovements,
@@ -1881,6 +1882,18 @@ export class SimulationEngine {
     this.combatSystem.queueHitRequest(
       this.worldState,
       { attacker, target, attack: npcAttack },
+      this.buildCombatBridge(),
+    );
+  }
+
+  private applyNpcImpact(npcAttack: Omit<NpcAttackRequest, 'impactDelayTicks'>): void {
+    const attacker = this.worldState.getNpc(npcAttack.attackerId);
+    if (!attacker) throw new Error(`applyNpcImpact: attacker '${npcAttack.attackerId}' is not registered`);
+    const target = this.worldState.actors.get(npcAttack.targetId);
+    if (!target) return;
+    this.combatSystem.processSupplementalHitRequest(
+      this.worldState,
+      { attacker, target, attack: { ...npcAttack, impactDelayTicks: 0 } },
       this.buildCombatBridge(),
     );
   }

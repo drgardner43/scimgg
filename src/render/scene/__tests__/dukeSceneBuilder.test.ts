@@ -9,6 +9,7 @@ import {
   DUKE_ENRAGED_MAGIC_CAPTURE,
   DUKE_MAGIC_AIM_CAPTURE,
   DUKE_SLAM_CAPTURE,
+  REGULAR_DUKE_BOLT_DEFEAT_CAPTURE,
 } from '../../../encounters/duke/__tests__/fixtures/dukeCombatCapture';
 import { ORB_LANE, SLAM_TILES, START_TILE, square, WARDEN_TILE } from '../../../encounters/duke/arena';
 import { DUKE_ORB_NPC_ID, DUKE_SEQS, DUKE_SPOT_ANIMS } from '../../../encounters/duke/constants';
@@ -458,6 +459,39 @@ function drawBoltScene(scene: DukeSceneCompositor) {
     return upsert.mock.calls.map(([request]) => request.spotAnimId);
   };
 }
+
+it('keeps the committed bolt flight after Duke dies before it releases', () => {
+  const capture = REGULAR_DUKE_BOLT_DEFEAT_CAPTURE;
+  const engine = startBolt();
+  engine.setCompletionOwnership('external-owned');
+  const windup = engine.currentTick;
+  const defeatTick = windup + capture.defeatTick - capture.windupTick;
+  const releaseTick = windup + capture.releaseTick - capture.windupTick;
+  const scene = new DukeSceneCompositor();
+  try {
+    const draw = drawBoltScene(scene);
+    const drawTick = () =>
+      draw({
+        simulationState: engine.getState(),
+        events: engine.getLastTickEvents(),
+        interpolatedTick: engine.currentTick,
+      });
+    expect(drawTick()).not.toContain(DUKE_SPOT_ANIMS.magicProjectile);
+    engine.advanceTick(START_TILE);
+    expect(engine.currentTick).toBe(defeatTick);
+    engine.setBossHp(0);
+    drawTick();
+    engine.advanceTick(START_TILE);
+    expect(engine.currentTick).toBe(releaseTick);
+    expect(drawTick()).toContain(DUKE_SPOT_ANIMS.magicProjectile);
+    engine.advanceTick(START_TILE);
+    engine.advanceTick(START_TILE);
+    expect(drawTick()).not.toContain(DUKE_SPOT_ANIMS.magicImpact);
+    expect(engine.getDamageHistory()).not.toContainEqual(expect.objectContaining({ source: 'Magic bolt' }));
+  } finally {
+    scene.dispose();
+  }
+});
 
 it.each([6, 8])('clears the old bolt in live play and replay when jumping phases at tick %i', (jumpTick) => {
   const engine = startBolt();

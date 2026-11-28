@@ -237,6 +237,12 @@ export interface EncounterContext {
    * otherwise the next. The attacker must be registered and alive.
    */
   queueNpcHit?: (attack: NpcAttackRequest) => void;
+  /**
+   * Resolve a committed NPC attack that reaches the player during hazard resolution. Uses the
+   * shared combat rules with the current HP and prayer, without starting another attack or
+   * deferring the impact to the player's turn.
+   */
+  applyNpcImpact?: (attack: Omit<NpcAttackRequest, 'impactDelayTicks'>) => void;
   /** Read the combat stream when the encounter calculates an NPC hit outside its normal turn. */
   rollCombat?: () => number;
   /** Tick-local player inputs the encounter may react to (parry clicks, etc.). */

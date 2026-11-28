@@ -58,6 +58,7 @@ boundary. Placement, animation, and damage may occur on different ticks.
 | Melee or magic | Melee at X 27–35, Y 51 before movement at windup | A `isInMeleeLane`, E `processNpcTick` | 487/501 earlier basics, 19/19 in A12, 19/22 in R2, and 28/29 in R3. [Selection audit](./duke-capture-analysis.md#basic-attack-selection-by-tick) | MODEL with off-row melee exceptions |
 | Icicles and shatter | Chip check at windup, shatter +2 from the start-of-tick tile on X 28–34, Y 51 | A `SLAM_TILES`, C `DUKE_SLAM_IMPACT_DELAY_TICKS` | All 11 exposed shatter checks with recorded melee windups. [Damage replay audit](./duke-capture-analysis.md#2-damage-replay-audit) | VERIFIED |
 | Magic bolt travel | Release +50 client cycles, arrival +120 cycles (4 ticks) | C `DUKE_MAGIC_PROJECTILE`, `DUKE_MAGIC_FLIGHT_TICKS` | A1:L8641–8716, A2:L10454–10497, A12:L7335–7528 | VERIFIED |
+| Magic bolt on an icicle windup tick | Bolt damage precedes icicle chip, with bile-pool damage between them when present | E `resolveHazards`, `processNpcTick` | A5:t328, A8:t315, A2:t434 | VERIFIED for the sampled overlaps |
 | Freezing Gaze cadence and check timing | After five basics. Cover +4, damage +5 if exposed, next action +6 | E `processNpcTick`, C `DUKE_GAZE_*` | 88 successful checks from the front cover tiles and failed checks in A5 and A10. [Cover samples](./duke-capture-analysis.md#damage-and-cover-samples) | VERIFIED for timing and sampled tiles |
 | Four-flare volley | Launch offsets +0/+3/+5/+7 | E `launchFlare` | A2 all 13 volleys and the [enrage cross-check](./duke-capture-analysis.md#three-awakened-enrage-recordings) | VERIFIED |
 | Flare travel, gas pulse and fade | Landing +3, first damage +4 and every 2 thereafter, fade at +18 before enrage or +16 during enrage | C `DUKE_GAS_FLIGHT_TICKS`, `DUKE_VENT_*` | A7:L5529–5607. Awakened fades with launch and expiry HP present (221 before enrage, 60 during enrage) | VERIFIED for sampled Awakened fades and pulses |
@@ -65,6 +66,7 @@ boundary. Placement, animation, and damage may occur on different ticks.
 | Final flare → bile → next basic | 4 then 5 ticks before enrage, 3 then 4 during enrage | E `launchFlare`, `beginBile`, `wardenCadence` | 37 complete transitions (26 before enrage, 11 during enrage). A10:t130→134→139 and A3:t396→399→403 | VERIFIED |
 | Bile trail and first drip | First pool +1 after cast, 15 drips. Later drips can include a running step's intermediate tile | E `BILE_TICKS`, `resolveHazards` | A1:t226–240, A6:t1088→1089 and A12:t24→25 | VERIFIED for the sampled drips |
 | Bile pool visual lifetime and first hit | 9 ticks visible, first damage from placement +1 | E `BILE_POOL_TICKS`, `dropBile` | 414 complete lifetimes. A8:t335–344 held its expiry through stationary drips. A12:t28→29 shows a +1 hit. [Pool samples](./duke-capture-analysis.md#damage-and-cover-samples) | VERIFIED for the sampled lifetimes and first hit. Last damaging tick remains open |
+| Bile pool damage on removal | The pool can deal damage at placement +9 as it disappears | E `resolveHazards` | A5:t359, L11183–11385 | SINGLE-OBSERVATION |
 | Orb countdown and sweep | First spawn +3 from threshold crossing, then every 12 ticks. Moves one tile per tick and hits one tick after sharing a tile | E `ORB_SPAWN_DELAY_TICKS`, `ORB_PERIOD`, `resolveOrb` | A1:t224→227 and 232→233, A7:t252→255, A12:t117→120 | VERIFIED for the recorded sweeps. Exact HP threshold is open |
 
 ## 1. Actors and arena
@@ -143,10 +145,12 @@ impact graphic track the player's rendered position. In
 targets the player at visible tile `[30, 50]` while the true tile is
 `[29, 50]`. The impact graphic is attached to the player.
 The sim rolls bolt accuracy with Duke's 465 Magic and +150 magic attack
-bonus. At arrival the shared NPC hit queue applies Protect from Magic,
+bonus. At arrival the shared NPC hit resolution applies Protect from Magic,
 caps the hit at current player HP, and applies Elysian spirit shield
-mitigation. The impact graphic and sound use the same accuracy result. Any magic hit,
-including a protected hit for zero, disqualifies a perfect kill under the
+mitigation. The bolt lands before the next windup's icicles. The impact graphic
+and sound use the same accuracy result. A committed flight can release after
+Duke dies, with the impact canceled, as observed in regular mode (R2:L8062–8178).
+Any magic hit, including a protected hit for zero, disqualifies a perfect kill under the
 published rule. Icicle chip damage is allowed. The recordings do not settle
 how an otherwise perfect kill handles a confirmed miss. See the
 [strategy page](https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Battle_phase)

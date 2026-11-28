@@ -26,6 +26,7 @@ import {
   DUKE_BILE_MELEE_CAPTURES,
   DUKE_BILE_POISON_VARP,
   DUKE_BILE_RECOVERY_CAPTURE,
+  DUKE_BILE_REMOVAL_CAPTURE,
 } from './fixtures/dukeBileCapture';
 import {
   DUKE_BASIC_WINDUP_STEPS,
@@ -780,7 +781,7 @@ describe('Awakened Duke', () => {
     }
   });
 
-  it('lands the enraged bolt on a player who returned to melee range as Duke starts his next attack', () => {
+  it('lands the enraged bolt before the same-tick icicles when the player returns to melee range', () => {
     const { windupTick, nextWindupTick, castFrom, followUpFrom } = DUKE_ENRAGED_MAGIC_TO_MELEE_CAPTURE;
     const engine = startOpeningAtHp('enrage');
     startAwakeDukeOpening(engine);
@@ -791,17 +792,34 @@ describe('Awakened Duke', () => {
     advanceTo(engine, simFollowUp - 1, followUpFrom);
     expect(received(engine, 'Magic bolt')).toBe(false);
 
-    const random = mockCombatRolls(engine).mockReturnValueOnce(0).mockReturnValueOnce(0.5);
+    const random = mockCombatRolls(engine).mockReturnValue(0.25);
     try {
       advanceTo(engine, simFollowUp, followUpFrom);
-      expect(engine.getState().damageHistory).toContainEqual(
-        expect.objectContaining({ source: 'Magic bolt', tick: simFollowUp, targetId: 'player' }),
-      );
+      const hits = engine
+        .getDamageHistory()
+        .filter(({ tick, targetId }) => tick === simFollowUp && targetId === 'player');
+      expect(hits.map(({ source }) => source)).toEqual(['Magic bolt', 'Icicles']);
       expect(snapshot(engine).visuals.pose).toEqual({ clip: 'slam', startTick: simFollowUp });
       expect(audioCues(engine).map((event) => ('cue' in event ? event.cue : null))).toEqual(['magic', 'slamWindup']);
     } finally {
       random.mockRestore();
     }
+  });
+
+  it('keeps the lethal hit attributed to the arriving bolt', () => {
+    const { castFrom, followUpFrom, windupTick, nextWindupTick } = DUKE_ENRAGED_MAGIC_TO_MELEE_CAPTURE;
+    const engine = new SimulationEngine({
+      encounter: new DukeEncounter(71),
+      mechanics: { [DUKE_START_PHASE_KEY]: 'enrage' },
+      combatRandom: () => 0.25,
+      startHp: 4,
+    });
+    const simWindup = 4;
+    const arrival = simWindup + nextWindupTick - windupTick;
+    advanceTo(engine, simWindup, castFrom);
+    advanceTo(engine, arrival, followUpFrom);
+    const hits = engine.getDamageHistory().filter(({ targetId }) => targetId === 'player');
+    expect(hits).toEqual([expect.objectContaining({ tick: arrival, source: 'Magic bolt', hpAfter: 0 })]);
   });
 
   it.each([
@@ -1254,6 +1272,28 @@ describe('Awakened Duke', () => {
     expect(pools()).toContainEqual(expect.objectContaining({ tiles: [turn], expiresTick: 74 }));
     advanceTo(engine, 73, turn);
     expect(pools()).not.toContainEqual(expect.objectContaining({ tiles: [cover] }));
+  });
+
+  it('checks the pool tile for damage on the removal tick', () => {
+    const { placementTick, removalTick, tile } = DUKE_BILE_REMOVAL_CAPTURE;
+    const engine = createDukeRun('bile');
+    const adjacent: Coordinate = [28, 50];
+    advanceTo(engine, 16, tile);
+    engine.advanceTick(adjacent);
+    const poolExpires = engine.currentTick + removalTick - placementTick;
+    const originalPool = expect.objectContaining({ kind: 'bile', tiles: [tile], expiresTick: poolExpires });
+    expect(snapshot(engine).visuals.hazards).toContainEqual(originalPool);
+    advanceTo(engine, poolExpires - 2, adjacent);
+    engine.advanceTick(tile);
+    expect(engine.getState().playerPosition).toEqual(tile);
+    expect(engine.getDamageHistory()).toContainEqual(
+      expect.objectContaining({ tick: poolExpires - 1, source: 'Bile pool' }),
+    );
+    engine.advanceTick(adjacent);
+    expect(engine.getDamageHistory()).toContainEqual(
+      expect.objectContaining({ tick: poolExpires, source: 'Bile pool' }),
+    );
+    expect(snapshot(engine).visuals.hazards).not.toContainEqual(originalPool);
   });
 
   it('applies the captured bile poison severity while still damaging a player with poison immunity', () => {

@@ -25,6 +25,10 @@ export const DUKE_BILE_POISON_VARP = 10;
 // 20261127-002024-Duke-Sucellus_1.jsonl:8380 and :8508.
 export const DUKE_BILE_RECOVERY_CAPTURE = { warningTick: 225, nextBasicTick: 230 } as const;
 
+// 20261127-014756-Duke-Sucellus_5.jsonl:11183–11385. The pool on [29, 50]
+// deals 9 damage on the same tick that it is removed.
+export const DUKE_BILE_REMOVAL_CAPTURE = { placementTick: 350, removalTick: 359, tile: [29, 50] as Coordinate };
+
 // 20261127-192944-Duke-Sucellus_12.jsonl:4708–4828. The cast tick run passes
 // [28, 51], but the first pool is at the endpoint. A later return creates that pool.
 export const DUKE_BILE_CAST_RUN_CAPTURE = {

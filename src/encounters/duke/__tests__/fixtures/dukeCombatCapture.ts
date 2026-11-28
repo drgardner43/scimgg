@@ -147,13 +147,18 @@ export const DUKE_FAILED_GAZE_CAPTURE = {
   cover: [35, 51] as Coordinate,
 };
 
-// 20261127-023028-Duke-Sucellus_8.jsonl:10279–10413. Magic arrives as Duke starts melee.
+// 20261127-023028-Duke-Sucellus_8.jsonl:10279–10413. On tick 315 the
+// bolt hits for 45 before the icicles hit for 4.
 export const DUKE_ENRAGED_MAGIC_TO_MELEE_CAPTURE = {
   windupTick: 311,
   nextWindupTick: 315,
   castFrom: [34, 50] as Coordinate,
   followUpFrom: [35, 51] as Coordinate,
 };
+
+// 20261128-021737-Duke-Sucellus.jsonl:8062–8178. A regular Duke kill cancels
+// the hit but the bolt still releases at +50 cycles from the windup.
+export const REGULAR_DUKE_BOLT_DEFEAT_CAPTURE = { windupTick: 181, defeatTick: 182, releaseTick: 183 };
 
 export const DUKE_BASIC_WINDUP_STEPS: ReadonlyArray<{
   phase: 'opening' | 'enrage';

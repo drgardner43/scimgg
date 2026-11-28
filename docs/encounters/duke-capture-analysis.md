@@ -118,7 +118,7 @@ All seven bolt records show release at +50 client cycles and scheduled arrival a
 +120 cycles. The first six deal 12, 15, 16, 14, 11 and 12 on arrival,
 with Protect from Magic active on all six hits. The last windup at t181 schedules
 arrival on t185. Duke dies on t182 and the projectile appears on t183, with no
-damage or block splat at t185 (L8062–8124). All four successful Gaze checks use
+damage or block splat at t185 (L8062–8178). All four successful Gaze checks use
 the front pillars and report success at +4 ticks.
 
 **DERIVED.** The same step off the front row precedes both outcomes on t32 and
@@ -148,6 +148,10 @@ t43, t44 and t45 are `[31, 47]`, `[33, 49]` and `[33, 51]`. The rendered
 position at windup is still at `[31, 47]`. No chip splat accompanies the
 windup (L5050–5162). This is the only lane-check mismatch in 29 basic attacks.
 All five Gaze checks report success at +4 while behind a front pillar.
+
+The 10-damage splat at t160 is from drinking a divine super combat potion
+(item 23688). The click and the Attack, Strength, and Defence boosts are
+recorded on the same tick (L7362–7389).
 
 **DERIVED.** This independently shows an off-row melee windup after returning
 north from a pre-enrage volley. The earlier Awakened replay trial recovered a
@@ -457,16 +461,39 @@ full autonomous fight sequence outside the comparison.
   60 during it). The regular-mode recording has two earlier fade offsets and
   retains two extra simulated vent splats at ticks 42 and 44.
 - **Bile.** The full pre-enrage and enrage movement windows in the fixture match
-  all positive encounter damage ticks. Other windows diverge. In
+  all positive encounter damage ticks. In
   `20261127-014756-Duke-Sucellus_5.jsonl:11183–11385`, a pool still hits on
-  its removal tick, nine ticks after placement. In
-  `20261127-022231-Duke-Sucellus_7.jsonl:9733–9899`, the capture shows an
-  intermediate running tile that the endpoint-only replay does not reconstruct.
+  its removal tick, nine ticks after placement. The sim checks for contact
+  before removing the pool. In `20261127-022231-Duke-Sucellus_7.jsonl:9733–9899`,
+  the capture shows an intermediate running tile that the endpoint-only replay
+  does not reconstruct.
 - **Magic, gaze and orb.** The sim matched the arrival tick of 24 bolts with
   a damage or block splat on that tick. One additional bolt has the impact
   sound but no recorded splat
   (`20261127-022231-Duke-Sucellus_7.jsonl:10138–10221`). Both failed
   gazes and all 41 observed orb contacts hit on the recorded ticks.
+
+### Hit order and pool expiry replay
+
+**OBSERVED.** A5:t328 and A8:t315 show a magic bolt hitsplat before the
+icicles from the next melee windup (A5:L10713–10718, A8:L10389–10392).
+A2:t434 has a bolt for 15, a bile-pool hit for 9, and icicles for 3, in that
+order (A2:L12983–12991). R2:t182–185 shows a bolt released after Duke dies,
+with no damage or block splat on its scheduled arrival (R2:L8062–8178).
+
+**DERIVED.** The follow-up replay covered 4,067 Awakened and 657 regular
+battle ticks with their recorded positions and windup ticks. All movement
+endpoints matched. It supplied the recorded bile casts and orb spawns and
+compared hit ticks with a fixed combat roll. The new impact order matches
+the three overlaps above. The pool hits on the recorded t359 removal tick,
+bringing the pool comparison to 163 of 164 hits with no extras, including
+four lethal splats below 9. The remaining pool miss is A7:t279, where the
+intermediate tile differs. With the sim selecting attacks and grate targets
+at the recorded windup ticks, 485 of 487 Awakened direct splats match by tick,
+with 13 extras. With the recorded choices supplied, all 487 match and the
+sole extra is A7:t294, where the bolt has a scheduled impact sound and no
+splat. R, R2, and R3 test shared mechanics. Their vent lifetimes and fight
+endings are regular-mode evidence.
 
 ### Magic attack selection experiments
 
@@ -679,9 +706,9 @@ The Awakened phase and damage samples use the 12 Awakened recordings.
   tile is A5:t359. The player stands on the pool at `[29, 50]`,
   placed at t350, and takes 9 pool damage alongside 93 from Gaze before
   the removal is reported. Poison immunity is active (A5:L11119,
-  L11183–11385). This is a known discrepancy with the sim's +8 cutoff.
-  The other lifetimes establish visual expiry, while that sole exposure
-  leaves its damage behavior across situations open.
+  L11183–11385). The sim includes the removal tick in its contact check.
+  The other lifetimes establish visual expiry. That sole exposure leaves
+  removal-tick damage across situations open.
 - **Orb damage.** 35 isolated nonlethal contacts have exactly one direct
   splat, a shared true tile on the preceding tick, and both the orb
   despawn and contact sound. Damage is 25 on 16 contacts, 26 on 13,
