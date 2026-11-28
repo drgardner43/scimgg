@@ -278,11 +278,14 @@ The simulator uses 1,289 HP for four flares, 1,103 HP for bile eligibility, 560 
 440 HP for enrage. Attack-only recordings retain their original five-tick first-swing-to-response
 delay for replay takeover. [Modeled HP gates](./duke-unverified.md#attack-selection-and-thresholds)
 
-The starting loadout includes brewed poison. The default loadout opens with Burning claws and Oathplate
-helm equipped. It carries a Scythe of Vitur, Emberlight, an Avernic defender, two non-divine super
-combat potions, five super restores, five Saradomin brews, three halibut, nine anglerfish, and one
-unlimited stack of [Arder-musca poison](https://oldschool.runescape.wiki/w/Arder-musca_poison).
-The no-equipment fallback carries the same unlimited poison stack.
+The default loadout adapts the Duke strategy's melee gear and special-attack recommendations.
+It opens with Burning claws and Oathplate helm equipped, with a Scythe of Vitur, Emberlight,
+and an Avernic defender as switches. [Duke equipment](https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Equipment)
+
+The simulated Awakened attempt starts with two non-divine super combat potions, five super
+restores, five Saradomin brews, three halibut, nine anglerfish, and one unlimited stack of
+Arder-musca poison. The no-equipment fallback carries only the poison stack.
+[Arder-musca poison](https://oldschool.runescape.wiki/w/Arder-musca_poison)
 
 **Start at** selects the next attempt's starting phase. **Practice → Jump to
 phase** changes Duke's phase in the current attempt. Both start the later

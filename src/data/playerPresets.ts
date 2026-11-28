@@ -1425,9 +1425,10 @@ export const EQUIPMENT_PRESETS: Record<string, Record<string, EncounterPreset>> 
   },
 };
 
-// Duke Sucellus/Strategies, Equipment: Oathplate melee with Burning claws and Scythe.
+// Adapted from the Duke strategy's recommended Melee gear table and its Oathplate
+// special-attack recommendations.
 // https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Equipment
-// Open with the claws and carry Emberlight for a four-tick enrage switch.
+// The Awakened loadout opens with Burning claws and carries Scythe and Emberlight as switches.
 const dukeEquipment = {
   head: 30750, // Oathplate helm
   cape: 21295, // Infernal cape
@@ -1439,6 +1440,7 @@ const dukeEquipment = {
   boots: 31097, // Avernic treads (max)
   ring: 28307, // Ultor ring, recommended for Emberlight when it adds a max hit
 };
+// Supplies for one simulated Awakened attempt.
 const dukeInventory = parseInventoryFromSetup([
   { id: 29589 }, // Emberlight
   { id: 12695 }, // Super combat potion(4)
@@ -1460,7 +1462,7 @@ const dukeInventory = parseInventoryFromSetup([
 ]);
 
 const unarmedDukeInventory = createEmptyInventory();
-unarmedDukeInventory[27] = dukeInventory[27];
+unarmedDukeInventory[27] = { id: ARDER_MUSCA_POISON_ITEM_ID };
 
 EQUIPMENT_PRESETS.duke = {
   burning_claws: { name: 'Max (Burning claws)', equipment: dukeEquipment, inventory: dukeInventory },
