@@ -2,8 +2,8 @@ import type { ActorFrameState, FrameSoundTracker } from '../../audio/FrameSoundT
 import { DUKE_KIND } from '../../encounters/catalog';
 import { COVER_TILES, PILLARS, square, VENTS, WARDEN_TILE } from '../../encounters/duke/arena';
 import { DUKE_GROUND_ICICLES, DUKE_ORB_NPC_ID, DUKE_SEQS, DUKE_SPOT_ANIMS } from '../../encounters/duke/constants';
-import type { DukePose, WardenHazardKind } from '../../encounters/duke/snapshot';
-import { DUKE_ASLEEP_NPC_ID, DUKE_NPC_ID, LEGACY_DUKE_TYPE_ID, WARDEN_ID, WARDEN_SIZE } from '../../npcs/duke/duke';
+import type { WardenHazardKind } from '../../encounters/duke/snapshot';
+import { DUKE_ASLEEP_NPC_ID, WARDEN_ID, WARDEN_SIZE } from '../../npcs/duke/duke';
 import { NpcType } from '../../rs/config/npctype/NpcType';
 import type { ModelLoader } from '../../rs/model/ModelLoader';
 import type { NpcModelLoader } from '../../rs/model/NpcModelLoader';
@@ -12,12 +12,8 @@ import type { Coordinate, NpcSnapshot, SimulationState } from '../../types/simul
 import type { AnimationSystem } from '../backends/picogl/AnimationSystem';
 import type { Projection2D, Viewport } from '../core/camera';
 import type { RenderQueue } from '../core/commands';
-import type { ReplayEffectDestination } from '../core/replayEffectIndex';
-import { ReplayPrimaryIndex } from '../core/replayPrimaryIndex';
 import { rgba } from '../core/types';
 import type { EncounterEffectFilter } from '../effects/NpcProjectileFlights';
-import type { AnimClipRef } from '../npc/animationTypes';
-import type { NpcAnimationTrigger } from '../npc/NpcInstanceManager';
 import { interpolateNpcPosition } from '../npc/npcRenderPosition';
 import { DukeEffects } from './dukeEffects';
 import { DukeGazeOverlay } from './dukeGazeOverlay';
@@ -32,8 +28,6 @@ const TEAL = packHsl(123, 175, 100);
 const VENT_RIM = packHsl(23, 230, 166);
 const ORB_LIGHT = packHsl(203, 244, 133);
 const ORB_RENDER_ACTOR_ID = 'duke-orb';
-// The standalone preview wrote this sleeping type before switching to the combat-anchor NPC.
-const PREVIEW_SLEEPING_DUKE_TYPE = 12166;
 
 // The Awakened sleeping form uses the regular fight's Feed interaction.
 export const DUKE_ASLEEP_MENU_TYPE = Object.assign(
@@ -47,17 +41,11 @@ export const DUKE_ASLEEP_MENU_TYPE = Object.assign(
   }),
   { name: 'Duke Sucellus', size: WARDEN_SIZE, actions: ['Feed'] },
 );
-export const LEGACY_DUKE_MENU_TYPE = Object.assign(new NpcType(LEGACY_DUKE_TYPE_ID, DUKE_ASLEEP_MENU_TYPE.cacheInfo), {
-  name: 'Duke Sucellus',
-  size: WARDEN_SIZE,
-  actions: ['Attack'],
-});
 const HAZARD_COLORS: Record<Exclude<WardenHazardKind, 'spikes'>, number> = {
   slam: packHsl(2, 246, 123),
   gaze: packHsl(126, 238, 151),
   magic: packHsl(149, 228, 163),
   vent: packHsl(31, 242, 129),
-  gasSpit: packHsl(42, 236, 153),
   bile: packHsl(58, 220, 98),
 };
 
@@ -90,11 +78,6 @@ export class DukeSceneCompositor extends SceneCompositor {
   private dukeRenderTypeId: number | undefined;
   private readonly effects = new DukeEffects();
   private readonly gazeOverlay = new DukeGazeOverlay();
-  private visualHistory: RenderContext['replayHistory'];
-  private replayUsesVisualEvents = false;
-  private replayPose: DukePose | undefined;
-  private sampledPose: DukePose | undefined;
-  private poseTimeline = new ReplayPrimaryIndex<NpcAnimationTrigger, AnimClipRef>([]);
 
   constructor(
     private readonly getModelLoader?: () => ModelLoader | null,
@@ -102,7 +85,6 @@ export class DukeSceneCompositor extends SceneCompositor {
   ) {
     super();
     if (frameSoundTracker) this.setFrameSoundTracker(frameSoundTracker);
-    this.registerTransientReset('dukeEffects', () => this.effects.reset());
   }
 
   protected override frameAudioStates(): ActorFrameState[] {
@@ -116,7 +98,6 @@ export class DukeSceneCompositor extends SceneCompositor {
   }
 
   override build(ctx: RenderContext, projection: Projection2D, viewport: Viewport): RenderQueue {
-    this.visualHistory = ctx.replayHistory ?? ctx.restoredPresentation?.history;
     const queue = super.build(ctx, projection, viewport);
     const { encounter } = ctx.simulationState;
     if (ctx.options.renderMode !== '2d' && encounter.kind === DUKE_KIND) {
@@ -125,42 +106,6 @@ export class DukeSceneCompositor extends SceneCompositor {
     }
     return queue;
   }
-
-  protected override encounterNpcTriggers(state: SimulationState): readonly NpcAnimationTrigger[] {
-    if (state.encounter.kind !== DUKE_KIND || state.encounter.visuals.usesVisualEvents) return [];
-    const { pose } = state.encounter.visuals;
-    return pose && pose.startTick === state.currentTick
-      ? [{ actorId: this.actorRenderIdOf(WARDEN_ID), trigger: 'attack', tick: pose.startTick, clipId: pose.clip }]
-      : [];
-  }
-
-  protected override reconstructEncounterVisuals({ simulationState }: RenderContext): void {
-    const visuals = simulationState.encounter.kind === DUKE_KIND ? simulationState.encounter.visuals : undefined;
-    this.replayPose = visuals?.pose;
-    this.replayUsesVisualEvents =
-      visuals?.usesVisualEvents === true && !(this.replayPose && this.legacyEffectAtTick(this.replayPose.startTick));
-  }
-
-  /** A takeover retains old frames as recorded, including attacks with only snapshot visuals. */
-  private readonly legacyEffectAtTick = (tick: number): boolean => {
-    const history = this.visualHistory;
-    if (!history) return false;
-    let low = 0;
-    let high = Math.min(history.frames.length, history.throughFrameIndex + 1);
-    if (high === 0) return false;
-    while (low < high) {
-      const mid = Math.floor((low + high) / 2);
-      if (history.frames[mid].state.currentTick <= tick) low = mid + 1;
-      else high = mid;
-    }
-    // A trimmed prefix can start after windup while still carrying its legacy hazard.
-    const source = history.frames[Math.max(0, low - 1)]?.state;
-    return (
-      (source?.currentTick === tick || (low === 0 && source && tick < source.currentTick)) &&
-      source.encounter.kind === DUKE_KIND &&
-      !source.encounter.visuals.usesVisualEvents
-    );
-  };
 
   protected override encounterEffectFilter(state: SimulationState): EncounterEffectFilter | undefined {
     if (state.encounter.kind !== DUKE_KIND) return undefined;
@@ -180,27 +125,6 @@ export class DukeSceneCompositor extends SceneCompositor {
     };
   }
 
-  protected override restoreEncounterTimelines(destination: ReplayEffectDestination): boolean {
-    if (this.replayUsesVisualEvents) return false;
-    const pose = this.replayPose;
-    const actorId = this.actorRenderIdOf(WARDEN_ID);
-    if (pose?.startTick !== this.sampledPose?.startTick || pose?.clip !== this.sampledPose?.clip) {
-      this.sampledPose = pose;
-      this.poseTimeline = new ReplayPrimaryIndex(
-        pose
-          ? [
-              {
-                frameIndex: 0,
-                tick: pose.startTick,
-                value: { actorId, trigger: 'attack', clipId: pose.clip },
-              },
-            ]
-          : [],
-      );
-    }
-    return this.npcInstanceManager.restoreReplayPrimary(actorId, this.poseTimeline, destination);
-  }
-
   override async loadNpc(loader: NpcModelLoader, animationSystem?: AnimationSystem): Promise<void> {
     await super.loadNpc(loader, animationSystem);
     const modelLoader = this.getModelLoader?.();
@@ -218,25 +142,18 @@ export class DukeSceneCompositor extends SceneCompositor {
 
   private renderedNpcs(npcs: NpcSnapshot[], state?: SimulationState): NpcSnapshot[] {
     const actorId = this.actorRenderIdOf(WARDEN_ID);
-    const duke = npcs.find((npc) => npc.id === WARDEN_ID);
-    let dukeTypeId = duke?.npcTypeId;
-    if (dukeTypeId === LEGACY_DUKE_TYPE_ID) dukeTypeId = DUKE_NPC_ID;
-    if (dukeTypeId === PREVIEW_SLEEPING_DUKE_TYPE) dukeTypeId = DUKE_ASLEEP_NPC_ID;
+    const dukeTypeId = npcs.find((npc) => npc.id === WARDEN_ID)?.npcTypeId;
     if (dukeTypeId !== this.dukeRenderTypeId) {
       // Replace the pose on wake and on replay seeks across the wake tick.
       this.npcInstanceManager.removePresentation(actorId);
       this.dukeRenderTypeId = dukeTypeId;
     }
-    const visibleNpcs =
-      dukeTypeId !== undefined && dukeTypeId !== duke?.npcTypeId
-        ? npcs.map((npc) => (npc === duke ? { ...npc, npcTypeId: dukeTypeId } : npc))
-        : npcs;
     const visuals = state?.encounter.kind === DUKE_KIND ? state.encounter.visuals : undefined;
-    if (!visuals?.orbTile) return visibleNpcs;
+    if (!visuals?.orbTile) return npcs;
     const { orbTile, orbPreviousTile } = visuals;
 
     return [
-      ...visibleNpcs,
+      ...npcs,
       {
         id: ORB_RENDER_ACTOR_ID,
         archetypeId: ORB_RENDER_ACTOR_ID,
@@ -270,14 +187,7 @@ export class DukeSceneCompositor extends SceneCompositor {
     state: SimulationState,
   ): void {
     if (is2D || state.encounter.kind !== DUKE_KIND) return;
-    this.effects.update(
-      this.spotAnimRenderer,
-      state.encounter.visuals,
-      interpolatedTick,
-      playerVisualPosition,
-      this.resolveSurfaceHeight,
-      this.legacyEffectAtTick,
-    );
+    this.effects.update(this.spotAnimRenderer, state.encounter.visuals, interpolatedTick, playerVisualPosition);
   }
 
   protected override renderEncounterEffectsLate(
@@ -290,16 +200,14 @@ export class DukeSceneCompositor extends SceneCompositor {
     is2D: boolean,
     options: SceneOptions,
   ): void {
-    if (state.encounter.kind !== DUKE_KIND) return;
-    if (is2D) {
-      for (const tile of COVER_TILES) paintTile(queue, projection, tile, TEAL, 0.5);
-      for (const tile of PILLARS) paintTile(queue, projection, tile, METAL, 1);
-      for (const tile of VENTS) paintTile(queue, projection, tile, VENT_RIM, 0.95, 0.14);
-    }
+    // Only the 2D view paints hazard tiles; 3D shows them with cache models and graphics.
+    if (state.encounter.kind !== DUKE_KIND || !is2D) return;
+    for (const tile of COVER_TILES) paintTile(queue, projection, tile, TEAL, 0.5);
+    for (const tile of PILLARS) paintTile(queue, projection, tile, METAL, 1);
+    for (const tile of VENTS) paintTile(queue, projection, tile, VENT_RIM, 0.95, 0.14);
     const { hazards, orbTile, orbPreviousTile } = state.encounter.visuals;
     const warden = state.npcs.find((npc) => npc.id === WARDEN_ID);
     const wardenVisible =
-      is2D &&
       warden?.alive &&
       !isNpcModelHidden(
         warden,
@@ -327,7 +235,6 @@ export class DukeSceneCompositor extends SceneCompositor {
     const tiles = new Map<string, { kind: keyof typeof HAZARD_COLORS; tile: Coordinate; active: boolean }>();
     for (const hazard of hazards) {
       if (hazard.kind === 'magic' || hazard.kind === 'spikes' || hazard.kind === 'slam') continue;
-      if (!is2D && (hazard.kind === 'gaze' || hazard.kind === 'vent' || hazard.kind === 'bile')) continue;
       const active = hazard.impactTick <= tick;
       for (const tile of hazard.tiles) {
         const key = `${hazard.kind}-${tile[0]}-${tile[1]}`;
@@ -335,22 +242,9 @@ export class DukeSceneCompositor extends SceneCompositor {
       }
     }
     for (const { kind, tile, active } of tiles.values()) {
-      const color = HAZARD_COLORS[kind];
-      const alpha = active ? 0.64 : 0.36;
-      if (is2D) paintTile(queue, projection, tile, color, alpha);
-      else
-        this.pushTileMesh3D(
-          queue,
-          tile[0],
-          tile[1],
-          color,
-          alpha,
-          `duke-${kind}-${Number(active)}`,
-          0.035,
-          Z_LAYERS.WAVE,
-        );
+      paintTile(queue, projection, tile, HAZARD_COLORS[kind], active ? 0.64 : 0.36);
     }
-    if (is2D && orbTile) {
+    if (orbTile) {
       const position = interpolateNpcPosition(
         { position: orbTile, previousPosition: orbPreviousTile ?? orbTile },
         Math.max(0, Math.min(1, interpolatedTick - tick)),

@@ -83,7 +83,7 @@ import {
   DUKE_WAKE_AFTER_FEED_TICKS,
 } from './constants';
 import { BILE_HP, DUKE_CONTROLS, dukeStartHp, ENRAGE_HP, ORB_HP, VENTS_HP } from './controls';
-import type { DukeOrbBurst, DukePose, WardenHazard, WardenHazardKind } from './snapshot';
+import type { DukeOrbBurst, DukePose, WardenHazard, WardenHazardKind, WardenVentHazard } from './snapshot';
 
 // 20261127-005253-Duke-Sucellus_2.jsonl, first spawn tick 228 and every 12 ticks through 432.
 const ORB_PERIOD = 12;
@@ -105,6 +105,12 @@ function wardenCadence(hp: number): number {
 // The post-volley countdown model is documented in docs/encounters/duke-unverified.md.
 function wardenGasInterval(hp: number): number {
   return hp <= ENRAGE_HP ? 3 : hp <= VENTS_HP ? 4 : 5;
+}
+
+// The timer interval is the wait until this action, not Duke's basic attack speed.
+function scheduleWardenAction(duke: NpcActor, tick: number, intervalTicks: number): void {
+  duke.combat.nextActionTick = tick + intervalTicks;
+  duke.combat.attackSpeed = intervalTicks;
 }
 
 function newEncounterSeed(): number {
@@ -152,7 +158,7 @@ const HAZARD_DAMAGE = {
   vent: { source: 'Gas flare', attackType: 'typeless', baseDamage: [16, 27] },
   // 20261127-002024-Duke-Sucellus_1.jsonl:8472. Poison varp 10 starts at 2 damage per pulse.
   bile: { source: 'Bile pool', attackType: 'typeless', baseDamage: [9, 12], applyPoison: 10 },
-} satisfies Record<Exclude<WardenHazardKind, 'gasSpit' | 'slam' | 'magic'>, EnvironmentalDamage>;
+} satisfies Record<Exclude<WardenHazardKind, 'slam' | 'magic'>, EnvironmentalDamage>;
 
 // https://oldschool.runescape.wiki/w/Duke_Sucellus#Mechanics
 const AVOIDABLE_DAMAGE_SOURCES = new Set([
@@ -300,16 +306,14 @@ export class DukeEncounter implements Encounter {
     if (!plan) return;
 
     const cadence = wardenCadence(hp);
-    const nextAttackTick = tick + cadence;
     Object.assign(plan, createWardenPlan(awake ? tick : plan.openingAttackTick), {
       poisonToleranceFilled: plan.poisonToleranceFilled,
     });
     const wakePose = this.pose?.clip === 'wake' ? this.pose : undefined;
     this.clearHazards();
-    duke.combat.attackSpeed = cadence;
     if (awake) {
       makeDukeAwake(duke);
-      duke.combat.nextActionTick = nextAttackTick;
+      scheduleWardenAction(duke, tick, cadence);
       if (hp <= ENRAGE_HP) {
         // 20261127-025030-Duke-Sucellus_10.jsonl ticks 346–358 show three basics before the volley.
         plan.autosUntilGas = wardenGasInterval(hp);
@@ -324,7 +328,7 @@ export class DukeEncounter implements Encounter {
 
     this.pose = wakePose;
     if (plan.openingAttackTick !== null && tick >= plan.openingAttackTick) {
-      duke.combat.nextActionTick = nextAttackTick;
+      scheduleWardenAction(duke, tick, cadence);
     }
   }
 
@@ -408,13 +412,13 @@ export class DukeEncounter implements Encounter {
     if (!warden?.alive) return [];
 
     const damages: EnvironmentalDamage[] = [];
-    const ventClouds = new Map<string, WardenHazard>();
+    const ventClouds = new Map<string, WardenVentHazard>();
     for (const [index, hazard] of this.hazards.entries()) {
       const { kind, impactTick, expiresTick, tiles } = hazard;
-      if (kind === 'vent') {
+      if (hazard.kind === 'vent') {
         // The replacement smoke NPC spawns a tick before landing and cancels the previous pulse.
         // 20261126-232238-Duke.jsonl:5736–5800.
-        if (ctx.tick >= (hazard.landingTick ?? impactTick) - 1) ventClouds.set(tiles[4].join(','), hazard);
+        if (ctx.tick >= hazard.landingTick - 1) ventClouds.set(tiles[4].join(','), hazard);
         continue;
       }
       if (kind === 'gaze') {
@@ -550,7 +554,7 @@ export class DukeEncounter implements Encounter {
     const wakeTick = plan.openingAttackTick - DUKE_FIRST_ATTACK_DELAY_TICKS;
     if (actor.npcTypeId === DUKE_ASLEEP_NPC_ID && ctx.tick >= wakeTick) {
       makeDukeAwake(actor);
-      actor.combat.nextActionTick = plan.openingAttackTick;
+      scheduleWardenAction(actor, wakeTick, DUKE_FIRST_ATTACK_DELAY_TICKS);
       this.playPose(ctx.tickEvents, wakeTick, 'wake');
       emitDukeAudio(ctx.tickEvents, 'wake', DUKE_CENTER_TILE);
     }
@@ -560,8 +564,7 @@ export class DukeEncounter implements Encounter {
 
     const hp = actor.vitals.hp;
     const alwaysBile = mechanics[DUKE_ALWAYS_BILE_KEY] === true;
-    actor.combat.attackSpeed = wardenCadence(hp);
-    actor.combat.nextActionTick = ctx.tick + actor.combat.attackSpeed;
+    scheduleWardenAction(actor, ctx.tick, wardenCadence(hp));
     if (plan.bileQueued) {
       plan.bileQueued = false;
       this.beginBile(ctx);
@@ -576,7 +579,7 @@ export class DukeEncounter implements Encounter {
       this.schedule('gaze', COVER_TILES, ctx.tick + DUKE_GAZE_COVER_CHECK_TICKS + DUKE_GAZE_HIT_DELAY_TICKS);
       this.playPose(ctx.tickEvents, ctx.tick, 'gaze');
       emitDukeAudio(ctx.tickEvents, 'gazeWindup', DUKE_CENTER_TILE);
-      actor.combat.nextActionTick = ctx.tick + DUKE_GAZE_DURATION_TICKS;
+      scheduleWardenAction(actor, ctx.tick, DUKE_GAZE_DURATION_TICKS);
       plan.autosSinceGaze = 0;
       // The first flare follows three basics after the first Gaze.
       // 20261127-002024-Duke-Sucellus_1.jsonl:5148–5470 (ticks 41–62).
@@ -672,10 +675,7 @@ export class DukeEncounter implements Encounter {
     // A grate is eligible again during the fade (20261127-005253-Duke-Sucellus_2.jsonl:11672–12060).
     const smokingVents = new Set(
       this.hazards
-        .filter(
-          ({ kind, landingTick, expiresTick }) =>
-            kind === 'vent' && landingTick !== undefined && landingTick <= ctx.tick && ctx.tick < expiresTick,
-        )
+        .filter((hazard) => hazard.kind === 'vent' && hazard.landingTick <= ctx.tick && ctx.tick < hazard.expiresTick)
         .map(({ tiles }) => tiles[4].join(',')),
     );
     this.hazards.push({
@@ -693,14 +693,14 @@ export class DukeEncounter implements Encounter {
     plan.flaresRemaining--;
     if (plan.flaresRemaining > 0) {
       // Awakened spit windups around 3:24–3:29: https://www.youtube.com/watch?v=h-Pqf0Y0td4&t=203s
-      actor.combat.nextActionTick = ctx.tick + (firstOfFour ? 3 : 2);
+      scheduleWardenAction(actor, ctx.tick, firstOfFour ? 3 : 2);
       return;
     }
     plan.bileQueued = alwaysBile || (hp <= BILE_HP && this.bileRandom() < BILE_CHANCE);
     if (hp <= VENTS_HP) message(ctx, 'Last flare launched.');
     if (hp <= VENTS_HP || plan.bileQueued) {
       // 20261127-005253-Duke-Sucellus_2.jsonl: bile follows the last flare at 123–127 and 423–426.
-      actor.combat.nextActionTick = ctx.tick + actor.combat.attackSpeed - 1;
+      scheduleWardenAction(actor, ctx.tick, wardenCadence(hp) - 1);
     }
   }
 
@@ -717,7 +717,12 @@ export class DukeEncounter implements Encounter {
     this.schedule('bile', [tile], ctx.tick + 1, BILE_POOL_TICKS - 1);
   }
 
-  private schedule(kind: WardenHazardKind, tiles: readonly Coordinate[], impactTick: number, duration = 1): void {
+  private schedule(
+    kind: Exclude<WardenHazardKind, 'vent'>,
+    tiles: readonly Coordinate[],
+    impactTick: number,
+    duration = 1,
+  ): void {
     this.hazards.push({ kind, tiles, impactTick, expiresTick: impactTick + duration });
   }
 
@@ -805,7 +810,6 @@ export class DukeEncounter implements Encounter {
       visuals: {
         hazards: this.hazards.filter(({ expiresTick }) => ctx.tick < expiresTick),
         orbTile,
-        usesVisualEvents: true,
         ...(orbPreviousTile ? { orbPreviousTile } : {}),
         ...(this.orbBursts.length ? { orbBursts: [...this.orbBursts] } : {}),
         ...(this.pose ? { pose: this.pose } : {}),

@@ -10,8 +10,6 @@ export const WARDEN_SIZE = 7;
 // https://oldschool.runescape.wiki/w/Duke_Sucellus#Awakened
 export const WARDEN_MAX_HP = 1697;
 export const WARDEN_ID = 'rift-warden';
-/** NPC type stored by replays from before the Duke models were loaded from cache. */
-export const LEGACY_DUKE_TYPE_ID = -100;
 
 export interface WardenPlan {
   openingAttackTick: number | null;

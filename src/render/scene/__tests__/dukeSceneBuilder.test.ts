@@ -11,12 +11,12 @@ import {
   DUKE_SLAM_CAPTURE,
   REGULAR_DUKE_BOLT_DEFEAT_CAPTURE,
 } from '../../../encounters/duke/__tests__/fixtures/dukeCombatCapture';
-import { ORB_LANE, SLAM_TILES, START_TILE, square, WARDEN_TILE } from '../../../encounters/duke/arena';
+import { ORB_LANE, SLAM_TILES, START_TILE, WARDEN_TILE } from '../../../encounters/duke/arena';
 import { DUKE_ORB_NPC_ID, DUKE_SEQS, DUKE_SPOT_ANIMS } from '../../../encounters/duke/constants';
 import { BILE_HP, ENRAGE_HP, VENTS_HP } from '../../../encounters/duke/controls';
 import { DukeEncounter } from '../../../encounters/duke/DukeEncounter';
 import { DUKE_RENDER_CONFIG } from '../../../encounters/duke/renderConfig';
-import { DUKE_ASLEEP_NPC_ID, DUKE_NPC_ID, LEGACY_DUKE_TYPE_ID, WARDEN_ID, WARDEN_SIZE } from '../../../npcs/duke/duke';
+import { DUKE_ASLEEP_NPC_ID, DUKE_NPC_ID, WARDEN_ID, WARDEN_SIZE } from '../../../npcs/duke/duke';
 import { LocModelLoader } from '../../../rs/config/loctype/LocModelLoader';
 import { ArchiveNpcTypeLoader } from '../../../rs/config/npctype/NpcTypeLoader';
 import { ArchiveSeqTypeLoader } from '../../../rs/config/seqtype/SeqTypeLoader';
@@ -156,32 +156,6 @@ it.each([true, false])('respects true-tile visibility %s while hiding melee tile
     expect(meshIds).toContainEqual(expect.stringMatching(/^corner-outline-30-50-/));
     expect(meshIds.some((id) => id.startsWith('outline-31-51-31-51-'))).toBe(enabled);
     expect(meshIds).not.toContainEqual(expect.stringMatching(/^duke-(spikes|slam)-/));
-  } finally {
-    scene.dispose();
-  }
-});
-
-it('continues the windup graphics without adding a second effect on the slam tick', () => {
-  const scene = new DukeSceneCompositor();
-  try {
-    const renderer = scene['spotAnimRenderer'];
-    vi.spyOn(renderer, 'isLoaded').mockReturnValue(true);
-    vi.spyOn(renderer, 'getFrameLengths').mockReturnValue([90]);
-    const upsert = vi.spyOn(renderer, 'upsert');
-    new DukeEffects().update(
-      renderer,
-      {
-        hazards: [{ kind: 'slam', tiles: [[31, 51]], impactTick: 9, expiresTick: 10 }],
-        fadingEffects: [{ kind: 'spikes', tiles: square([31, 51], 1), impactTick: 7, expiresTick: 8 }],
-        orbTile: null,
-      },
-      9,
-      [27, 51],
-    );
-    expect(upsert.mock.calls.map(([request]) => request.spotAnimId)).toEqual([
-      DUKE_SPOT_ANIMS.npcIcicles,
-      ...DUKE_SLAM_CAPTURE.frontRowGraphics,
-    ]);
   } finally {
     scene.dispose();
   }
@@ -528,23 +502,14 @@ it.each([6, 8])('clears the old bolt in live play and replay when jumping phases
   }
 });
 
-it.each([6, 7])('finishes a legacy bolt after takeover from a recording starting at tick %i', (firstTick) => {
+it('finishes an in-flight bolt with one impact after takeover', () => {
   const engine = startBolt();
   const frames: ReplayDisplayFrame[] = [];
-  const recordLegacyFrame = () => {
-    const state = engine.getState();
-    if (state.encounter.kind !== 'duke') throw new Error('Expected the Duke encounter');
-    const { usesVisualEvents: _usesVisualEvents, ...visuals } = state.encounter.visuals;
-    frames.push({
-      state: { ...state, encounter: { ...state.encounter, visuals } },
-      events: engine.getLastTickEvents().filter(({ type }) => type !== 'encounter_visual'),
-    });
-  };
-  while (engine.currentTick < firstTick) engine.advanceTick(START_TILE);
-  recordLegacyFrame();
+  const recordFrame = () => frames.push({ state: engine.getState(), events: engine.getLastTickEvents() });
+  recordFrame();
   while (engine.currentTick < 8) {
     engine.advanceTick(START_TILE);
-    recordLegacyFrame();
+    recordFrame();
   }
   const history = { frames, throughFrameIndex: frames.length - 1 };
   const restoredPresentation = { engine, tick: 8, timeMs: 5400, history };
@@ -628,13 +593,10 @@ it('renders the captured bile projectile during its flight and removes it at arr
   }
 });
 
-it.each([
-  DUKE_ASLEEP_NPC_ID,
-  12166,
-])('renders sleeping snapshot type %i around a legacy awake snapshot', (asleepType) => {
+it('swaps the sleeping and awake models when a seek crosses the wake tick', () => {
   const engine = new SimulationEngine({ encounter: new DukeEncounter() });
   const [snapshot] = engine.getState().npcs;
-  const sleepingSnapshots = [{ ...snapshot, npcTypeId: asleepType }];
+  const sleepingSnapshots = [{ ...snapshot, npcTypeId: DUKE_ASLEEP_NPC_ID }];
   const scene = new DukeSceneCompositor();
   try {
     scene.setEncounterRenderConfig(DUKE_RENDER_CONFIG);
@@ -645,7 +607,7 @@ it.each([
 
     scene['syncNpcInstances'](sleepingSnapshots, false);
     expect(instances.get(PRIMARY_NPC_ACTOR_ID)?.npcTypeId).toBe(DUKE_ASLEEP_NPC_ID);
-    scene['syncNpcInstances']([{ ...sleepingSnapshots[0], npcTypeId: LEGACY_DUKE_TYPE_ID }], false);
+    scene['syncNpcInstances']([{ ...sleepingSnapshots[0], npcTypeId: DUKE_NPC_ID }], false);
     expect(instances.get(PRIMARY_NPC_ACTOR_ID)?.npcTypeId).toBe(DUKE_NPC_ID);
     scene['syncNpcInstances'](sleepingSnapshots, false);
     expect(instances.get(PRIMARY_NPC_ACTOR_ID)?.npcTypeId).toBe(DUKE_ASLEEP_NPC_ID);
@@ -810,18 +772,11 @@ it.skipIf(skipWithoutRealCache('pinned'))(
         state: ReturnType<typeof engine.getState>;
         events: ReturnType<typeof engine.getLastTickEvents>;
       }[] = [];
-      const draw = (time: number, replay: 'shared' | 'legacy' | false = false) => {
-        let state = engine.getState();
-        let events = engine.getLastTickEvents();
+      const draw = (time: number, replay: 'shared' | false = false) => {
+        const state = engine.getState();
+        const events = engine.getLastTickEvents();
         if (frames.at(-1)?.state.currentTick !== state.currentTick) frames.push({ state, events });
-        if (replay === 'legacy' && state.encounter.kind === 'duke') {
-          state = {
-            ...state,
-            encounter: { ...state.encounter, visuals: { ...state.encounter.visuals, usesVisualEvents: undefined } },
-          };
-          events = events.filter((event) => event.type !== 'encounter_visual');
-        }
-        const history = replay === 'legacy' ? [{ state, events }] : frames.slice();
+        const history = frames.slice();
         scene.build(
           {
             simulationState: state,
@@ -851,8 +806,6 @@ it.skipIf(skipWithoutRealCache('pinned'))(
       expect(draw(7.35)).toMatchObject({ seqId: DUKE_SEQS.slam, currentFrame: 40 });
       expect(draw(7.38)).toMatchObject({ seqId: DUKE_SEQS.slam, currentFrame: 41 });
       expect(draw(7.38, 'shared')).toMatchObject({ seqId: DUKE_SEQS.slam, currentFrame: 41 });
-
-      expect(draw(7.38, 'legacy')).toMatchObject({ seqId: DUKE_SEQS.slam, currentFrame: 41 });
 
       engine.applyAction({ type: 'attackTarget', targetId: WARDEN_ID });
       engine.advanceTick(START_TILE);

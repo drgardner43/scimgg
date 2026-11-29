@@ -22,7 +22,7 @@ import { SOL_NPC_ID } from '../npcs/colosseum/constants';
 import { ZUK_NPC_ID, ZUK_SEQS } from '../npcs/inferno/constants';
 import type { BossPortraitConfig } from '../render/preview/bossPortraitFraming';
 import { OSRS_DEFAULT_PITCH } from '../render/projections/Projection3D';
-import { createDukeSceneBuilder, DUKE_ASLEEP_MENU_TYPE, LEGACY_DUKE_MENU_TYPE } from '../render/scene/dukeSceneBuilder';
+import { createDukeSceneBuilder, DUKE_ASLEEP_MENU_TYPE } from '../render/scene/dukeSceneBuilder';
 import { createLobbySceneBuilder } from '../render/scene/lobbySceneBuilder';
 import type { SceneBuilderFactory } from '../render/scene/sceneBuilderFactory';
 import { createSolHereditSceneBuilder } from '../render/scene/solHereditSceneBuilder';
@@ -231,10 +231,7 @@ export const ENCOUNTER_PRESENTATION_MODULES: readonly EncounterPresentationModul
   {
     kind: DUKE_KIND,
     sceneBuilder: createDukeSceneBuilder,
-    localNpcTypes: new Map([
-      [DUKE_ASLEEP_MENU_TYPE.id, DUKE_ASLEEP_MENU_TYPE],
-      [LEGACY_DUKE_MENU_TYPE.id, LEGACY_DUKE_MENU_TYPE],
-    ]),
+    localNpcTypes: new Map([[DUKE_ASLEEP_MENU_TYPE.id, DUKE_ASLEEP_MENU_TYPE]]),
     audioRules: dukeAudioRules,
     defaultCamera: { yaw: 0, pitch: -57, zoom: 235 },
     presentation: {

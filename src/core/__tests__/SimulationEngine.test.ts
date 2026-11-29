@@ -1063,6 +1063,32 @@ describe('SimulationEngine startHp', () => {
   });
 });
 
+describe('SimulationEngine environmental damage', () => {
+  it('drops the rest of a hazard batch once the first damage kills the player', () => {
+    const combatRandom = vi.fn(() => 0.25);
+    const engine = new SimulationEngine({ encounter: new LobbyEncounter(), combatRandom, startHp: 3 });
+    vi.spyOn(engine['encounter'], 'resolveHazards').mockReturnValueOnce([
+      { baseDamage: 5, attackType: 'typeless', source: 'Fireball' },
+      { baseDamage: 4, attackType: 'typeless', source: 'Poison', accuracy: 0.5 },
+    ]);
+    const rollsBefore = combatRandom.mock.calls.length;
+
+    engine.advanceTick(engine.getState().playerPosition);
+
+    expect(engine.getDamageHistory()).toEqual([
+      expect.objectContaining({ source: 'Fireball', hpBefore: 3, hpAfter: 0 }),
+    ]);
+    expect(engine.getEventLog().filter((event) => event.type === EventType.DEATH)).toEqual([
+      expect.objectContaining({ tick: 1, cause: 'Fireball' }),
+    ]);
+    const tickEvents = engine.getLastTickEvents();
+    expect(tickEvents.filter((event) => event.type === 'actor_died')).toHaveLength(1);
+    expect(tickEvents.filter((event) => event.type === 'hitsplat_spawned')).toHaveLength(1);
+    // The fixed first damage draws no roll; the dropped accuracy check must not draw one either.
+    expect(combatRandom.mock.calls.length).toBe(rollsBefore);
+  });
+});
+
 /**
  * The engine auto-faces a stationary NPC toward its combat target
  * ({@link SimulationEngine.updateStationaryNpcTargetFacing}), but must NOT do so

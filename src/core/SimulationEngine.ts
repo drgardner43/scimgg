@@ -4168,6 +4168,9 @@ export class SimulationEngine {
   }
 
   private applyEnvironmentalDamage(damage: EnvironmentalDamage, tick: TickNumber): void {
+    // A batch can hold several hazards for one tick; once one kills, the rest must not roll, record
+    // a hit, or log a second death.
+    if (!this.player().alive) return;
     const hit = damage.accuracy === undefined || this.rollCombat() < damage.accuracy;
     this.applyDamage(
       hit ? damage.baseDamage : 0,

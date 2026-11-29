@@ -25,7 +25,7 @@ Exact roll distributions and hidden probabilities require a source for the distr
 | How is the orb spawn side selected? | Each spawn rolls 50/50 independently. E `resolveOrb` | MODEL | 54 west and 57 east spawns with a live player. First spawns can come from either side. Repeated sides and spawns on both sides of the player rule out strict alternation and choosing solely by the player's side at spawn. [Orb sample](./duke-capture-analysis.md#trigger-and-selection-samples) | Longer runs at fixed and varied positions. Conditional frequencies can test weighting, history and position dependence |
 
 Replays store a uint32 Duke seed for the modeled bile and orb choices. Combat rolls use a separate
-random stream. Preview recordings with older seeds can play back from their saved snapshots.
+random stream. Take Over refuses a recording without a valid Duke seed rather than rolling a new one.
 
 ## Damage and hazard boundaries
 

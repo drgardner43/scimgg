@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ELYSIAN_SPIRIT_SHIELD_ID } from '../../../core/combat/elysian';
 import { getArenaAllowUnboundedFallback, getArenaConfig, setArenaConfig } from '../../../core/constants';
-import { ReplayRecorder, type ReplayRecorderData } from '../../../core/ReplayRecorder';
+import { ReplayRecorder } from '../../../core/ReplayRecorder';
 import { SimulationEngine } from '../../../core/SimulationEngine';
 import { ARDER_MUSCA_POISON_ITEM_ID } from '../../../data/itemIds';
 import { DUKE_ASLEEP_NPC_ID, DUKE_NPC_ID, WARDEN_ID, WARDEN_MAX_HP } from '../../../npcs/duke/duke';
@@ -12,7 +12,7 @@ import { createEmptyCombatSupplies } from '../../../types/encounterLoadout';
 import { PARAM_ATTACK_SPEED } from '../../../types/equipmentStats';
 import { createEmptyInventory } from '../../../types/inventory';
 import { RESTORABLE_STATS } from '../../../types/playerState';
-import { type Coordinate, PrayerType } from '../../../types/simulation';
+import { type Coordinate, EventType, PrayerType } from '../../../types/simulation';
 import { DUKE_KIND } from '../../catalog';
 import { reconstructReplayPrefix } from '../../simulationEngineFactory';
 import { SLUG_TO_KIND } from '../../slugs';
@@ -122,7 +122,7 @@ describe('Awakened Duke', () => {
     expect(DUKE_RENDER_CONFIG.primaryNpc?.npcTypeId).toBe(DUKE_NPC_ID);
     advanceTo(engine, 20);
     expect(engine.getState().npcs[0].npcTypeId).toBe(DUKE_ASLEEP_NPC_ID);
-    expect(snapshot(engine).visuals).toEqual({ hazards: [], orbTile: null, usesVisualEvents: true });
+    expect(snapshot(engine).visuals).toEqual({ hazards: [], orbTile: null });
   });
 
   // Cache 2772, map square (47, 100). The floor at y=52 and 53 blocks access under Duke.
@@ -403,54 +403,6 @@ describe('Awakened Duke', () => {
     expect(snapshot(engine).state.enraged).toBe(phase === 'enrage');
   });
 
-  it('plays back a recording written before the rename and refuses its draft seed', () => {
-    const engine = createDukeRun('enrage');
-    engine.setMechanicsConfig({ [DUKE_START_PHASE_KEY]: 'enrage', [DUKE_ALWAYS_BILE_KEY]: true });
-    const recorder = new ReplayRecorder();
-    const runConfig = engine.getRunConfig();
-    const opening = engine.getState();
-    recorder.startRun(runConfig);
-    recorder.recordFrame(0, START_TILE, opening, []);
-    for (let tick = 1; tick <= 3; tick++) {
-      engine.advanceTick(START_TILE);
-      recorder.recordFrame(tick, START_TILE, engine.getState(), engine.getLastTickEvents());
-    }
-
-    const current = recorder.exportData();
-    const { [DUKE_START_PHASE_KEY]: phase, [DUKE_ALWAYS_BILE_KEY]: alwaysBile, ...mechanics } = opening.mechanicsConfig;
-    const legacyMechanics = { ...mechanics, dukePracticeStartPhase: phase, dukePracticeAlwaysBile: alwaysBile };
-    const legacy = {
-      ...current,
-      runConfig: {
-        ...runConfig,
-        encounter: { kind: 'duke_practice', seeds: { encounterSeed: 71, awakePhaseStarts: true } },
-        bootstrap: { ...runConfig.bootstrap, mechanicsConfig: legacyMechanics },
-      },
-      frames: current.frames.map((frame) => ({
-        ...frame,
-        state: {
-          ...frame.state,
-          encounter: { ...frame.state.encounter, kind: 'duke_practice' },
-          mechanicsConfig: legacyMechanics,
-        },
-        events: frame.events.map((event) =>
-          event.type === DUKE_AUDIO_EVENT ? { ...event, type: 'duke_practice_audio' } : event,
-        ),
-      })),
-    };
-    expect(legacy.frames.at(-1)?.events).toContainEqual(
-      expect.objectContaining({ type: 'duke_practice_audio', cue: 'orbSpawn' }),
-    );
-
-    recorder.load(legacy as ReplayRecorderData);
-    expect(recorder.exportData().frames).toEqual(current.frames);
-    expect(legacy.frames[0].state.encounter.kind).toBe('duke_practice');
-    const config = recorder.getRunConfig();
-    if (!config) throw new Error('Missing Duke replay configuration');
-    expect(config.encounter.kind).toBe('duke');
-    expect(reconstructReplayPrefix(config, recorder.getReconstructionFrames(), 3, null)).toBeNull();
-  });
-
   it('applies a checkpoint change before tick one and opens a clean retry', () => {
     const engine = createDukeRun();
     engine.setMechanicsConfig({ [DUKE_START_PHASE_KEY]: 'enrage' });
@@ -460,7 +412,7 @@ describe('Awakened Duke', () => {
     engine.reset();
     expect(engine.getState().npcs[0].hp).toBe(440);
     expect(engine.getState().npcs[0].npcTypeId).toBe(DUKE_NPC_ID);
-    expect(snapshot(engine).visuals).toEqual({ hazards: [], orbTile: null, usesVisualEvents: true });
+    expect(snapshot(engine).visuals).toEqual({ hazards: [], orbTile: null });
   });
 
   it('jumps to each HP breakpoint in the current attempt', () => {
@@ -548,7 +500,7 @@ describe('Awakened Duke', () => {
     advanceTo(engine, 1, cover);
     engine.applyAction({ type: 'applyBossHpPreset', hp: 1697 });
     advanceTo(engine, 5, cover);
-    expect(snapshot(engine).visuals).toEqual({ hazards: [], orbTile: null, usesVisualEvents: true });
+    expect(snapshot(engine).visuals).toEqual({ hazards: [], orbTile: null });
     advanceTo(engine, 6, cover);
     expect(snapshot(engine).visuals.pose).toEqual({ clip: 'slam', startTick: 6 });
   });
@@ -574,7 +526,7 @@ describe('Awakened Duke', () => {
     expect(snapshot(engine).visuals.orbTile).not.toBeNull();
 
     engine.applyAction({ type: 'applyBossHpPreset', hp: 1697 });
-    expect(snapshot(engine).visuals).toEqual({ hazards: [], orbTile: null, usesVisualEvents: true });
+    expect(snapshot(engine).visuals).toEqual({ hazards: [], orbTile: null });
     expect(advanceThroughFlareLaunches(engine, 116)).toEqual([112]);
   });
 
@@ -834,6 +786,23 @@ describe('Awakened Duke', () => {
     advanceTo(engine, arrival, followUpFrom);
     const hits = engine.getDamageHistory().filter(({ targetId }) => targetId === 'player');
     expect(hits).toEqual([expect.objectContaining({ tick: arrival, source: 'Magic bolt', hpAfter: 0 })]);
+  });
+
+  it('does not apply a same-tick bile pool after the bolt kills the player', () => {
+    const engine = new SimulationEngine({
+      encounter: new DukeEncounter(71),
+      mechanics: { [DUKE_START_PHASE_KEY]: 'bile', [DUKE_ALWAYS_BILE_KEY]: true },
+      combatRandom: () => 0.25,
+      startHp: 74,
+    });
+    for (let tick = 1; tick <= 25; tick++) engine.advanceTick([31, 44]);
+    expect(engine.currentTick).toBe(25);
+    const deathTick = engine.getDamageHistory().filter(({ tick, targetId }) => tick === 25 && targetId === 'player');
+    expect(deathTick).toEqual([expect.objectContaining({ source: 'Magic bolt', hpBefore: 4, hpAfter: 0 })]);
+    const tickEvents = engine.getLastTickEvents();
+    expect(tickEvents.filter((event) => event.type === 'actor_died' && event.actorId === 'player')).toHaveLength(1);
+    const deaths = engine.getEventLog().filter((event) => event.type === EventType.DEATH);
+    expect(deaths).toEqual([expect.objectContaining({ tick: 25, cause: 'Magic bolt' })]);
   });
 
   it.each([
@@ -1249,12 +1218,12 @@ describe('Awakened Duke', () => {
     const gazeTick = 120;
     advanceTo(engine, gazeTick, [27, 51]);
     expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'gazeWindup' }));
+    expect(engine.getState().npcs[0].attackTimer).toEqual({ nextAttackTick: gazeTick + 6, attackSpeed: 6 });
     advanceTo(engine, gazeTick + 6, [27, 51]);
     expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'slamWindup' }));
     expect(advanceThroughFlareLaunches(engine, gazeTick + 18)).toEqual([131, 134, 136, 138]);
     const hazards = snapshot(engine).visuals.hazards;
     expect(hazards.filter(({ kind }) => kind === 'vent')).toHaveLength(4);
-    expect(hazards).not.toContainEqual(expect.objectContaining({ kind: 'gasSpit' }));
   });
 
   // 20261126-232238-Duke.jsonl:6586 and :6606–6607. The next drip covers both run steps.
@@ -1434,6 +1403,16 @@ describe('Awakened Duke', () => {
     expect(snapshot(engine).visuals.pose).toEqual({ clip: 'slam', startTick: 8 });
   });
 
+  it('reports the volley spit waits as the attack timer interval', () => {
+    const engine = createDukeRun('vents');
+    const timer = () => engine.getState().npcs[0].attackTimer;
+    advanceTo(engine, 5);
+    expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'ventLaunch' }));
+    expect(timer()).toEqual({ nextAttackTick: 8, attackSpeed: 3 });
+    advanceTo(engine, 8);
+    expect(timer()).toEqual({ nextAttackTick: 10, attackSpeed: 2 });
+  });
+
   it('allows standard attack targeting and clears encounter hazards on victory', () => {
     const engine = createDukeRun('enrage');
     engine.setEquipment({ weapon: 29589 });
@@ -1447,6 +1426,6 @@ describe('Awakened Duke', () => {
     engine.setBossHp(0);
     advanceTo(engine, 14);
     expect(engine.getState().encounterOutcome.phase).toBe('victory');
-    expect(snapshot(engine).visuals).toEqual({ hazards: [], orbTile: null, usesVisualEvents: true });
+    expect(snapshot(engine).visuals).toEqual({ hazards: [], orbTile: null });
   });
 });

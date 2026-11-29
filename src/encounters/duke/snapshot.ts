@@ -1,22 +1,30 @@
 import type { Coordinate } from '../../types/simulation';
 
-export type WardenHazardKind = 'spikes' | 'slam' | 'gaze' | 'magic' | 'vent' | 'gasSpit' | 'bile';
+export type WardenHazardKind = 'spikes' | 'slam' | 'gaze' | 'magic' | 'vent' | 'bile';
 
 export interface DukePose {
   readonly clip: 'wake' | 'slam' | 'magic' | 'fastMagic' | 'gaze' | 'bile';
   readonly startTick: number;
 }
 
-export interface WardenHazard {
-  readonly kind: WardenHazardKind;
+interface WardenHazardTiming {
   readonly tiles: readonly Coordinate[];
-  /** Projectile arrival when the hazard takes additional time to become damaging. */
-  readonly landingTick?: number;
   readonly windupTick?: number;
   readonly missed?: boolean;
   readonly impactTick: number;
   readonly expiresTick: number;
 }
+
+/** A grate flare: the spit lands on `landingTick` and its smoke damages from `impactTick`. */
+export interface WardenVentHazard extends WardenHazardTiming {
+  readonly kind: 'vent';
+  readonly windupTick: number;
+  readonly landingTick: number;
+}
+
+export type WardenHazard =
+  | WardenVentHazard
+  | (WardenHazardTiming & { readonly kind: Exclude<WardenHazardKind, 'vent'> });
 
 export interface DukeState {
   readonly poisonToleranceFilled?: number;
@@ -33,8 +41,6 @@ export interface DukeOrbBurst {
 export interface DukeVisuals {
   readonly hazards: readonly WardenHazard[];
   readonly orbTile: Coordinate | null;
-  /** Earlier replays reconstruct attack clips and ordinary effects from snapshots alone. */
-  readonly usesVisualEvents?: true;
   /** Previous tile of the same orb, available while it is moving. */
   readonly orbPreviousTile?: Coordinate;
   readonly orbBursts?: readonly DukeOrbBurst[];

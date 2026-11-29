@@ -9,10 +9,6 @@ const FAST_SPIT_SOUNDS = [
   { id: 7179, delayCycles: 1 },
   { id: 7248, delayCycles: 35 },
 ];
-const MAGIC_LAUNCH_SOUNDS = [
-  { id: 7161, delayCycles: 1 },
-  { id: 7214, delayCycles: 50 },
-];
 const CUE_SOUNDS: Record<DukeAudioCue, number | TimedSound[] | null> = {
   feed: 7249, // Regular feed, capture ticks 104–105.
   wake: [
@@ -25,7 +21,6 @@ const CUE_SOUNDS: Record<DukeAudioCue, number | TimedSound[] | null> = {
     { id: 7168, delayCycles: 39 },
     { id: 7224, delayCycles: 40 },
   ], // Seq 10176, 20261126-232238-Duke.jsonl windup tick 20.
-  spikes: 7213, // Legacy cue
   slam: null,
   gazeWindup: [
     { id: 7215, position: null },
@@ -40,8 +35,10 @@ const CUE_SOUNDS: Record<DukeAudioCue, number | TimedSound[] | null> = {
     { id: 7190, delayCycles: 164 },
   ], // Seq 10180, capture gaze tick 14.
   gaze: null,
-  magicLaunch: MAGIC_LAUNCH_SOUNDS, // Seq 10177 in both phases.
-  magicFastLaunch: MAGIC_LAUNCH_SOUNDS, // Legacy enrage replays.
+  magicLaunch: [
+    { id: 7161, delayCycles: 1 },
+    { id: 7214, delayCycles: 50 },
+  ], // Seq 10177 in both phases.
   magic: 7197, // Magic impact
   // 20261127-025030-Duke-Sucellus_10.jsonl:5069–5087. Gas and bile have distinct local warnings.
   ventLaunch: [{ id: 5002, position: null }, ...FAST_SPIT_SOUNDS],
@@ -50,8 +47,6 @@ const CUE_SOUNDS: Record<DukeAudioCue, number | TimedSound[] | null> = {
     { id: 3052, range: 3 },
     { id: 7226, delayCycles: 4, range: 5 },
   ], // 20261127-025030-Duke-Sucellus_10.jsonl:5145–5163.
-  gasSpitLaunch: 7242, // Spit projectile
-  gasSpit: 7174, // Vent smoke
   // 20261126-232238-Duke.jsonl:6566–6590 and :7551–7579.
   bile: [{ id: 1784, position: null }, ...FAST_SPIT_SOUNDS],
   orbSpawn: [{ id: 6545, range: 4 }],

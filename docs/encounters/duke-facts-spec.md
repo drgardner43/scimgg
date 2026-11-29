@@ -146,14 +146,18 @@ impact graphic track the player's rendered position. In
 `20261127-002024-Duke-Sucellus_1.jsonl` (lines 8637 and 8663–8667), the bolt
 targets the player at visible tile `[30, 50]` while the true tile is
 `[29, 50]`. The impact graphic is attached to the player.
-The sim rolls bolt accuracy with Duke's 465 Magic and +150 magic attack
-bonus. At arrival the shared NPC hit resolution applies Protect from Magic,
-caps the hit at current player HP, and applies Elysian spirit shield
-mitigation. The bolt precedes new icicles in A2:t434, A5:t328, and A8:t315,
-and the overlapping bile-pool hit in A2:t434. The player hit queue drains after the
-NPC turn, so the encounter applies the committed impact through the shared
-combat resolver in `resolveHazards`. The impact graphic and sound use the
-same accuracy result. The sim applies the regular Duke defeat behavior
+A5:t328 and A8:t315 show the bolt hitsplat before the icicles from the next
+melee windup. A2:t434 shows a bolt for 15, a bile-pool hit for 9, and icicles
+for 3, in that order. These captures establish the splat order only, not an
+internal hit queue, an HP cap calculation, or an Elysian spirit shield proc.
+[Hit order replay](./duke-capture-analysis.md#hit-order-and-pool-expiry-replay)
+
+To reproduce that order, the sim resolves an arriving bolt in its hazard pass
+(`resolveHazards`), ahead of the pool and that tick's icicles, through the
+shared NPC hit rules. It rolls accuracy with Duke's 465 Magic and +150 magic
+attack bonus; at arrival those rules apply Protect from Magic, cap the hit at
+current player HP, and apply Elysian spirit shield mitigation. The impact
+graphic and sound use the same accuracy result. The sim applies the regular Duke defeat behavior
 observed in R2:t181–185 to Awakened Duke. A committed bolt finishes its
 flight after Duke dies, with its hit and impact effects canceled.
 [Defeat capture](./duke-capture-analysis.md#hit-order-and-pool-expiry-replay)
@@ -237,8 +241,8 @@ basic attacks four ticks after the last flare. At tick 150, the due grate
 volley starts one basic attack after Gaze.
 
 Duke's attack clips, frontal icicles, and blue bolt travel and impact use the shared
-[visual batches](../architecture/events.md#visual-batches). Older recordings can
-still play those effects from their snapshots.
+[visual batches](../architecture/events.md#visual-batches). The snapshot's hazards
+decide which of those effects are still owned after a phase jump or defeat.
 
 ### Orb of Darkness
 
@@ -314,6 +318,6 @@ The orb first spawns three ticks into Orbs or Enrage practice. Enrage starts
 its first basic after four ticks and its first volley after three basics,
 matching the sequence on ticks 346–365 in the same capture. In the full fight,
 Duke starts asleep and his first volley follows the first Gaze and three
-basics. Older recordings retain their original setup and phase jumps. Bile
+basics. A replay reproduces its recorded start phase and phase jumps. Bile
 uses its usual chance at eligible HP. **Always Bile** forces the cast after
 every completed volley at any HP.

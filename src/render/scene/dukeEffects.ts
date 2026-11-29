@@ -1,8 +1,6 @@
-import { DUKE_CENTER_TILE, DUKE_MOUTH_POSITION, SLAM_TILES } from '../../encounters/duke/arena';
+import { DUKE_MOUTH_POSITION } from '../../encounters/duke/arena';
 import {
   DUKE_BILE_PROJECTILE,
-  DUKE_GROUND_ICICLES,
-  DUKE_MAGIC_PROJECTILE,
   DUKE_SPOT_ANIMS,
   DUKE_VENT_ARM_TICKS,
   DUKE_VENT_PROJECTILE,
@@ -11,8 +9,6 @@ import {
 import type { DukeVisuals } from '../../encounters/duke/snapshot';
 import type { Coordinate } from '../../types/simulation';
 import { CLIENT_TICK_MS, GAME_TICK_MS } from '../core/animation';
-import type { SurfaceHeightResolver } from '../effects/controllers/ProjectileController';
-import { ProjectileFlight } from '../effects/ProjectileFlight';
 import { advanceProjectileMotion, createProjectileMotion, projectileDirection } from '../effects/projectileMotion';
 import type { SpotAnimRenderer } from '../effects/SpotAnimRenderer';
 import { updateOneShotSpotAnim } from '../effects/spotAnimPlayback';
@@ -37,26 +33,6 @@ function atGroundPosition([x, y]: Coordinate): TransformSource {
     resolve: (_tick, _time, heights) => ({
       position: [x + 0.5, y + 0.5, -getTerrainHeightInterpolated(heights, x + 0.5, y + 0.5) / 128],
     }),
-  };
-}
-
-function fromDuke([x, y]: Coordinate, impactTick: number, flightTicks: number): TransformSource {
-  const fromX = DUKE_MOUTH_X;
-  const fromY = DUKE_MOUTH_Y;
-  const dx = x + 0.5 - fromX;
-  const dy = y + 0.5 - fromY;
-  return {
-    kind: 'dynamic',
-    resolve: (_tick, time, heights) => {
-      const fraction = Math.max(0, Math.min(1, 1 - (impactTick - time) / flightTicks));
-      const worldX = fromX + dx * fraction;
-      const worldY = fromY + dy * fraction;
-      const height = -getTerrainHeightInterpolated(heights, worldX, worldY) / 128;
-      return {
-        position: [worldX, worldY, height + 1.8 - 1.55 * fraction + 0.4 * Math.sin(Math.PI * fraction)],
-        yaw2048: (Math.round(Math.atan2(-dx, -dy) * (1024 / Math.PI)) + 2048) % 2048,
-      };
-    },
   };
 }
 
@@ -99,86 +75,23 @@ function projectileTo([x, y]: Coordinate, launchCycle: number, projectile: DukeP
   };
 }
 
+/**
+ * Bile and grate effects drawn from the snapshot. Bolts and icicles arrive as encounter visual events
+ * and play through the shared cue player instead.
+ */
 export class DukeEffects {
   private activeIds = new Set<string>();
-  private readonly magicFlights = new Map<string, ProjectileFlight>();
 
-  reset(): void {
-    this.magicFlights.clear();
-  }
-
-  private updateMagicFlight(
-    renderer: SpotAnimRenderer,
-    id: string,
-    windupTick: number,
-    cycle: number,
-    [x, y]: Coordinate,
-    resolveSurfaceHeight: SurfaceHeightResolver,
-  ): boolean {
-    const { startCycle, endCycle, startHeight, endHeight, startOffset, slope } = DUKE_MAGIC_PROJECTILE;
-    const baseCycle = windupTick * CYCLES_PER_TICK;
-    if (cycle < baseCycle + startCycle || cycle >= baseCycle + endCycle) return false;
-
-    let flight = this.magicFlights.get(id);
-    if (!flight) {
-      flight = new ProjectileFlight({
-        instanceId: id,
-        spotAnimId: DUKE_SPOT_ANIMS.magicProjectile,
-        startCycle: baseCycle + startCycle,
-        endCycleExclusive: baseCycle + endCycle,
-        startOffset,
-        slope,
-        animationLoop: 'full-sequence',
-        heightOffsetMode: 'sequence',
-      });
-      this.magicFlights.set(id, flight);
-    }
-    const worldX = x + 0.5;
-    const worldY = y + 0.5;
-    flight.update(renderer, {
-      cycle,
-      source: {
-        worldX: DUKE_MOUTH_X,
-        worldY: DUKE_MOUTH_Y,
-        heightOffset: startHeight,
-        resolvedOsrsZ: resolveSurfaceHeight(DUKE_MOUTH_X, DUKE_MOUTH_Y),
-      },
-      target: { worldX, worldY, heightOffset: endHeight, resolvedOsrsZ: resolveSurfaceHeight(worldX, worldY) },
-    });
-    return true;
-  }
-
-  update(
-    renderer: SpotAnimRenderer,
-    visuals: DukeVisuals,
-    time: number,
-    playerVisualPosition: Coordinate,
-    resolveSurfaceHeight: SurfaceHeightResolver = () => 0,
-    legacyEffectAtTick: (tick: number) => boolean = () => false,
-  ): void {
+  update(renderer: SpotAnimRenderer, visuals: DukeVisuals, time: number, playerVisualPosition: Coordinate): void {
     const cycle = time * CYCLES_PER_TICK;
     const activeIds = new Set<string>();
     const playProjectile = (
       instanceId: string,
       spotAnimId: number,
       tile: Coordinate,
-      windupTick: number | undefined,
-      landingTick: number,
+      windupTick: number,
       projectile: DukeProjectile,
     ) => {
-      if (windupTick === undefined) {
-        // Older snapshots omit the windup tick and use a two-tick flight.
-        if (time < landingTick - 2 || time >= landingTick) return;
-        renderer.upsert({
-          instanceId,
-          spotAnimId,
-          transform: fromDuke(tile, landingTick, 2),
-          lifecycle: { kind: 'duration', startTick: landingTick - 2, endTick: landingTick },
-          projectile: true,
-        });
-        activeIds.add(instanceId);
-        return;
-      }
       const launchCycle = windupTick * CYCLES_PER_TICK + projectile.startCycle;
       const endCycle = windupTick * CYCLES_PER_TICK + projectile.endCycle;
       if (cycle < launchCycle || cycle >= endCycle) return;
@@ -204,7 +117,6 @@ export class DukeEffects {
         DUKE_SPOT_ANIMS.bileProjectile,
         playerVisualPosition,
         pose.startTick,
-        pose.startTick + DUKE_BILE_PROJECTILE.endCycle / CYCLES_PER_TICK,
         DUKE_BILE_PROJECTILE,
       );
     }
@@ -230,52 +142,28 @@ export class DukeEffects {
     }
 
     for (const hazard of [...visuals.hazards, ...(visuals.fadingEffects ?? [])]) {
-      const { kind, impactTick, expiresTick, tiles, landingTick = impactTick, windupTick } = hazard;
-      const id = `duke-${kind}-${impactTick}`;
-      const cueTick = kind === 'magic' && time < landingTick ? (windupTick ?? impactTick) : impactTick;
-      if (visuals.usesVisualEvents && (kind === 'spikes' || kind === 'magic') && !legacyEffectAtTick(cueTick)) continue;
-      if (kind === 'spikes') {
-        // Cache graphic 2439 has its frontal offset baked relative to the NPC's center.
-        play(`${id}-rise`, DUKE_SPOT_ANIMS.npcIcicles, DUKE_CENTER_TILE, impactTick);
-        SLAM_TILES.forEach((tile, index) => {
-          play(`${id}-tile-${index}`, DUKE_GROUND_ICICLES[index], tile, impactTick);
+      if (hazard.kind !== 'vent') continue;
+      const { impactTick, expiresTick, tiles, landingTick, windupTick } = hazard;
+      const tile = tiles[4];
+      if (time < landingTick) {
+        playProjectile(
+          `duke-vent-${impactTick}`,
+          DUKE_SPOT_ANIMS.spitProjectile,
+          tile,
+          windupTick,
+          DUKE_VENT_PROJECTILE,
+        );
+        continue;
+      }
+      const key = `duke-vent-cloud-${tile[0]}-${tile[1]}`;
+      const cloud = ventClouds.get(key);
+      if (!cloud || landingTick >= cloud.startTick) {
+        ventClouds.set(key, {
+          tile,
+          startTick: landingTick,
+          idleTick: landingTick + DUKE_VENT_ARM_TICKS,
+          endTick: expiresTick,
         });
-      } else if (kind === 'magic') {
-        if (time < landingTick) {
-          if (windupTick === undefined) {
-            playProjectile(
-              id,
-              DUKE_SPOT_ANIMS.magicProjectile,
-              playerVisualPosition,
-              windupTick,
-              landingTick,
-              DUKE_MAGIC_PROJECTILE,
-            );
-          } else if (
-            this.updateMagicFlight(renderer, id, windupTick, cycle, playerVisualPosition, resolveSurfaceHeight)
-          ) {
-            activeIds.add(id);
-          }
-        } else if (!hazard.missed) {
-          play(`${id}-impact`, DUKE_SPOT_ANIMS.magicImpact, playerVisualPosition, impactTick);
-        }
-      } else if (kind === 'vent' || kind === 'gasSpit') {
-        const tile = kind === 'vent' ? tiles[4] : tiles[0];
-        if (time < landingTick) {
-          playProjectile(id, DUKE_SPOT_ANIMS.spitProjectile, tile, windupTick, landingTick, DUKE_VENT_PROJECTILE);
-        } else if (kind === 'vent') {
-          const key = `duke-vent-cloud-${tile[0]}-${tile[1]}`;
-          const cloud = ventClouds.get(key);
-          if (!cloud || landingTick >= cloud.startTick) {
-            const spawnTicks = windupTick === undefined ? DUKE_VENT_SMOKE_CYCLE_TICKS : DUKE_VENT_ARM_TICKS;
-            ventClouds.set(key, {
-              tile,
-              startTick: landingTick,
-              idleTick: landingTick + spawnTicks,
-              endTick: expiresTick,
-            });
-          }
-        }
       }
     }
     for (const [id, { tile, startTick, idleTick, endTick }] of ventClouds) {
@@ -298,10 +186,7 @@ export class DukeEffects {
       }
     }
     for (const id of this.activeIds) {
-      if (!activeIds.has(id)) {
-        renderer.despawn(id);
-        this.magicFlights.delete(id);
-      }
+      if (!activeIds.has(id)) renderer.despawn(id);
     }
     this.activeIds = activeIds;
   }
