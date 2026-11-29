@@ -245,7 +245,9 @@ export const ENCOUNTER_CORE_MODULES: readonly EncounterCoreModule[] = [
       mapSquare: DUKE_MAP_SQUARE,
       playerStart: [...DUKE_START],
       loadsMapLocs: true,
+      isWorkInProgress: true,
       collision: { mode: 'custom' },
+      credits: { authors: [{ name: 'drgardner43', github: 'drgardner43' }] },
       victory: {
         eyebrow: 'Triumphant',
         title: 'VICTORY',
