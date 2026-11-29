@@ -71,7 +71,6 @@ export function createWarden(position: Coordinate, hp: number, attackSpeed: numb
         // https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Battle_phase
         demonbaneVulnerability: 0.7,
         // https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Awakened_mode
-        statDrainImmune: true,
         poisonResistance: 100,
         freezeResistance: 100,
       },

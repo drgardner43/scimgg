@@ -41,6 +41,17 @@ export function appliesOnAccurateHit(effect: SpecialAttackEffect): boolean {
   );
 }
 
+/** Whether an effect lowers the target's combat stats (a stat-drain special or spell). */
+export function isStatDrainEffect(effect: SpecialAttackEffect): boolean {
+  return (
+    effect.effect === 'drain_defence' ||
+    effect.effect === 'drain_magic' ||
+    effect.effect === 'drain_attack' ||
+    effect.effect === 'weaken' ||
+    effect.effect === 'condemn'
+  );
+}
+
 /**
  * Only `bind` reads this, and only to decide whether freeze immunity applies to it.
  *
@@ -51,14 +62,6 @@ export function appliesOnAccurateHit(effect: SpecialAttackEffect): boolean {
  * says land.
  */
 type EffectTiming = 'on-hit' | 'on-fire';
-
-const STAT_DRAIN_EFFECTS = new Set<SpecialAttackEffect['effect']>([
-  'weaken',
-  'condemn',
-  'drain_defence',
-  'drain_magic',
-  'drain_attack',
-]);
 
 function applyEffects(
   player: PlayerActor,
@@ -71,7 +74,6 @@ function applyEffects(
   if (!target.debuffs) target.debuffs = {};
 
   for (const effect of effects) {
-    if (target.formulaStats?.statDrainImmune && STAT_DRAIN_EFFECTS.has(effect.effect)) continue;
     switch (effect.effect) {
       case 'weaken': {
         // /w/Emberlight#Special_attack: additive drains from BASE levels, even on an accurate zero.

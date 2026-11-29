@@ -457,9 +457,11 @@ export class SimulationEngine {
    * every tick before it drops the player's inputs and walk.
    */
   private playerActionsUnlockTick = Number.NEGATIVE_INFINITY;
+  /** The first tick the player may step again ({@link EncounterContext.bindPlayerMovementUntil}). */
+  private playerMovementUnbindTick = Number.NEGATIVE_INFINITY;
   /**
-   * Whether this tick discarded the walk target it was given (an action lock or a teleport). Cleared
-   * at the start of every advanced tick; see {@link didLastTickDiscardWalkTarget}.
+   * Whether this tick discarded the walk target it was given (an action lock, a bind or a teleport).
+   * Cleared at the start of every advanced tick; see {@link didLastTickDiscardWalkTarget}.
    */
   private walkTargetDiscarded = false;
   /** Run at the start of the next tick; see {@link queueEncounterCommand}. */
@@ -567,6 +569,7 @@ export class SimulationEngine {
     return {
       ...this.buildEngineContext(),
       lockPlayerActionsUntil: (unlockTick: number): void => this.lockPlayerActionsUntil(unlockTick),
+      bindPlayerMovementUntil: (unbindTick: number): void => this.bindPlayerMovementUntil(unbindTick),
     };
   }
 
@@ -596,6 +599,7 @@ export class SimulationEngine {
       disableProtectionPrayersUntil: (untilTick: number): void => this.disableProtectionPrayersUntil(untilTick),
       teleportPlayer: (position: Coordinate, facing: number): void => this.teleportPlayer(position, facing),
       lockPlayerActionsUntil: (unlockTick: number): void => this.lockPlayerActionsUntil(unlockTick),
+      bindPlayerMovementUntil: (unbindTick: number): void => this.bindPlayerMovementUntil(unbindTick),
     };
   }
 
@@ -623,6 +627,14 @@ export class SimulationEngine {
     this.endPlayerInteraction();
   }
 
+  /** See {@link EncounterContext.bindPlayerMovementUntil}. */
+  private bindPlayerMovementUntil(unbindTick: number): void {
+    if (!Number.isSafeInteger(unbindTick)) {
+      throw new RangeError(`bindPlayerMovementUntil needs a safe integer tick, got ${unbindTick}`);
+    }
+    this.playerMovementUnbindTick = Math.max(this.playerMovementUnbindTick, unbindTick);
+  }
+
   /**
    * Ends the player's interaction and queued walk, shared by a teleport and an action lock. The walk
    * target is owned by the caller, so the walk ends by discarding it: no step toward it this tick
@@ -639,8 +651,9 @@ export class SimulationEngine {
   /**
    * Whether the tick just advanced discarded the walk target it was given: the player's actions were
    * locked ({@link EncounterContext.lockPlayerActionsUntil}), as the game drops clicks made while the
-   * player is delayed, or the player was teleported ({@link EncounterContext.teleportPlayer}), which
-   * ends the queued walk. Every caller that carries a walk target into the next tick (the live loop,
+   * player is delayed, the player's movement was bound ({@link EncounterContext.bindPlayerMovementUntil}),
+   * or the player was teleported ({@link EncounterContext.teleportPlayer}), which ends the queued walk.
+   * Every caller that carries a walk target into the next tick (the live loop,
    * a manual step, the tutorial fast-forward, a replay takeover's resume target) clears it when this
    * is true, so any further state that drops the walk belongs here. A reconstructed engine answers for its last
    * re-simulated tick, so takeover reads it straight off the rebuilt engine.
@@ -792,10 +805,20 @@ export class SimulationEngine {
       incomingDamageMultiplier: resolveDynamic(rules?.incomingDamageMultiplier, ctx),
       outgoingDamageMultiplier: resolveDynamic(rules?.outgoingDamageMultiplier, ctx),
       specDamageMultiplier: resolveDynamic(rules?.specialAttacks?.damageMultiplier, ctx),
+      resolveTargetHitDamage: this.targetHitResolver(),
       onDamageApplied: (info) => this.onCombatDamageApplied(info),
       onSourceSelfDamageApplied: () => this.tryRedemption(this.worldState.tick),
       ...overrides,
     };
+  }
+
+  /**
+   * The encounter's {@link EncounterEngineRules.resolveTargetHitDamage}, reading the engine context
+   * as each hit lands. The one binding for both the hits a launch applies and the queued ones.
+   */
+  private targetHitResolver(): CombatBridge['resolveTargetHitDamage'] {
+    const rule = this.getEncounterRules()?.resolveTargetHitDamage;
+    return rule === undefined ? undefined : (hit) => rule(hit, this.buildEngineContext());
   }
 
   private applyEncounterArenaConfig(encounter: Encounter): void {
@@ -1428,9 +1451,11 @@ export class SimulationEngine {
     const shouldRun = effectiveRunning && player.runEnergy.energy > 0;
 
     let movementResult: MovementResult;
+    // A bound player drops the walk target, keeping the attack intent (EncounterContext.bindPlayerMovementUntil).
+    if (nextTick < this.playerMovementUnbindTick) this.walkTargetDiscarded = true;
     const attackNpc = player.attackTarget ? this.worldState.actors.get(player.attackTarget) : undefined;
     const interactionNpc = this.getNpcInteractionTarget(player);
-    // Locked or teleported earlier this tick: the walk target is no longer the player's to follow.
+    // Locked, bound or teleported earlier this tick: the walk target is no longer the player's to follow.
     if (this.walkTargetDiscarded) {
       movementResult = { position: [...player.position] as Coordinate, stepTiles: [] };
     } else if (interactionNpc) {
@@ -1483,6 +1508,7 @@ export class SimulationEngine {
       combatSystem: this.combatSystem,
       infiniteHealth: this.mechanicsConfig.infiniteHealth,
       encounterRules: this.getEncounterRules(),
+      resolveTargetHitDamage: this.targetHitResolver(),
       combatSupplies: player.combatSupplies,
       lookupItemStats: (itemId): EquipmentStats | null => this.lookupItemStats(itemId),
       onPlayerAttackStarted: (info): void => {
@@ -3866,6 +3892,7 @@ export class SimulationEngine {
     this.failedCondition = null;
     this.prepotApplied = false;
     this.playerActionsUnlockTick = Number.NEGATIVE_INFINITY;
+    this.playerMovementUnbindTick = Number.NEGATIVE_INFINITY;
     this.walkTargetDiscarded = false;
     this.pendingNpcDefeats = [];
     // A command queued against the old run must not land in the new one.

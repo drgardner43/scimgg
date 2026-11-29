@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ELYSIAN_SPIRIT_SHIELD_ID } from '../../../core/combat/elysian';
-import { applySpecialAttackEffects } from '../../../core/combat/player/specialAttacks/postHitEffects';
 import { getArenaAllowUnboundedFallback, getArenaConfig, setArenaConfig } from '../../../core/constants';
 import { ReplayRecorder, type ReplayRecorderData } from '../../../core/ReplayRecorder';
 import { SimulationEngine } from '../../../core/SimulationEngine';
@@ -216,27 +215,26 @@ describe('Awakened Duke', () => {
     );
   });
 
-  it('keeps the Awakened levels when stat-draining effects hit Duke', () => {
-    const engine = createDukeRun();
-    startAwakeDukeOpening(engine);
-    advanceTo(engine, 6);
-    const world = engine['worldState'];
-    const duke = world.getNpc(WARDEN_ID)!;
-    const player = world.getPlayer()!;
-    applySpecialAttackEffects(
-      player,
-      duke,
-      30,
-      [
-        { effect: 'weaken' },
-        { effect: 'condemn' },
-        { effect: 'drain_defence', flat: true },
-        { effect: 'drain_magic', base: 5, percentOfDamage: 10 },
-        { effect: 'drain_attack', percent: 15 },
-      ],
-      engine.currentTick,
-    );
-    expect(duke.debuffs).toEqual({});
+  it('deals Emberlight special attack damage without lowering Duke’s stats', () => {
+    const engine = createDukeRun('vents');
+    const front: Coordinate = [31, 51];
+    engine.setEquipment({ weapon: 29589 }); // Emberlight
+    advanceTo(engine, 1, front);
+    const duke = engine['worldState'].getNpc(WARDEN_ID)!;
+    const hpBeforeAttack = duke.vitals.hp;
+
+    engine.applyAction({ type: 'specialAttackToggle' });
+    engine.applyAction({ type: 'attackTarget', targetId: WARDEN_ID });
+    const roll = mockCombatRolls(engine).mockReturnValueOnce(0).mockReturnValue(0.5);
+    try {
+      advanceTo(engine, 3, front);
+    } finally {
+      roll.mockRestore();
+    }
+
+    expect(duke.vitals.hp).toBeLessThan(hpBeforeAttack);
+    expect(engine.getState().specialAttack.energy).toBe(50);
+    expect(duke.debuffs ?? {}).toEqual({});
   });
 
   it.each(DUKE_HIT_SOUND_CAPTURES)('plays $hitSounds Duke hit cues for the Scythe swing on capture tick $tick', ({

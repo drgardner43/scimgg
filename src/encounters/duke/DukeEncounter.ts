@@ -348,6 +348,12 @@ export class DukeEncounter implements Encounter {
 
   getEngineRules(): EncounterEngineRules {
     return {
+      // https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Awakened_mode
+      resolveTargetHitDamage: ({ target, damage }) => ({
+        kind: 'damage',
+        damage,
+        blockStatDrains: target.id === WARDEN_ID,
+      }),
       onPlayerDamageTaken: (info) => {
         if (
           info.effectiveDamage > 0 &&

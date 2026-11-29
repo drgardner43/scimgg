@@ -100,6 +100,7 @@ export function launchPlayerAttack(input: PlayerAttackLaunchInput): void {
     enablePendingHits: firstHit.impactDelayTicks > 0,
     outgoingDamageMultiplier: input.outgoingDamageMultiplier,
     specDamageMultiplier: input.specialAttackDamageMultiplier,
+    resolveTargetHitDamage: input.deps.resolveTargetHitDamage,
     getAttackSpeed: () => input.finalSpeed,
     resolveAttack: (): Partial<AttackResolution> => ({
       style: firstHit.style,
@@ -155,6 +156,8 @@ export function launchPlayerAttack(input: PlayerAttackLaunchInput): void {
         targetId: input.target.id,
         attackType: firstHit.style,
         attackKind: firstHit.attackKind,
+        accurate: accuracySucceeded,
+        rolledDamage: firstHit.damage,
       });
     },
   };
@@ -200,6 +203,7 @@ export function launchPlayerAttack(input: PlayerAttackLaunchInput): void {
           enablePendingHits: hit.impactDelayTicks > 0,
           outgoingDamageMultiplier: input.outgoingDamageMultiplier,
           specDamageMultiplier: input.specialAttackDamageMultiplier,
+          resolveTargetHitDamage: input.deps.resolveTargetHitDamage,
           onDamageApplied: (info): void => input.deps.onDamageApplied(info),
         },
       );

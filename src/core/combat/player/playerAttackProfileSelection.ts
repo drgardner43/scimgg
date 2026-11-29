@@ -18,6 +18,7 @@ import type { NonEmptyReadonlyArray } from '../playerAttackTypes';
 import { chinchompaFuseAccuracy } from './chinchompa';
 import {
   CRYSTAL_ARMOUR_BOW_IDS,
+  DRAGON_HUNTER_CROSSBOW_ID,
   type OrdinaryModifierInput,
   type OrdinaryModifierStages,
   ordinaryModifierStages,
@@ -32,7 +33,8 @@ const PURGING_STAFF_IDS: ReadonlySet<number> = new Set([29594]);
 const SCORCHING_BOW_IDS: ReadonlySet<number> = new Set([29591]);
 const BURNING_CLAWS_IDS: ReadonlySet<number> = new Set([29577]);
 const ABYSSAL_BLUDGEON_IDS: ReadonlySet<number> = new Set([13263]);
-const DRAGONBANE_WEAPON_IDS: ReadonlySet<number> = new Set([21012, 22978, 25916, 25918, 30070]);
+/** Unmodeled dragonbane weapons that still fail closed against dragons (Dragon hunter wand spell passive). */
+const DRAGONBANE_WEAPON_IDS: ReadonlySet<number> = new Set([30070]);
 const ECLIPSE_ATLATL_IDS: ReadonlySet<number> = new Set([29000, 29851]);
 const RUBY_BOLT_IDS: ReadonlySet<number> = new Set([9242, 21944]);
 const DIAMOND_BOLT_IDS: ReadonlySet<number> = new Set([9243, 21946]);
@@ -373,7 +375,13 @@ function withSlayerTaskBonus(
     SCORCHING_BOW_IDS.has(input.weaponId) &&
     input.targetAttributes?.includes('demon') === true
   ) {
-    return addScorchingBowSlayerBonus(profile, bonus);
+    return addSlayerBonusToWeaponStage(profile, bonus, { additiveAccuracy: false });
+  }
+  // "the DHCB looks like it's adding the percentages (e.g. 15 + 30)" (Mod Ash, 17 April 2023, cited
+  // on /w/Dragon_hunter_crossbow), so with the imbued helmet it is one x1.45 accuracy and one x1.40
+  // damage stage. The lance multiplies instead (/w/Dragon_hunter_lance) and is prepended below.
+  if (input.weaponId === DRAGON_HUNTER_CROSSBOW_ID && input.targetAttributes?.includes('dragon') === true) {
+    return addSlayerBonusToWeaponStage(profile, bonus, { additiveAccuracy: true });
   }
   // The crystal armour bonus is already in the profile, and the helmet multiplies it.
   return input.weaponId !== undefined && CRYSTAL_ARMOUR_BOW_IDS.has(getEquipmentCombatBaseId(input.weaponId))
@@ -409,8 +417,8 @@ function selectBasePlayerAttackProfile(input: PlayerAttackProfileSelectionInput)
     if (readyProfile !== undefined) return readyProfile;
     return hasSpecialAttack(input.weaponId) ? { kind: 'unsupported', gaps: [CALC_GAPS.ANIMATION_ONLY_SPECIAL] } : null;
   }
-  if (input.resources?.kind === 'spell') return ordinaryProfileWithModifiers(input);
   if (hasUnsupportedOrdinaryModifier(input)) return null;
+  if (input.resources?.kind === 'spell') return ordinaryProfileWithModifiers(input);
   if (input.weaponId === OSMUMTENS_FANG_ID) return fangOrdinaryProfile(input);
   if (input.weaponId === undefined) return ORDINARY_ATTACK_PROFILE;
   if (!SCYTHE_IDS.has(input.weaponId) && !DUAL_MACUAHUITL_IDS.has(input.weaponId)) {
@@ -559,7 +567,15 @@ function appendAccuracyStage(profile: FormulaAccuracyProfile, bonus: FormulaRati
   }
 }
 
-function addScorchingBowSlayerBonus(profile: PlayerAttackProfile, bonus: FormulaRatio): PlayerAttackProfile {
+/**
+ * Adds the Slayer bonus into the weapon's single percentage stage rather than multiplying it: always
+ * the max hit, and the attack roll too when `additiveAccuracy`.
+ */
+function addSlayerBonusToWeaponStage(
+  profile: PlayerAttackProfile,
+  bonus: FormulaRatio,
+  { additiveAccuracy }: { readonly additiveAccuracy: boolean },
+): PlayerAttackProfile {
   if (
     profile.kind !== 'singleHit' ||
     profile.maxHit.kind !== 'staged' ||
@@ -569,13 +585,15 @@ function addScorchingBowSlayerBonus(profile: PlayerAttackProfile, bonus: Formula
   ) {
     return prependGearBonus(profile, bonus);
   }
-  const maxHitStage = addPercentageBonuses(profile.maxHit.stages[0], bonus);
+  const accuracyStages = profile.hit.accuracy.attackRollStages;
   return {
     ...profile,
-    maxHit: { kind: 'staged', stages: [maxHitStage] },
+    maxHit: { kind: 'staged', stages: [addPercentageBonuses(profile.maxHit.stages[0], bonus)] },
     hit: {
       ...profile.hit,
-      accuracy: prependAccuracyStage(profile.hit.accuracy, bonus),
+      accuracy: additiveAccuracy
+        ? { ...profile.hit.accuracy, attackRollStages: [addPercentageBonuses(accuracyStages[0], bonus)] }
+        : prependAccuracyStage(profile.hit.accuracy, bonus),
     },
   };
 }
