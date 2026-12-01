@@ -100,7 +100,8 @@ export const ENCOUNTER_CATALOG: readonly EncounterCatalogEntry[] = [
     slug: 'awakened-duke',
     registered: true,
     retiredKinds: [{ kind: LEGACY_DUKE_KIND }],
-    replayVersion: 1,
+    // 2: Freezing Gaze cover is one tile behind each pillar. Version 1 plays back only.
+    replayVersion: 2,
   },
   { kind: 'zulrah', variantKinds: [], slug: 'zulrah', registered: true, replayVersion: 2 },
 ];

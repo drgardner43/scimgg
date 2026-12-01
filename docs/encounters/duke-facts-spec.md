@@ -98,8 +98,10 @@ The front lane is for step-backs and orb crossings. The tile directly behind
 either front pillar is outside the slam and still takes icicle chip damage
 during the [melee cycle](https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Battle_phase).
 The pillars form two columns, with three walkable tiles between the front and
-rear pillar on each side. Teal floor markers show where the pillars block
-gaze during the warning. The nine grate centers (LOC 47555) are at local X
+rear pillar on each side. Only the tile immediately south of each pillar's
+inner edge provides Gaze cover. The 2D teal markers use the same cover tiles.
+[Cover samples](./duke-capture-analysis.md#damage-and-cover-samples)
+The nine grate centers (LOC 47555) are at local X
 28, 31, and 34 and local Y 42, 46, and 50. The front pillar pair (LOC 47513)
 is at Y 52 and the salt-pillar pair (LOC 47523) is at Y 48.
 

@@ -50,6 +50,7 @@ import {
   DUKE_VENT_PULSE_CAPTURES,
   DUKE_VENT_TIE_CAPTURE,
   DUKE_WEST_ORB_CAPTURE,
+  REGULAR_DUKE_GAZE_COVER_CAPTURE,
   REGULAR_DUKE_LATE_STEPS,
 } from './fixtures/dukeCombatCapture';
 
@@ -964,6 +965,27 @@ describe('Awakened Duke', () => {
     );
     advanceTo(engine, 36);
     expect(received(engine, 'Freezing Gaze')).toBe(false);
+  });
+
+  it('deals Gaze damage two tiles behind a pillar', () => {
+    const { windupTick, stepBackTick, messageTick, hitTick, cover, exposed } = REGULAR_DUKE_GAZE_COVER_CAPTURE;
+    const engine = createDukeRun();
+    const tickOffset = 31 - windupTick;
+    startAwakeDukeOpening(engine);
+    advanceTo(engine, stepBackTick + tickOffset - 1, cover);
+    advanceTo(engine, messageTick + tickOffset, exposed);
+    expect(engine.getState().playerPosition).toEqual(exposed);
+    expect(engine.getLastTickEvents()).toContainEqual(
+      expect.objectContaining({
+        type: 'game_message',
+        segments: [{ text: "You failed to avoid Duke Sucellus' gaze." }],
+      }),
+    );
+    expect(received(engine, 'Freezing Gaze')).toBe(false);
+    advanceTo(engine, hitTick + tickOffset, exposed);
+    expect(engine.getState().damageHistory).toContainEqual(
+      expect.objectContaining({ source: 'Freezing Gaze', tick: hitTick + tickOffset }),
+    );
   });
 
   it('reports failed cover one tick before gaze damage even when the player moves into cover late', () => {

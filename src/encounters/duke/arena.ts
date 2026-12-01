@@ -40,13 +40,8 @@ export function square([x, y]: Coordinate, radius: number): Coordinate[] {
   return tiles;
 }
 
-export const COVER_TILES = PILLAR_ROWS.flatMap((y) =>
-  [27, 35].flatMap((x): Coordinate[] => [
-    [x, y - 1],
-    [x, y - 2],
-    [x, y - 3],
-  ]),
-);
+// Gaze cover is one tile south of the pillar's inner edge (scimgg/scimgg#33).
+export const COVER_TILES = PILLAR_ROWS.flatMap((y) => [27, 35].map((x): Coordinate => [x, y - 1]));
 export function isInMeleeLane([x, y]: Coordinate): boolean {
   return x >= WARDEN_TILE[0] - 1 && x <= WARDEN_TILE[0] + WARDEN_SIZE && y === WARDEN_TILE[1] - 1;
 }

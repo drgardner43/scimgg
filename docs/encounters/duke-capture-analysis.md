@@ -700,8 +700,13 @@ The Awakened phase and damage samples use the 12 Awakened recordings.
   `[27, 51]` or `[35, 51]` before movement. A5 fails from `[31, 50]`
   and takes 93 at t359. A10 fails from `[33, 49]` despite reaching
   `[35, 51]` on the check tick and takes 96 at t381
-  (A5:L11238–11385, A10:L11893–12031). The two failed rolls cannot establish
-  a 65 minimum. The rear pillar cover tiles remain untested.
+  (A5:L11238–11385, A10:L11893–12031). In a regular kill the player steps
+  from `[27, 51]` to `[27, 50]` on t122, stays there through the failed
+  check on t123, and takes 89 damage on t124. This matches the reported
+  one-tile cover rule. The Awakened rolls leave the damage floor open.
+  The rear pillar cover tiles remain untested in the captures.
+  [Regular capture fixture](../../src/encounters/duke/__tests__/fixtures/dukeCombatCapture.ts) ·
+  [In-game confirmation](https://github.com/scimgg/scimgg/issues/33#issuecomment-7302485005)
 - **Gas.** Six isolated nonlethal pulse hits are 25, 26, and four 27s.
   The filter requires a nearby idle smoke sound, one direct splat, and no
   competing pool, orb or attack at that tick. Low and high examples are

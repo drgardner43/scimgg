@@ -155,6 +155,16 @@ export const DUKE_FAILED_GAZE_CAPTURE = {
   cover: [35, 51] as Coordinate,
 };
 
+// 20261130-225135-Duke-Sucellus_2.jsonl:6059–6125. Regular Duke, west front pillar.
+export const REGULAR_DUKE_GAZE_COVER_CAPTURE = {
+  windupTick: 119,
+  stepBackTick: 122,
+  messageTick: 123,
+  hitTick: 124,
+  cover: [27, 51] as Coordinate,
+  exposed: [27, 50] as Coordinate,
+};
+
 // 20261127-023028-Duke-Sucellus_8.jsonl:10279–10413. On tick 315 the
 // bolt hits for 45 before the icicles hit for 4.
 export const DUKE_ENRAGED_MAGIC_TO_MELEE_CAPTURE = {
