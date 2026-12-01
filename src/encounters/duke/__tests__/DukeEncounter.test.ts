@@ -50,8 +50,10 @@ import {
   DUKE_VENT_PULSE_CAPTURES,
   DUKE_VENT_TIE_CAPTURE,
   DUKE_WEST_ORB_CAPTURE,
+  REGULAR_DUKE_EAST_GAZE_COVER_TILES,
   REGULAR_DUKE_GAZE_COVER_CAPTURE,
   REGULAR_DUKE_LATE_STEPS,
+  REGULAR_DUKE_REAR_GAZE_ENTRY_CAPTURE,
 } from './fixtures/dukeCombatCapture';
 
 let arena = getArenaConfig();
@@ -942,10 +944,13 @@ describe('Awakened Duke', () => {
   });
 
   it.each<Coordinate>([
+    [26, 51],
     [27, 51],
     [35, 51],
+    [26, 47],
     [27, 47],
     [35, 47],
+    ...REGULAR_DUKE_EAST_GAZE_COVER_TILES,
   ])('gives four ticks of gaze warning and protects the tile (%i, %i) behind a pillar', (x, y) => {
     const engine = createDukeRun();
     expect(getArenaConfig().walkableTiles?.has(`${x},${y + 1}`)).toBe(false);
@@ -988,8 +993,16 @@ describe('Awakened Duke', () => {
     );
   });
 
-  it('reports failed cover one tick before gaze damage even when the player moves into cover late', () => {
-    const { windupTick, messageTick, hitTick, beforeCover, cover } = DUKE_FAILED_GAZE_CAPTURE;
+  it.each([
+    DUKE_FAILED_GAZE_CAPTURE,
+    REGULAR_DUKE_REAR_GAZE_ENTRY_CAPTURE,
+  ])('reports failed cover one tick before gaze damage on a late step to $cover', ({
+    windupTick,
+    messageTick,
+    hitTick,
+    beforeCover,
+    cover,
+  }) => {
     const engine = startOpeningAtHp('enrage');
     const simWindup = 26;
     const simCheck = simWindup + messageTick - windupTick;
