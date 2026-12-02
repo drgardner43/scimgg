@@ -7,15 +7,18 @@ import { TickEvents } from '../../../events/TickEvents';
 import { WorldState } from '../../../WorldState';
 import { CombatSystem } from '../../CombatSystem';
 import { processPlayerAutoAttack } from '../PlayerAutoAttackSystem';
+import { COLOSSEUM_SCYTHE_CLEAVES } from './fixtures/scytheCleaveColosseumCapture';
 import { baselineNpc, baselinePlayer } from './playerAttackActors';
 
 const arena = getArenaConfig();
 const unbounded = getArenaAllowUnboundedFallback();
+const PLAYER_TILE = [10, 5] as const;
 afterEach(() => setArenaConfig(arena, unbounded));
 
 function swing(npcs: readonly NpcActor[], encounterRules?: EncounterEngineRules, weapon = 22325) {
   setArenaConfig({ bounds: null, walkableTiles: null, collisionMap: null }, true);
   const player = baselinePlayer({
+    position: [...PLAYER_TILE],
     equipment: { weapon },
     equipmentStats: { ...createEmptyStats(), attackSlash: 125, meleeStrength: 75, attackSpeed: 5 },
     selectedAttackStyleIndex: 1,
@@ -54,6 +57,23 @@ function accurateNpc(id: string, position: [number, number], size = 1): NpcActor
 }
 
 describe('Scythe cleave', () => {
+  it.each(COLOSSEUM_SCYTHE_CLEAVES)('cleaves a flanking $secondary once from the shaman', (capture) => {
+    const [x, y] = PLAYER_TILE;
+    const { hits } = swing([
+      accurateNpc('primary', [x + capture.primaryOffset[0], y + capture.primaryOffset[1]]),
+      accurateNpc(
+        capture.secondary,
+        [x + capture.secondaryOffset[0], y + capture.secondaryOffset[1]],
+        capture.secondarySize,
+      ),
+    ]);
+    // The fixture pins the hit distribution. The harness rolls at the damage caps.
+    expect(hits.map((hit) => [hit.targetId, hit.rolledDamage])).toEqual([
+      ['primary', 24],
+      [capture.secondary, 12],
+    ]);
+  });
+
   it.each([22325, 25736])('swings %i once into a three-wide row using the swing-wide damage caps', (weapon) => {
     const { attacks, hits } = swing(
       [

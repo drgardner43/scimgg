@@ -67,12 +67,13 @@ export function selectScytheCleaveTargets(
   // Prefer the nearer row, then the existing NPC order when two candidates share a row.
   eligible.sort((left, right) => left.row - right.row);
 
-  // Sol's hit case reserves one slot for the primary and gives two to the 2x2 swarm. Use the
-  // rest of the swing budget for nearby NPCs first. Assign the largest maxima to the primary.
+  // Each NPC in the published front row gets one secondary hit, including the captured jaguar
+  // and manticore. The second-row overlap can take size-based hits, as the swarm under Sol did.
+  // Reserve a slot for the primary and give it the largest maxima.
   let remaining = HIT_MAXIMA.length - 1;
   const secondaries: { target: NpcActor; count: number }[] = [];
-  for (const { target } of eligible) {
-    const count = Math.min(hitCountForSize(target.size), remaining);
+  for (const { target, row } of eligible) {
+    const count = row === 0 ? 1 : Math.min(hitCountForSize(target.size), remaining);
     secondaries.push({ target, count });
     remaining -= count;
     if (remaining === 0) break;

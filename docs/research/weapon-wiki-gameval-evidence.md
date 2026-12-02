@@ -224,11 +224,26 @@ Both swarm positions overlap Sol. Only the closer swarm is hit, and it uses two 
 hits. The [Sol fixture](../../src/encounters/solHeredit/__tests__/fixtures/solScytheCleaveCapture.ts)
 pins the two positions and the distribution of hits.
 
+Six swings in a Fortis Colosseum wave 4 capture show the one-hit cleave on each flanking NPC while the
+player attacks a 1×1 serpent shaman. Offsets are from the player's true tile to the NPCs' southwest
+tiles. The 3×3 manticore and 2×2 jaguar each occupy one tile of the front row.
+[Colosseum fixture](../../src/core/combat/player/__tests__/fixtures/scytheCleaveColosseumCapture.ts)
+
+| Swing ticks | Shaman offset | Secondary offset | Scythe splats per swing |
+|---|---|---|---|
+| 365, 370, 375 | `(1, 0)` | Manticore `(1, 1)` | One per NPC |
+| 464, 469, 474 | `(0, -1)` | Jaguar `(-2, -2)` | One per NPC |
+
+The greater ghost launched at the manticore at t371 and the jaguar at t469, while the shaman was
+still alive and selected. The t371 manticore splats include the ghost's hit. Which attacks can
+switch a thrall's target and how it chooses among multiple secondaries remain open.
+
 In multicombat the sim takes the tile one step toward the primary and the two tiles to its sides
 across the swing. It also considers tiles one step farther forward when the primary occupies that
-tile, matching the closer swarm. The primary gets one hit first. Remaining hits go to NPCs in the
-nearer row first, then in world order within each row, limited by each NPC's width. Unused hits
-return to the primary up to its width. The primary gets the largest damage caps. The remaining
-caps go to secondary hits in target priority order. Reach outside the recorded positions and hit
-priority with several eligible NPCs remain models. Single-combat swings use the isolated target's size.
+tile, matching the closer swarm. One hit is reserved for the primary. Secondary NPCs in the front
+row get one slot each in world order. Then NPCs reached only through the second-row overlap can
+fill slots by size. Unused slots return to the primary up to its width. The primary gets the
+largest damage caps and the remaining caps go to secondary hits in target priority order.
+The overlap reach, size-based overlap hits and ordering among eligible NPCs remain models.
+Single-combat swings use the isolated target's size.
 [Multicombat areas](https://oldschool.runescape.wiki/w/Multicombat_areas#Area-of-effect_attacks)
