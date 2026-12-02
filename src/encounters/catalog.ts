@@ -105,7 +105,8 @@ export const ENCOUNTER_CATALOG: readonly EncounterCatalogEntry[] = [
     // 3: gas flares hit 25–27, an off-row basic is melee 18 times in 55 from its own seeded stream,
     // each bolt is rolled at its windup, each orb's side is rolled when its warning starts, and Duke
     // can be poisoned. Version 2 plays back only.
-    replayVersion: 3,
+    // 4: Always Bile respects the bile HP threshold. Version 3 plays back only.
+    replayVersion: 4,
   },
   { kind: 'zulrah', variantKinds: [], slug: 'zulrah', registered: true, replayVersion: 2 },
   { kind: VARDORVIS_KIND, variantKinds: [], slug: 'awakened-vardorvis', registered: true, replayVersion: 1 },

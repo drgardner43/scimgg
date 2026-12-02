@@ -384,10 +384,10 @@ its first basic after four ticks and its first volley after three basics,
 matching the sequence on ticks 346–365 in the same capture. In the full fight,
 Duke starts asleep and his first volley follows the first Gaze and three
 basics. A replay reproduces its recorded start phase and phase jumps. Bile
-uses its usual chance at eligible HP. **Always Bile** forces the cast after
-every completed volley at any HP.
+uses its usual chance at eligible HP. **Always Bile** guarantees a cast when
+Duke has 1,103 HP or less at the final flare windup.
 
-Duke recordings use replay version 3. Version 2 makes Gaze cover one row deep
+Duke recordings use replay version 4. Version 2 makes Gaze cover one row deep
 behind each pillar. Version 3 adds:
 
 - Gas flares at 25–27
@@ -396,4 +396,4 @@ behind each pillar. Version 3 adds:
 - Each orb's side rolled at its warning
 - Duke can be poisoned
 
-Version 1 and 2 recordings play back only.
+Version 4 applies the bile HP threshold to Always Bile. Versions 1–3 play back only.

@@ -110,10 +110,12 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     // Unchanged: this run stays on the melee lane and takes no gas, bolt or orb.
     'engine=20,duke=3': '8b346f41',
     'engine=21,duke=3': '8b346f41',
+    'engine=21,duke=4': '8b346f41',
   },
   'duke/off-row-bolts-and-orbs': {
     'engine=20,duke=3': 'e517db09',
     'engine=21,duke=3': 'e517db09',
+    'engine=21,duke=4': 'e517db09',
   },
   'zulrah/rotation4-recoil-and-anti-venom': {
     'engine=17,zulrah=1': '2ec7f8fb',
