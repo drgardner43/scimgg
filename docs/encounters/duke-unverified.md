@@ -27,7 +27,7 @@ Exact roll distributions and hidden probabilities require a source for the distr
 Replays store a uint32 Duke seed. The bile, orb-side and off-row attack choices each use their own
 stream derived from that seed. Combat rolls, including the bolt's launch-time accuracy and damage,
 use a separate random stream. Take Over refuses a recording without a valid Duke seed rather than
-rolling a new one. Duke recordings use replay version 3, and version 1 and 2 recordings play back only.
+rolling a new one. Duke recordings use replay version 4, and version 1–3 recordings play back only.
 
 ## Damage and hazard boundaries
 
