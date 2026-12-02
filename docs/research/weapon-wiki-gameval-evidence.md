@@ -202,3 +202,33 @@ infoboxes. The other halberds work, but nobody has checked them.
   - New crystal halberd: the same, and it is assumed to match the crystal halberd.
   - Dragon halberd and the (cr): attacks not captured; the Sweep around a 1x1 target approximated;
     the sweep graphic color assumed.
+
+## Scythe cleave
+
+The [Theatre of Blood release notes](https://oldschool.runescape.wiki/w/Update:The_Theatre_of_Blood)
+describe a 1×3 arc in front of the player and up to three hits per swing, distributed across up to
+three NPCs. The three hits roll accuracy independently and have damage caps of 100%, 50% and 25%
+of the ordinary maximum. An isolated target takes one hit per tile of width up to three.
+[Scythe of Vitur passive](https://oldschool.runescape.wiki/w/Scythe_of_Vitur#Passive_effect)
+
+The two swings below target Sol from the same relative tile. The marked footprints in
+[the Reinforcements clip](https://youtu.be/wEYRyxlXLWY?t=29) are rotated so the swing faces east,
+with Sol's 5×5 southwest tile at `(0, 0)` and the player at `(-1, 0)`.
+
+| Video time | 2×2 swarm southwest tile | Sol hitsplats | Swarm hitsplats |
+|---|---|---|---|
+| 31.67s | `(2, 0)` | 6, 2, 0 | None |
+| 34.67s | `(1, 1)` | 4 | 1, 0 |
+
+Both swarm positions overlap Sol. Only the closer swarm is hit, and it uses two of the three
+hits. The [Sol fixture](../../src/encounters/solHeredit/__tests__/fixtures/solScytheCleaveCapture.ts)
+pins the two positions and the distribution of hits.
+
+In multicombat the sim takes the tile one step toward the primary and the two tiles to its sides
+across the swing. It also considers tiles one step farther forward when the primary occupies that
+tile, matching the closer swarm. The primary gets one hit first. Remaining hits go to NPCs in the
+nearer row first, then in world order within each row, limited by each NPC's width. Unused hits
+return to the primary up to its width. The primary gets the largest damage caps. The remaining
+caps go to secondary hits in target priority order. Reach outside the recorded positions and hit
+priority with several eligible NPCs remain models. Single-combat swings use the isolated target's size.
+[Multicombat areas](https://oldschool.runescape.wiki/w/Multicombat_areas#Area-of-effect_attacks)

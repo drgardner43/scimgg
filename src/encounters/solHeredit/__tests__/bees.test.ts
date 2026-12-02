@@ -10,6 +10,7 @@ import { SOL_BEES_SPAWN_TICK } from '../constants';
 import { SolHereditEncounter } from '../SolHereditEncounter';
 import { BEE_SGS_RESTORATION } from './fixtures/beeSgsRestorationCapture';
 import { SOL_BEES_CAPTURE_TICKS } from './fixtures/solBeesSpawnCapture';
+import { SOL_SCYTHE_CLEAVE, SOL_SCYTHE_PLAYER_OFFSET } from './fixtures/solScytheCleaveCapture';
 
 const arena = getArenaConfig();
 const unbounded = getArenaAllowUnboundedFallback();
@@ -199,6 +200,33 @@ describe('Sol Bees! integration', () => {
     );
     expect(player.vitals.hp).toBe(capture.hpAfter);
     expect(player.prayerState.points).toBe(restoredPrayer);
+  });
+
+  it.each(SOL_SCYTHE_CLEAVE)('assigns the captured cleave hits at $seconds seconds', (capture) => {
+    const { engine, world, bees, spawn, advance } = setup();
+    spawn();
+    const player = world.getPlayer()!;
+    const sol = world.getNpc(SOL_ACTOR_ID)!;
+    const bee = bees()[0]!;
+    bee.state.nextWindowTick = world.tick + 3;
+    bee.state.nextStepTick = world.tick + 3;
+    const [x, y] = sol.position;
+    bee.position = [x + capture.swarmOffset[0], y + capture.swarmOffset[1]];
+    player.position = [x + SOL_SCYTHE_PLAYER_OFFSET[0], y + SOL_SCYTHE_PLAYER_OFFSET[1]];
+    player.previousPosition = [...player.position];
+    engine.setEquipment({ weapon: 22325 });
+
+    engine.applyAction({ type: 'attackTarget', targetId: sol.id });
+    advance();
+    expect(bee.vitals.hp).toBe(1);
+    advance();
+
+    const splats = engine.getLastTickEvents().flatMap((event) => (event.type === 'hitsplat_spawned' ? [event] : []));
+    expect(splats.filter((event) => event.targetId === sol.id)).toHaveLength(capture.solSplats.length);
+    expect(splats.filter((event) => event.targetId === bee.id).map((event) => event.amount)).toEqual(
+      capture.swarmSplats,
+    );
+    expect(bee.alive).toBe(capture.swarmSplats.length === 0);
   });
 
   it.each([
