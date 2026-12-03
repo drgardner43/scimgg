@@ -7,7 +7,7 @@ import { TickEvents } from '../../../events/TickEvents';
 import { WorldState } from '../../../WorldState';
 import { CombatSystem } from '../../CombatSystem';
 import { processPlayerAutoAttack } from '../PlayerAutoAttackSystem';
-import { COLOSSEUM_SCYTHE_CLEAVES } from './fixtures/scytheCleaveColosseumCapture';
+import { COLOSSEUM_SCYTHE_CLEAVES, COLOSSEUM_SCYTHE_LARGE_PRIMARIES } from './fixtures/scytheCleaveColosseumCapture';
 import { baselineNpc, baselinePlayer } from './playerAttackActors';
 
 const arena = getArenaConfig();
@@ -74,6 +74,19 @@ describe('Scythe cleave', () => {
     ]);
   });
 
+  it.each(COLOSSEUM_SCYTHE_LARGE_PRIMARIES)('keeps all three hits on the captured primary with $matchup', (capture) => {
+    const [x, y] = PLAYER_TILE;
+    const { hits } = swing([
+      accurateNpc('primary', [x + capture.primaryOffset[0], y + capture.primaryOffset[1]], 3),
+      accurateNpc('secondary', [x + capture.secondaryOffset[0], y + capture.secondaryOffset[1]], 3),
+    ]);
+    expect(hits.map((hit) => [hit.targetId, hit.rolledDamage])).toEqual([
+      ['primary', 24],
+      ['primary', 12],
+      ['primary', 6],
+    ]);
+  });
+
   it.each([22325, 25736])('swings %i once into a three-wide row using the swing-wide damage caps', (weapon) => {
     const { attacks, hits } = swing(
       [
@@ -117,8 +130,8 @@ describe('Scythe cleave', () => {
     ]);
   });
 
-  it('puts the unused hit back on the primary when there is one size-one secondary', () => {
-    const { hits } = swing([accurateNpc('primary', [10, 6], 3), accurateNpc('secondary', [9, 6])]);
+  it('uses the remaining slot on a flanking NPC when the primary has two hits', () => {
+    const { hits } = swing([accurateNpc('primary', [10, 6], 2), accurateNpc('secondary', [9, 6])]);
     expect(hits.filter((hit) => hit.targetId === 'primary').map((hit) => hit.rolledDamage)).toEqual([24, 12]);
     expect(hits.filter((hit) => hit.targetId === 'secondary').map((hit) => hit.rolledDamage)).toEqual([6]);
   });

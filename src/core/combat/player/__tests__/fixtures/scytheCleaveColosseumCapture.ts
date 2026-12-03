@@ -27,3 +27,23 @@ export const COLOSSEUM_SCYTHE_CLEAVES = [
     ],
   },
 ] as const;
+
+/**
+ * A second Colosseum capture, waves 6 and 10. The flanker occupies a tile in the front row.
+ * Each primary is size 3 and all three Scythe hits go to it on every swing listed.
+ */
+export const COLOSSEUM_SCYTHE_LARGE_PRIMARIES = [
+  { matchup: 'two Javelins', primaryOffset: [-2, 1], secondaryOffset: [1, 1], swings: [364, 369, 374] },
+  {
+    matchup: 'Minotaur and Manticore',
+    primaryOffset: [1, 0],
+    secondaryOffset: [1, -3],
+    swings: [1224, 1229, 1234, 1239, 1244, 1249, 1254, 1259],
+  },
+  {
+    matchup: 'Javelin and Manticore',
+    primaryOffset: [1, 0],
+    secondaryOffset: [1, -3],
+    swings: [1370, 1375, 1380, 1385, 1390],
+  },
+] as const;

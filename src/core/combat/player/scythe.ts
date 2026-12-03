@@ -64,13 +64,16 @@ export function selectScytheCleaveTargets(
     return row >= 0 && canTarget(target) ? [{ target, row }] : [];
   });
   if (eligible.length === 0) return undefined;
+
+  // Colosseum captures keep all three hits on a size-three primary with a flanking NPC. The
+  // second-row overlap is different: the swarm under Sol gets two hits and Sol gets one.
+  const primaryMinimum = eligible.some(({ row }) => row > 0) ? 1 : hitCountForSize(primary.size);
+  let remaining = HIT_MAXIMA.length - primaryMinimum;
+  if (remaining === 0) return undefined;
   // Prefer the nearer row, then the existing NPC order when two candidates share a row.
   eligible.sort((left, right) => left.row - right.row);
 
-  // Each NPC in the published front row gets one secondary hit, including the captured jaguar
-  // and manticore. The second-row overlap can take size-based hits, as the swarm under Sol did.
-  // Reserve a slot for the primary and give it the largest maxima.
-  let remaining = HIT_MAXIMA.length - 1;
+  // One secondary hit per front-row NPC. Targets reached through the overlap can take size-based hits.
   const secondaries: { target: NpcActor; count: number }[] = [];
   for (const { target, row } of eligible) {
     const count = row === 0 ? 1 : Math.min(hitCountForSize(target.size), remaining);
@@ -79,7 +82,7 @@ export function selectScytheCleaveTargets(
     if (remaining === 0) break;
   }
   const assignments = [
-    { target: primary, count: Math.min(hitCountForSize(primary.size), 1 + remaining) },
+    { target: primary, count: Math.min(hitCountForSize(primary.size), primaryMinimum + remaining) },
     ...secondaries,
   ];
   let nextHit = 0;

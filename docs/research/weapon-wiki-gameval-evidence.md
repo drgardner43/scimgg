@@ -234,16 +234,30 @@ tiles. The 3×3 manticore and 2×2 jaguar each occupy one tile of the front row.
 | 365, 370, 375 | `(1, 0)` | Manticore `(1, 1)` | One per NPC |
 | 464, 469, 474 | `(0, -1)` | Jaguar `(-2, -2)` | One per NPC |
 
+In a second Colosseum capture, all 16 swings on a 3×3 primary used the full three-hit budget
+on that primary even with a second 3×3 NPC in the swing's front row. The targets occupy distinct
+tiles. The [Colosseum fixture](../../src/core/combat/player/__tests__/fixtures/scytheCleaveColosseumCapture.ts)
+records both footprints and the swing ticks.
+
+| Swing ticks | Primary offset | Secondary offset | Scythe splats per swing |
+|---|---|---|---|
+| 364, 369, 374 | Javelin `(-2, 1)` | Javelin `(1, 1)` | Three on the primary |
+| 1224 through 1259, every 5 | Minotaur `(1, 0)` | Manticore `(1, -3)` | Three on the primary |
+| 1370 through 1390, every 5 | Javelin `(1, 0)` | Manticore `(1, -3)` | Three on the primary |
+
 The greater ghost launched at the manticore at t371 and the jaguar at t469, while the shaman was
-still alive and selected. The t371 manticore splats include the ghost's hit. Which attacks can
-switch a thrall's target and how it chooses among multiple secondaries remain open.
+still alive and selected. The t371 manticore splats include the ghost's hit. In the second capture
+the ghost went from shaman (t252) to jaguar (t258) after the t254 swing produced a zero on the
+jaguar at t255. There was no other Scythe swing before t259. Which attacks can switch a thrall's
+target and how it chooses among multiple secondaries remain open.
 
 In multicombat the sim takes the tile one step toward the primary and the two tiles to its sides
 across the swing. It also considers tiles one step farther forward when the primary occupies that
-tile, matching the closer swarm. One hit is reserved for the primary. Secondary NPCs in the front
-row get one slot each in world order. Then NPCs reached only through the second-row overlap can
-fill slots by size. Unused slots return to the primary up to its width. The primary gets the
-largest damage caps and the remaining caps go to secondary hits in target priority order.
-The overlap reach, size-based overlap hits and ordering among eligible NPCs remain models.
-Single-combat swings use the isolated target's size.
+tile, matching the closer swarm. For a swing with only front-row candidates, the primary takes
+its normal size-based hits and each secondary in world order can use one remaining slot. For a
+swing with a candidate reached only through the second-row overlap, reserve one hit for the
+primary and allocate the other hits to front-row NPCs first, then to overlap targets by size.
+Unused slots return to the primary up to its width. The primary gets the largest damage caps.
+The overlap reach, overlap allocation and ordering among eligible NPCs remain models. The mixed
+size-two primary case has no capture. Single-combat swings use the isolated target's size.
 [Multicombat areas](https://oldschool.runescape.wiki/w/Multicombat_areas#Area-of-effect_attacks)
