@@ -12,10 +12,12 @@ describe('Verzik loadouts', () => {
     expect(Object.keys(EQUIPMENT_PRESETS.verzik)).toEqual(['max_scythe', 'naked']);
     const { equipment, inventory, supplies } = getDefaultLoadout('verzik');
     expect(equipment).toMatchObject({ weapon: 22325, head: 30777, body: 30779, legs: 30781, amulet: 24780 });
+    expect(equipment.boots).toBe(31097);
     expect(equipment.shield).toBeUndefined();
     expect(inventory).toHaveLength(28);
     const ids = inventory.map((item) => item?.id);
-    expect(ids.slice(0, 6)).toEqual([5698, 7159, 23685, 12695, 13652, 12625]);
+    expect(ids.slice(0, 6)).toEqual([5698, undefined, 23685, 12695, 13652, 12625]);
+    expect(ids).not.toContain(7159);
     expect(getMeleeWeaponPoisonSeverity(ids[0])).toBeDefined();
     expect(ids.slice(25)).toEqual([22081, 25818, 27281]);
     expect(supplies.equippedAmmo?.id).toBe(22947);
@@ -40,7 +42,7 @@ describe('Verzik loadouts', () => {
     const preset = EQUIPMENT_PRESETS.verzik.max_scythe;
     for (const id of [
       ...Object.values(preset.equipment),
-      ...preset.inventory.map((item) => item?.id),
+      ...preset.inventory.flatMap((item) => (item ? [item.id] : [])),
       preset.supplies?.equippedAmmo?.id,
       ...(preset.supplies?.runePouch?.slots.map((slot) => slot?.id) ?? []),
     ]) {
