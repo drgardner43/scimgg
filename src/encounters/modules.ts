@@ -65,7 +65,7 @@ import { VARDORVIS_MAP_SQUARE } from './vardorvis/constants';
 import { VARDORVIS_CONTROLS } from './vardorvis/controls';
 import { VardorvisEncounter } from './vardorvis/VardorvisEncounter';
 import { VERZIK_MAP_SQUARE, VERZIK_PLAYER_START } from './verzik/constants';
-import { VERZIK_CONTROLS, VerzikEncounter } from './verzik/VerzikEncounter';
+import { readVerzikStart, VERZIK_CONTROLS, VERZIK_START_KEY, VerzikEncounter } from './verzik/VerzikEncounter';
 import {
   BLOODIED_BLOWS_CONFIG,
   DIVINE_SEVERANCE_CONFIG,
@@ -483,6 +483,8 @@ export const ENCOUNTER_CORE_MODULES: readonly EncounterCoreModule[] = [
       },
     },
     controls: VERZIK_CONTROLS,
+    // The throne departure gives the player time to prepare before Phase 2 combat.
+    fightStartCountdown: (mechanics) => readVerzikStart(mechanics[VERZIK_START_KEY]) !== 'phase-two-entry',
   },
 ];
 

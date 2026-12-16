@@ -15,6 +15,7 @@ import { createCollisionMap } from '../../../rs/collision/WalkabilityAnalyzer';
 import { createEmptyStats } from '../../../types/equipmentStats';
 import { createStatsFromBaseLevels } from '../../../types/playerState';
 import { type Coordinate, type MechanicsConfig, PrayerType } from '../../../types/simulation';
+import { encounterCountsDownFightStart } from '../../modules';
 import { refineVerzikArena } from '../arena';
 import {
   VERZIK_ACTOR_ID,
@@ -1794,6 +1795,13 @@ describe('Verzik Phase 2 combat', () => {
     expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8372, hp: 2625 })]);
   });
 
+  it('starts the throne departure immediately on entry and restart', () => {
+    expect(encounterCountsDownFightStart('verzik', { [VERZIK_START_KEY]: 'phase-two-entry' })).toBe(false);
+    expect(encounterCountsDownFightStart('verzik', { [VERZIK_START_KEY]: 'phase-two' })).toBe(false);
+    expect(encounterCountsDownFightStart('verzik', { [VERZIK_START_KEY]: 'phase-three' })).toBe(true);
+    expect(encounterCountsDownFightStart('verzik', { [VERZIK_START_KEY]: 'enrage' })).toBe(true);
+  });
+
   it('sets the east-side start on a fresh entry or a tick-zero setup edit', () => {
     const mechanics = { [VERZIK_START_KEY]: 'phase-two-entry' };
     const fresh = new SimulationEngine({ encounter: new VerzikEncounter(), mechanics, enableIntro: false });
@@ -2067,6 +2075,36 @@ describe('Verzik Phase 2 combat', () => {
     expect(engine.getDamageHistory()).toEqual([
       expect.objectContaining({ tick: 4, source: 'Verzik bounce', effectiveDamage: damage }),
     ]);
+  });
+
+  it('knocks a player off the center tile and releases movement after the stomp', () => {
+    const center: Coordinate = [32, 26];
+    const landing: Coordinate = [37, 26];
+    const escapeTile: Coordinate = [37, 27];
+    const engine = setup({
+      start: 'phase-two-combat',
+      tile: [36, 26],
+      mechanics: { infiniteHealth: true },
+      roll: () => 0.9,
+    });
+
+    advance(engine, 3); // The first cabbage turns Verzik east.
+    advance(engine, 6, center);
+    expect(engine.getState().playerPosition).toEqual(center);
+    advance(engine, 7);
+    expect(cue(engine)[0]?.animations[0]?.clipId).toBe('bounce');
+    expect(engine.getState().playerPosition).toEqual(center);
+
+    advance(engine, 8);
+    expect(engine.getLastTickEvents()).toContainEqual(
+      expect.objectContaining({ type: 'player_forced_move', from: center, to: landing, sequenceId: 1157 }),
+    );
+    expect(engine.getState()).toMatchObject({ playerPosition: landing, playerFacingAngle: 1536 });
+
+    advance(engine, 13, escapeTile);
+    expect(engine.getState().playerPosition).toEqual(landing);
+    advance(engine, 14, escapeTile);
+    expect(engine.getState().playerPosition).toEqual(escapeTile);
   });
 
   it('keeps the player on the cabbage mark through five ticks of bounce recovery', () => {

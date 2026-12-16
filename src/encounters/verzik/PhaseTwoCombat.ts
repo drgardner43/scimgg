@@ -503,9 +503,10 @@ export class PhaseTwoCombat {
             });
           }
           break;
-        case 'bounce':
-          if (!ctx.world.getNpc(VERZIK_ACTOR_ID)?.alive) break;
-          this.knockBack(hit.tile, ctx);
+        case 'bounce': {
+          const boss = ctx.world.getNpc(VERZIK_ACTOR_ID);
+          if (!boss?.alive) break;
+          this.knockBack(hit.tile, boss.facing, ctx);
           emitVerzikMistake(ctx.tickEvents, 'bounce');
           result.push({
             source: 'Verzik bounce',
@@ -514,6 +515,7 @@ export class PhaseTwoCombat {
             prayerReduction: { type: 'bypass' },
           });
           break;
+        }
         case 'lightning': {
           // A:t42 plays the impact at the recipient's pre-move tile.
           ctx.tickEvents.emit({ type: VERZIK_IMPACT_AUDIO_EVENT, impact: 'lightning', position: ctx.playerPos });
@@ -709,12 +711,13 @@ export class PhaseTwoCombat {
     return this.redExitAnimationAt;
   }
 
-  private knockBack(tile: Coordinate, ctx: EncounterContext): void {
+  private knockBack(tile: Coordinate, bossFacing: number, ctx: EncounterContext): void {
     const [offsetX, offsetY] = [tile[0] - 32, tile[1] - 26];
-    // Rounding the outward bearing up to an octant fits the captured landing tiles.
-    // The asymmetric diagonal cutoffs are visible on opposite sides in A:t21 and E:t45.
-    const [dx, dy] =
-      offsetX === 0 && offsetY === 0 ? [0, 0] : BOUNCE_DIRECTIONS[Math.ceil(exactBearing(offsetX, offsetY) / 256) % 8];
+    // A:t21 and E:t45 fit rounding the outward bearing up to an octant.
+    // The center has no outward bearing, so use Verzik's facing. See the open questions.
+    const bearing = offsetX === 0 && offsetY === 0 ? bossFacing : exactBearing(offsetX, offsetY);
+    const octant = Math.ceil(bearing / 256) % BOUNCE_DIRECTIONS.length;
+    const [dx, dy] = BOUNCE_DIRECTIONS[octant];
     // N:t132–133 travels five tiles from inside the footprint. Adjacent bounces travel three.
     const underBoss = chebyshevDistanceToRect(...tile, ...VERZIK_FOOTPRINT.position, VERZIK_FOOTPRINT.size) === 0;
     const steps = underBoss ? 5 : 3;
@@ -724,12 +727,11 @@ export class PhaseTwoCombat {
       if (!isWalkableTile(...next) || !canNpcTakeStep(position, next, { width: 1, height: 1 })) break;
       position = next;
     }
-    const startFacing = ctx.world.getPlayer()?.facing ?? 0;
     const south = VERZIK_FOOTPRINT.position[1];
     const north = south + VERZIK_FOOTPRINT.size;
     // In all 59 Phase 2 reactions the player turns towards the side the bounce exits, even
     // for a diagonal slide. I:t124/125 leaves the northeast corner facing north.
-    let targetFacing = startFacing;
+    let targetFacing = octant * 256;
     if (tile[1] >= north || (offsetX === 0 && offsetY > 0)) targetFacing = 1024;
     else if (tile[1] < south || (offsetX === 0 && offsetY < 0)) targetFacing = 0;
     else if (offsetX > 0) targetFacing = 1536;

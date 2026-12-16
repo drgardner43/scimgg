@@ -1299,6 +1299,26 @@ const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
+    id: 'verzik/phase-two-center-stomp',
+    kind: 'verzik',
+    mechanics: { [VERZIK_START_KEY]: 'phase-two-combat', infiniteHealth: true },
+    seeds: {},
+    combatSeed: 1,
+    startPosition: [36, 26],
+    equipment: {},
+    ticks: 14,
+    script: { 4: { walk: [32, 26] }, 13: { walk: [37, 27] }, 14: { walk: [37, 27] } },
+    verify: ({ states, events, hits }) => {
+      expect(states[7].playerPosition).toEqual([32, 26]);
+      expect(events[8]).toContainEqual(
+        expect.objectContaining({ type: 'player_forced_move', from: [32, 26], to: [37, 26], sequenceId: 1157 }),
+      );
+      expect(hits.filter(({ source }) => source === 'Verzik bounce').map(({ tick }) => tick)).toEqual([8]);
+      expect(states[13].playerPosition).toEqual([37, 26]);
+      expect(states[14].playerPosition).toEqual([37, 27]);
+    },
+  },
+  {
     id: 'verzik/phase-two-entry',
     kind: 'verzik',
     mechanics: { [VERZIK_START_KEY]: 'phase-two-entry', infiniteHealth: true },

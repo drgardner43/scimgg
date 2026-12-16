@@ -231,8 +231,8 @@ attack on the Phase 3 morph open.
 
 In A–P, Verzik speaks overhead one tick into the throne departure on NPC 8371, and again
 on the tick the active Phase 3 form 8374 spawns. The Phase 2 setup also displays the opening
-line above 8371 while the sim waits to start. The Phase 3 jump plays the same transition and
-its dialogue.
+line above 8371 on the opening frame. The throne departure serves as the Phase 2 lead-in when
+loading or restarting that setup. The Phase 3 jump plays its transition and dialogue.
 
 The 5×5 transition form starts at southwest tile (30,35), with its center on the throne. It
 uses pose `8112` throughout the flight due south. In A–P it keeps that pose through t12, after

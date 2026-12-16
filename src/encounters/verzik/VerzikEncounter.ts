@@ -96,7 +96,7 @@ export const VERZIK_PHASE_JUMPS = {
   enrage: { label: 'Enrage', hp: ENRAGE_HP },
 } as const satisfies Record<VerzikPracticePhase, { label: string; hp: number }>;
 
-function readStart(value: unknown): Start {
+export function readVerzikStart(value: unknown): Start {
   switch (value) {
     case 'phase-two':
       return 'phase-two-entry';
@@ -129,11 +129,11 @@ export const VERZIK_CONTROLS: EncounterControls = {
     params: ['phase'],
     read: (search) => {
       if (!search.has('phase')) return null;
-      const phase = readStart(search.get('phase'));
+      const phase = readVerzikStart(search.get('phase'));
       return { [VERZIK_START_KEY]: phase === 'phase-two-combat' ? 'phase-two-entry' : phase };
     },
     write: (mechanics) => {
-      const phase = readStart(mechanics[VERZIK_START_KEY]);
+      const phase = readVerzikStart(mechanics[VERZIK_START_KEY]);
       return phase === 'phase-three' ? '' : new URLSearchParams({ phase }).toString();
     },
   },
@@ -217,14 +217,14 @@ export class VerzikEncounter implements Encounter {
 
   getDefaultPlayerStart(mechanics: Readonly<Partial<MechanicsConfig>>): Coordinate {
     return [
-      ...(readStart(mechanics[VERZIK_START_KEY]) === 'phase-two-entry'
+      ...(readVerzikStart(mechanics[VERZIK_START_KEY]) === 'phase-two-entry'
         ? VERZIK_PHASE_TWO_PLAYER_START
         : VERZIK_PLAYER_START),
     ];
   }
 
   getDefaultPlayerFacing(mechanics: Readonly<Partial<MechanicsConfig>>): number | undefined {
-    return readStart(mechanics[VERZIK_START_KEY]) === 'phase-two-entry' ? 512 : undefined;
+    return readVerzikStart(mechanics[VERZIK_START_KEY]) === 'phase-two-entry' ? 512 : undefined;
   }
 
   getIntroConfig() {
@@ -232,7 +232,7 @@ export class VerzikEncounter implements Encounter {
   }
 
   configureRunStart(mechanics: Readonly<Partial<MechanicsConfig>>, ctx: EncounterRunStartContext): void {
-    const start = readStart(mechanics[VERZIK_START_KEY]);
+    const start = readVerzikStart(mechanics[VERZIK_START_KEY]);
     if (start === this.start) return;
     const openingIds = [VERZIK_ACTOR_ID, VERZIK_PHASE_THREE_ID, VERZIK_TORNADO_ID, ...VERZIK_PHASE_TWO_OPENING_IDS];
     const openingExists = openingIds.some((id) => ctx.world.getNpc(id));
