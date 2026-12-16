@@ -22,6 +22,7 @@ import type { EffectiveCombatParams } from '../combat/weaponCombatData';
 import type { EncounterVisualBatch } from '../events/encounterVisual';
 import type { EmittableGameEvent, TickEvents } from '../events/TickEvents';
 import type { AttackKind, HitsplatType, OverheadTextSegment } from '../events/types';
+import type { NpcBounds } from '../movement';
 import type { NpcDefinitionCollection } from '../npcs';
 import type { WorldState } from '../WorldState';
 import type { EncounterCommand } from './commands';
@@ -222,6 +223,8 @@ export interface EncounterEngineRules {
    * (`EncounterContext.lockPlayerActionsUntil`) holds, which already drops every input.
    */
   playerStunned?: EncounterDynamic<boolean>;
+  /** An additional blocked rectangle for the player's ground and interaction paths. Read after the NPC band. */
+  playerPathObstacle?: EncounterDynamic<NpcBounds | undefined>;
 }
 
 /** The worn ammunition slot and a worn Dizana's quiver, both stored in supplies rather than PlayerEquipment. */
@@ -374,11 +377,11 @@ export interface EncounterContext {
    */
   queueNpcHit?: (attack: NpcAttackRequest) => void;
   /**
-   * Resolve a committed NPC attack that reaches the player during hazard resolution. Uses the
+   * Resolve a committed NPC hit during a hazard or post-turn mechanic. Uses the
    * shared combat rules with the current HP and prayer, without starting another attack or
    * deferring the impact to the player's turn.
    */
-  applyNpcImpact?: (attack: Omit<NpcAttackRequest, 'impactDelayTicks'>) => void;
+  applyNpcImpact?: (attack: ImmediateNpcImpact) => void;
   /** Read the combat stream when the encounter calculates an NPC hit outside its normal turn. */
   rollCombat?: () => number;
   /** Tick-local player inputs the encounter may react to (parry clicks, etc.). */
@@ -486,7 +489,8 @@ export interface EncounterRunStartContext {
 export type EncounterCommandContext = Pick<
   EncounterContext,
   'playerPos' | 'tick' | 'world' | 'spawnNpc' | 'despawnNpc'
->;
+> &
+  Partial<Pick<EncounterContext, 'releasePlayerMovementBind'>>;
 
 export type EncounterCompletionOwnership = 'encounter-owned' | 'external-owned';
 
@@ -589,6 +593,8 @@ export interface NpcAttackRequest {
   /** See {@link AttackResolution.splashesOnMiss}. */
   readonly splashesOnMiss?: true;
 }
+
+export type ImmediateNpcImpact = Omit<NpcAttackRequest, 'impactDelayTicks'> & Pick<AttackResolution, 'hitsplatType'>;
 
 export interface EnvironmentalDamage {
   baseDamage: DamageValue;

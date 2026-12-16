@@ -20,6 +20,7 @@ import { leviathanAudioRules } from '../audio/leviathanAudioRules';
 import { olmAudioRules } from '../audio/olmAudioRules';
 import { solHereditAudioRules } from '../audio/solHereditAudioRules';
 import { vardorvisAudioRules } from '../audio/vardorvisAudioRules';
+import { verzikAudioRules } from '../audio/verzikAudioRules';
 import { yamaAudioRules } from '../audio/yamaAudioRules';
 import { zukAudioRules } from '../audio/zukAudioRules';
 import type { EncounterSnapshot } from '../core/encounters/snapshot';
@@ -64,6 +65,7 @@ import { COLOSSEUM_START_WAVE_KEY } from './solHeredit/controls';
 import { vardorvisNpcHighlights } from './vardorvis/axeTrueTiles';
 import { StrangleOverlay } from './vardorvis/StrangleOverlay';
 import { strangleBlocksGameView } from './vardorvis/strangleInterface';
+import { VERZIK_PHASE_THREE_NPC_ID, VERZIK_PHASE_THREE_SEQS } from './verzik/constants';
 
 /** Orbit camera the scene opens on. Omit to accept the default south-facing view. */
 export interface EncounterCameraConfig {
@@ -471,6 +473,23 @@ export const ENCOUNTER_PRESENTATION_MODULES: readonly EncounterPresentationModul
       // on wall LOCs, so Olmlet (7520) stands in for the picker portrait; centered on its head and
       // upper chest with clearance above the fade.
       portrait: { npcTypeId: OLMLET_NPC_ID, framing: { yaw: -30, pitch: -12, focusHeight: 0.55, span: 0.65 } },
+    },
+  },
+  {
+    kind: 'verzik',
+    defaultCamera: { yaw: 0, pitch: -54, zoom: 235 },
+    audioRules: verzikAudioRules,
+    presentation: {
+      title: 'Verzik Vitur',
+      tagline: 'Theatre of Blood · Normal Mode',
+      setupContext: 'Verzik Vitur',
+      entryName: 'Verzik Vitur',
+      blurb: 'Start at Phase 2, Phase 3 or enrage.',
+      portrait: {
+        npcTypeId: VERZIK_PHASE_THREE_NPC_ID,
+        idleSeqId: VERZIK_PHASE_THREE_SEQS.idle,
+        framing: { yaw: -30, pitch: -12, focusHeight: 0.63, span: 0.65 },
+      },
     },
   },
 ];

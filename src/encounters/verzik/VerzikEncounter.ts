@@ -1,0 +1,1137 @@
+import type { NpcActor } from '../../core/actors/NpcActor';
+import { PLAYER_ACTOR_ID } from '../../core/combat/CombatSystem';
+import { chebyshevDistanceToRect } from '../../core/combat/chebyshevDistance';
+import { resolveDamage } from '../../core/combat/damageCalculation';
+import { resolveAttackRequest } from '../../core/combat/npcAttackRequest';
+import { applyNpcHealing } from '../../core/combat/npcHealing';
+import { getArenaBounds, isWalkableTile } from '../../core/constants';
+import { exactBearing } from '../../core/coordinates';
+import type { EncounterCommand } from '../../core/encounters/commands';
+import { ACTIVE_ENCOUNTER_OUTCOME, type EncounterOutcome } from '../../core/encounters/outcome';
+import type { EncounterSnapshotContext } from '../../core/encounters/snapshot';
+import type {
+  Encounter,
+  EncounterCommandContext,
+  EncounterCompletionOwnership,
+  EncounterContext,
+  EncounterControls,
+  EncounterEngineRules,
+  EncounterNpcDefeat,
+  EncounterPlayerAttackContext,
+  EncounterPlayerAttackInfo,
+  EncounterPlayerAttackStartedInfo,
+  EncounterRunStartContext,
+  EncounterTickResult,
+  EnvironmentalDamage,
+  NpcMovementRequest,
+} from '../../core/encounters/types';
+import { emitEncounterVisual, encounterVisual } from '../../core/events/encounterVisual';
+import { standardNpcCombatMove } from '../../core/npcCombatMovement';
+import { canNpcTakeStep, isArenaFootprintWalkable } from '../../core/npcMovementCollision';
+import { findNpcExactTileRoute, findNpcMeleeRoute, findNpcTileRoute } from '../../core/npcRouteFinding';
+import { actorVisualTarget, npcProjectileSource } from '../../npcs/projectileCue';
+import type { Coordinate, MechanicsConfig } from '../../types/simulation';
+import { refineVerzikArena } from './arena';
+import type { VerzikPracticePhase } from './commands';
+import {
+  VERZIK_ACTOR_ID,
+  VERZIK_DEATH_FORM_ID,
+  VERZIK_DEATH_FORM_NPC_ID,
+  VERZIK_DEATH_FORM_TICKS,
+  VERZIK_DEATH_MORPH_TICKS,
+  VERZIK_DEATH_SOUND_EVENT,
+  VERZIK_FOOTPRINT,
+  VERZIK_IMPACT_AUDIO_EVENT,
+  VERZIK_MATOMENOS_NPC_ID,
+  VERZIK_NYLOCAS,
+  VERZIK_NPC_HIT_AUDIO_EVENT,
+  VERZIK_NPC_HIT_SOUNDS,
+  VERZIK_PHASE_THREE_ID,
+  VERZIK_PHASE_THREE_NPC_ID,
+  VERZIK_PHASE_THREE_POSITION,
+  VERZIK_PHASE_THREE_SIZE,
+  VERZIK_PHASE_THREE_SPOTS,
+  VERZIK_PHASE_TWO_NPC_ID,
+  VERZIK_PLAYER_START,
+  VERZIK_SOLO_NYLO_SPAWN,
+  VERZIK_TORNADO_ID,
+  VERZIK_TORNADO_NPC_ID,
+  VERZIK_TRANSITION_ID,
+  VERZIK_TRANSITION_NPC_ID,
+  VERZIK_WEB_NPC_ID,
+  VERZIK_WEB_PUSH_SEQ_ID,
+} from './constants';
+import { emitVerzikMistake } from './mistakes';
+import { createPhaseTwoBoss, PHASE_TWO_REDS_HP, PhaseTwoCombat } from './PhaseTwoCombat';
+import {
+  createPhaseThreeBoss,
+  createVerzikNpc,
+  ENRAGE_HP,
+  ENRAGE_INTERVAL,
+  emitVerzikCue,
+  faceTile,
+  footprintDistance,
+  MELEE_PLAN,
+  projectileBasic,
+  SOLO_HP,
+  tileDistance,
+  VERZIK_ADD_STATS,
+} from './phaseThree';
+import {
+  advancePhaseTwoOpening,
+  createPhaseTwoOpening,
+  VERZIK_DEPARTURE_DESTINATION_Y,
+  VERZIK_PHASE_TWO_OPENING_IDS,
+  VERZIK_PHASE_TWO_PLAYER_START,
+  VERZIK_THRONE_DEPARTURE,
+} from './phaseTwoOpening';
+export const VERZIK_START_KEY = 'verzikStart';
+type Start = 'phase-two-combat' | 'phase-two-entry' | 'phase-three' | 'enrage';
+
+export const VERZIK_PHASE_JUMPS = {
+  'phase-two-combat': { label: 'P2', hp: SOLO_HP },
+  reds: { label: 'Reds', hp: PHASE_TWO_REDS_HP },
+  'phase-three': { label: 'P3', hp: SOLO_HP },
+  enrage: { label: 'Enrage', hp: ENRAGE_HP },
+} as const satisfies Record<VerzikPracticePhase, { label: string; hp: number }>;
+
+function readStart(value: unknown): Start {
+  switch (value) {
+    case 'phase-two':
+      return 'phase-two-entry';
+    case 'phase-two-combat':
+    case 'phase-two-entry':
+    case 'enrage':
+      return value;
+    default:
+      return 'phase-three';
+  }
+}
+
+export const VERZIK_CONTROLS: EncounterControls = {
+  defaultMechanicsConfig: { [VERZIK_START_KEY]: 'phase-three', zealPrayer: true },
+  mechanicsToggles: [
+    {
+      key: VERZIK_START_KEY,
+      label: 'Start',
+      info: 'P2 opens with the pillar collapse and continues into P3.',
+      choices: [
+        { value: 'phase-two-entry', label: 'P2' },
+        { value: 'phase-three', label: 'P3' },
+        { value: 'enrage', label: 'Enrage' },
+      ],
+      setup: true,
+    },
+  ],
+  debugActions: [],
+  routeQuery: {
+    params: ['phase'],
+    read: (search) => {
+      if (!search.has('phase')) return null;
+      const phase = readStart(search.get('phase'));
+      return { [VERZIK_START_KEY]: phase === 'phase-two-combat' ? 'phase-two-entry' : phase };
+    },
+    write: (mechanics) => {
+      const phase = readStart(mechanics[VERZIK_START_KEY]);
+      return phase === 'phase-three' ? '' : new URLSearchParams({ phase }).toString();
+    },
+  },
+};
+
+// Observed special starts, holds and finishes are in the facts spec's Phase 3 rotation.
+const SPECIALS = ['nylocas', 'webs', 'yellows', 'green'] as const;
+const WEB_ANCHOR: Coordinate = [29, 21];
+const WEB_FOOTPRINT = {
+  minX: WEB_ANCHOR[0],
+  minY: WEB_ANCHOR[1],
+  maxX: WEB_ANCHOR[0] + VERZIK_PHASE_THREE_SIZE - 1,
+  maxY: WEB_ANCHOR[1] + VERZIK_PHASE_THREE_SIZE - 1,
+};
+const WEB_SPIN = 30;
+const WEB_DURATION = 40;
+const WEB_LIFETIME = 14;
+const PHASE_TWO_DEATH_TICKS = 2;
+const PHASE_THREE_TRANSITION_TICKS = 6;
+const ARANEA_BOOTS = 29806;
+const WEB_SNAP_DAMAGE: [number, number] = [26, 55];
+// https://oldschool.runescape.wiki/w/Aranea_boots
+const ARANEA_WEB_COOLDOWN = 8;
+const YELLOW_IMPACT = 14;
+const YELLOW_RECOVERY = 21;
+const GREEN_RECOVERY = 12;
+const TORNADO_RESPAWN = 16;
+const TORNADO_DAMAGE = 'Verzik tornado';
+
+function emitPlayerGraphic(ctx: EncounterContext, spotAnimId: number, height = 0): void {
+  const player = ctx.world.getPlayer();
+  if (!player) return;
+  emitEncounterVisual(ctx.tickEvents, {
+    animations: [],
+    projectiles: [],
+    graphics: [{ spotAnimId, target: { kind: 'attached', actorId: player.id }, delayCycles: 0, height }],
+  });
+}
+// 57 of 59 captured adds take their first step at +3. H:t406–410 has two at +4.
+const NYLOCAS_APPROACH_DELAY = 3;
+// S8:t291–299 and S10:t502–512 show contact before age +5 failing to start the fuse.
+const NYLOCAS_FUSE_READY_AGE = 5;
+const ROOM = { minX: 18, maxX: 46, minY: 15, maxY: 34 };
+const NO_DAMAGE: EncounterTickResult = { environmentalDamages: [] };
+
+type Yellow = { tile: Coordinate; impactTick: number; recoverTick: number; hpCap?: number };
+type WebFlight = { tile: Coordinate; landTick: number };
+type GroundWeb = { tile: Coordinate; expiresTick: number };
+
+export class VerzikEncounter implements Encounter {
+  readonly kind = 'verzik';
+  readonly runStartMechanicsKeys = [VERZIK_START_KEY];
+  readonly refineArenaConfig = refineVerzikArena;
+  private start: Start = 'phase-three';
+  private readonly phaseTwo = new PhaseTwoCombat();
+  private phaseTwoEndedAt: number | null = null;
+  private enraged = false;
+  private tornadoRespawnAt: number | null = null;
+  private tornadoMovesAt = 1;
+  private pendingTornadoHeal = 0;
+  private nextSpecial = 0;
+  private basics = 0;
+  private previousProjectileStyle: 'magic' | 'range' | null = null;
+  private webWalk: { tick: number; spinFacing: number } | null = null;
+  private webStart: number | null = null;
+  private webSpins = 0;
+  private npcHitSoundTick = -1;
+  private npcHitSoundTargets = new Set<string>();
+  private webFlights: WebFlight[] = [];
+  private webs = new Map<string, GroundWeb>();
+  private boundWeb: string | null = null;
+  private araneaWebReadyAt = 0;
+  private nyloExplodesAt = new Map<string, number>();
+  private deathMorph: { tick: number; tile: Coordinate; facing: number } | null = null;
+  private yellow: Yellow | null = null;
+  private outcome: EncounterOutcome = ACTIVE_ENCOUNTER_OUTCOME;
+
+  private get usesPhaseTwoCombat(): boolean {
+    return this.start === 'phase-two-entry' || this.start === 'phase-two-combat';
+  }
+
+  getDefaultPlayerStart(mechanics: Readonly<Partial<MechanicsConfig>>): Coordinate {
+    return [
+      ...(readStart(mechanics[VERZIK_START_KEY]) === 'phase-two-entry'
+        ? VERZIK_PHASE_TWO_PLAYER_START
+        : VERZIK_PLAYER_START),
+    ];
+  }
+
+  getDefaultPlayerFacing(mechanics: Readonly<Partial<MechanicsConfig>>): number | undefined {
+    return readStart(mechanics[VERZIK_START_KEY]) === 'phase-two-entry' ? 512 : undefined;
+  }
+
+  getIntroConfig() {
+    return null;
+  }
+
+  configureRunStart(mechanics: Readonly<Partial<MechanicsConfig>>, ctx: EncounterRunStartContext): void {
+    const start = readStart(mechanics[VERZIK_START_KEY]);
+    if (start === this.start) return;
+    const openingIds = [VERZIK_ACTOR_ID, VERZIK_PHASE_THREE_ID, VERZIK_TORNADO_ID, ...VERZIK_PHASE_TWO_OPENING_IDS];
+    const openingExists = openingIds.some((id) => ctx.world.getNpc(id));
+    const changesPlayerStart = start === 'phase-two-entry' || this.start === 'phase-two-entry';
+    this.start = start;
+    this.reset();
+    if (!openingExists) return;
+    for (const id of openingIds) ctx.despawnNpc(id);
+    if (changesPlayerStart) ctx.placePlayer(this.getDefaultPlayerStart(mechanics));
+    for (const npc of this.createNpcs(ctx.world.getPlayer()?.position ?? VERZIK_PLAYER_START)) ctx.spawnNpc(npc);
+  }
+
+  createNpcs(playerStart: Coordinate, tick?: number): NpcActor[] {
+    if (this.start === 'phase-two-combat') return [createPhaseTwoBoss(tick)];
+    if (this.start === 'phase-two-entry') return createPhaseTwoOpening();
+    const boss = createPhaseThreeBoss(this.enraged, tick);
+    return this.enraged ? [boss, this.createTornado(playerStart, tick ?? 0)] : [boss];
+  }
+
+  reset(): void {
+    this.enraged = this.start === 'enrage';
+    this.phaseTwo.reset();
+    this.phaseTwoEndedAt = null;
+    this.tornadoRespawnAt = null;
+    this.tornadoMovesAt = 1;
+    this.pendingTornadoHeal = 0;
+    this.nextSpecial = 0;
+    this.basics = 0;
+    this.previousProjectileStyle = null;
+    this.webWalk = null;
+    this.webStart = null;
+    this.webSpins = 0;
+    this.npcHitSoundTick = -1;
+    this.npcHitSoundTargets.clear();
+    this.webFlights = [];
+    this.webs.clear();
+    this.boundWeb = null;
+    this.araneaWebReadyAt = 0;
+    this.nyloExplodesAt.clear();
+    this.deathMorph = null;
+    this.yellow = null;
+    this.outcome = ACTIVE_ENCOUNTER_OUTCOME;
+  }
+
+  getSeeds() {
+    return {};
+  }
+
+  getDefaultMechanicsConfig() {
+    return VERZIK_CONTROLS.defaultMechanicsConfig;
+  }
+
+  getArenaConfig() {
+    return { bounds: null, walkableTiles: null, collisionMap: null };
+  }
+
+  getNpcDamageSourceLabel() {
+    return 'Verzik';
+  }
+
+  getSnapshot({ world }: EncounterSnapshotContext) {
+    if (this.outcome.phase !== 'active') return { kind: this.kind, state: {}, visuals: {} } as const;
+    const phaseTwo = world.getNpc(VERZIK_ACTOR_ID);
+    const reds = this.phaseTwo.redsStarted || (phaseTwo !== null && phaseTwo.vitals.hp <= PHASE_TWO_REDS_HP);
+    const stage = this.usesPhaseTwoCombat && !world.getNpc(VERZIK_PHASE_THREE_ID) ? (reds ? 2.5 : 2) : 3;
+    return { kind: this.kind, state: { stage }, visuals: {} } as const;
+  }
+
+  executeCommand(command: EncounterCommand, ctx: EncounterCommandContext) {
+    if (command.encounter !== this.kind || command.type !== 'jump-to-phase' || this.outcome.phase !== 'active') return;
+    if (!Object.hasOwn(VERZIK_PHASE_JUMPS, command.phase)) return;
+    if (command.phase === 'phase-three' && this.phaseTwoEndedAt !== null) return {};
+
+    const phaseTwoFacing = ctx.world.getNpc(VERZIK_ACTOR_ID)?.facing ?? 0;
+    if (this.boundWeb !== null) ctx.releasePlayerMovementBind?.();
+    for (const npc of ctx.world.getNpcs()) {
+      ctx.world.removePendingHitsBySource(npc.id);
+      ctx.despawnNpc(npc.id);
+    }
+    this.start = command.phase === 'reds' ? 'phase-two-combat' : command.phase;
+    this.reset();
+    if (command.phase === 'phase-three') {
+      // The shortcut can start without a P2 boss. Draw its exit clip with a visual actor
+      // and use the same transition clock as a real P2 defeat.
+      this.phaseTwoEndedAt = ctx.tick;
+      ctx.spawnNpc({
+        ...createVerzikNpc({
+          id: VERZIK_ACTOR_ID,
+          npcTypeId: VERZIK_PHASE_TWO_NPC_ID,
+          position: VERZIK_FOOTPRINT.position,
+          size: VERZIK_FOOTPRINT.size,
+          hp: 1,
+          tick: ctx.tick,
+        }),
+        facing: phaseTwoFacing,
+        untargetable: true,
+        blocksNpcMovement: false,
+      });
+      return {
+        gameEvents: [
+          encounterVisual({
+            animations: [{ actorId: VERZIK_ACTOR_ID, clipId: 'phase-two-exit', delayCycles: 0 }],
+            projectiles: [],
+            graphics: [],
+          }),
+        ],
+      };
+    }
+    this.tornadoMovesAt = ctx.tick + 1;
+    const [boss, ...adds] = this.createNpcs(ctx.playerPos, ctx.tick);
+    boss.vitals.hp = VERZIK_PHASE_JUMPS[command.phase].hp;
+    if (command.phase === 'reds') {
+      // The regular P2 turn takes the first red summon at the next opportunity.
+      boss.combat.nextActionTick = ctx.tick + 1;
+    }
+    ctx.spawnNpc(boss);
+    for (const add of adds) ctx.spawnNpc(add);
+    return {};
+  }
+
+  getOutcome() {
+    return this.outcome;
+  }
+
+  onPlayerAttackStarted(info: EncounterPlayerAttackStartedInfo, ctx: EncounterPlayerAttackContext): void {
+    if (this.usesPhaseTwoCombat) this.phaseTwo.onPlayerAttackStarted(info, ctx);
+  }
+
+  onPlayerAttackResolved(info: EncounterPlayerAttackInfo, { world, tickEvents }: EncounterPlayerAttackContext): void {
+    const npc = world.getNpc(info.targetId);
+    if (!npc || !VERZIK_NPC_HIT_SOUNDS.has(npc.npcTypeId)) return;
+    if (info.hpAfter > info.hpBefore || info.attackType === 'typeless') return;
+    if (info.attackType === 'magic' && info.effectiveDamage === 0) return;
+    if (this.npcHitSoundTick !== info.tick) {
+      this.npcHitSoundTick = info.tick;
+      this.npcHitSoundTargets.clear();
+    }
+    // A:t54 and A:t320 play the hit sound on the first splat and every subsequent block.
+    if (!this.npcHitSoundTargets.has(info.targetId) || info.effectiveDamage === 0) {
+      tickEvents.emit({ type: VERZIK_NPC_HIT_AUDIO_EVENT, npcTypeId: npc.npcTypeId });
+    }
+    this.npcHitSoundTargets.add(info.targetId);
+  }
+
+  getEngineRules(): EncounterEngineRules {
+    return {
+      playerStunned: (ctx) => this.phaseTwo.isPlayerStunned(ctx.tick),
+      playerPathObstacle: ({ tick, world }) =>
+        this.webStart !== null && tick < this.webStart + WEB_SPIN && world.getNpc(VERZIK_PHASE_THREE_ID)?.alive
+          ? WEB_FOOTPRINT
+          : undefined,
+      resolveTargetHitDamage: (hit, ctx) => {
+        const { target, damage } = hit;
+        if (this.usesPhaseTwoCombat && target.id !== VERZIK_PHASE_THREE_ID) {
+          return this.phaseTwo.resolveTargetHit(hit, ctx) ?? { kind: 'damage', damage };
+        }
+        if (target.id !== VERZIK_PHASE_THREE_ID) return { kind: 'damage', damage };
+        // F:t409–410: queued Scythe hits land before Verzik's turn opens the charge.
+        const protectedBySpecial =
+          this.webWalk !== null || (this.yellow !== null && ctx.tick <= this.yellow.impactTick);
+        return { kind: 'damage', damage: protectedBySpecial ? 0 : damage, blockStatDrains: true };
+      },
+      onPlayerDamageTaken: (info, { player }) => {
+        if (info.source === TORNADO_DAMAGE) this.pendingTornadoHeal += 3 * info.effectiveDamage;
+        if (this.usesPhaseTwoCombat) {
+          this.phaseTwo.onPlayerDamage(info.source, info.baseDamage, info.prayedCorrectly);
+        }
+        if (info.sourceNpcTypeId === VERZIK_PHASE_THREE_NPC_ID && info.attackType === 'typeless') {
+          // N:t488 places the unpassed orb graphic 100 units above the player.
+          return {
+            visual: {
+              animations: [],
+              projectiles: [],
+              graphics: [
+                {
+                  spotAnimId: VERZIK_PHASE_THREE_SPOTS.greenImpact,
+                  target: { kind: 'attached', actorId: player.id },
+                  delayCycles: 0,
+                  height: 100,
+                },
+              ],
+            },
+          };
+        }
+        return null;
+      },
+    };
+  }
+
+  resolveHazards(ctx: EncounterContext): EnvironmentalDamage[] {
+    if (this.usesPhaseTwoCombat && !ctx.world.getNpc(VERZIK_PHASE_THREE_ID) && this.outcome.phase === 'active') {
+      return this.phaseTwo.resolveHazards(ctx);
+    }
+    const result: EnvironmentalDamage[] = [];
+    if (this.outcome.phase !== 'active' || !ctx.world.getNpc(VERZIK_PHASE_THREE_ID)?.alive) {
+      this.resolveWebs(ctx, result, false);
+      return result;
+    }
+
+    const player = ctx.world.getPlayer();
+    if (player?.alive && this.yellow?.impactTick === ctx.tick) {
+      // B:t360 steps onto a pool too late. D:t520 steps off a pool and stays protected.
+      if (tileDistance(this.yellow.tile, ctx.playerPos) === 0) {
+        emitPlayerGraphic(ctx, VERZIK_PHASE_THREE_SPOTS.yellowProtect);
+      } else {
+        // G:t405 shows the graphic and sound on a player hit while stepping away.
+        emitPlayerGraphic(ctx, VERZIK_PHASE_THREE_SPOTS.yellowHit, 120);
+        ctx.tickEvents.emit({ type: VERZIK_IMPACT_AUDIO_EVENT, impact: 'yellow', position: ctx.playerPos });
+        const rolledDamage = resolveDamage([0, 80], ctx.rollCombat ?? (() => 0));
+        const hp = player.vitals.hp;
+        result.push({
+          source: 'Verzik power blast',
+          attackType: 'typeless',
+          baseDamage: Math.min(rolledDamage, this.yellow.hpCap ?? hp, hp),
+        });
+      }
+    }
+
+    const tornado = ctx.world.getNpc(VERZIK_TORNADO_ID);
+    if (tornado && player && tileDistance(tornado.position, ctx.playerPos) === 0) {
+      ctx.despawnNpc(tornado.id);
+      this.tornadoRespawnAt = ctx.tick + TORNADO_RESPAWN;
+      ctx.tickEvents.emit({ type: VERZIK_IMPACT_AUDIO_EVENT, impact: 'tornado', position: ctx.playerPos });
+      emitVerzikMistake(ctx.tickEvents, 'tornado');
+      // B:t358 attaches 1602 to the player on the contact and removal tick.
+      emitPlayerGraphic(ctx, VERZIK_PHASE_THREE_SPOTS.tornadoImpact);
+      result.push({
+        source: TORNADO_DAMAGE,
+        attackType: 'typeless',
+        baseDamage: Math.max(5, Math.floor(player.vitals.hp / 2)),
+      });
+    }
+
+    this.resolveWebs(ctx, result);
+    return result;
+  }
+
+  prepareNpcBand(ctx: EncounterContext): void {
+    if (this.usesPhaseTwoCombat) this.phaseTwo.prepareNpcBand(ctx);
+    if (this.webStart === null) return;
+    const elapsed = ctx.tick - this.webStart;
+    const boss = ctx.world.getNpc(VERZIK_PHASE_THREE_ID);
+    // A:t410 launches the last volley before the movement step. C:t593
+    // launches all three webs on the same tick as Verzik's death sequence.
+    if (!boss?.alive || elapsed < 3 || elapsed > WEB_SPIN) return;
+    if (elapsed === 3 && this.webSpins === 1) {
+      // B:t281 and O:t265 open on the far side. Six first spins that start
+      // without a due-west/east facing have no +3 volley (A:t380–384, K:t251–255).
+      if (boss.facing === 512) this.throwWeb(boss, ctx, -1);
+      if (boss.facing === 1536) this.throwWeb(boss, ctx, 1);
+    } else {
+      this.throwWeb(boss, ctx);
+    }
+    // During the spin Verzik turns without a combat target. Approximate the
+    // observed eight-way turns using the solo player's pre-movement tile.
+    faceTile(boss, ctx.playerPos);
+    boss.facing = (Math.round(boss.facing / 256) * 256) & 2047;
+  }
+
+  moveNpc(npc: NpcActor, ctx: EncounterContext): NpcMovementRequest[] {
+    if (npc.id === VERZIK_THRONE_DEPARTURE.id && npc.position[1] > VERZIK_DEPARTURE_DESTINATION_Y) {
+      return [{ npcId: npc.id, path: [[npc.position[0], npc.position[1] - 1]] }];
+    }
+    if (npc.id === VERZIK_PHASE_THREE_ID) {
+      this.updateEnrage(npc, ctx);
+      if (ctx.tick < (npc.spawnTick ?? 0) + (this.start === 'enrage' ? ENRAGE_INTERVAL : 6)) return [];
+      if (
+        this.webWalk === null &&
+        ctx.tick >= npc.combat.nextActionTick &&
+        this.basics === 4 &&
+        SPECIALS[this.nextSpecial] === 'webs'
+      ) {
+        const dx = WEB_ANCHOR[0] - npc.position[0];
+        const dy = WEB_ANCHOR[1] - npc.position[1];
+        // In A:t377–380 and C:t393–395, the spin faces the dominant axis
+        // of the full walk to center, including when the last step is diagonal.
+        const spinFacing =
+          dx === 0 && dy === 0
+            ? npc.facing
+            : exactBearing(Math.abs(dx) >= Math.abs(dy) ? dx : 0, Math.abs(dy) >= Math.abs(dx) ? dy : 0);
+        this.webWalk = { tick: ctx.tick, spinFacing };
+        npc.combat.targetId = null;
+      }
+      // All 12 recorded charges hold Verzik on the windup tick.
+      if (ctx.tick >= npc.combat.nextActionTick && this.basics === 4 && SPECIALS[this.nextSpecial] === 'yellows') {
+        return [];
+      }
+      if (this.webWalk !== null) return this.stepToTile(npc, WEB_ANCHOR, findNpcTileRoute);
+      if (this.webStart !== null) {
+        if (ctx.tick < this.webStart + WEB_SPIN) return [];
+        npc.combat.targetId = PLAYER_ACTOR_ID;
+      }
+      if (this.yellow !== null && ctx.tick < this.yellow.impactTick) return [];
+      // Verzik stops once cardinally adjacent and can step out of an overlap.
+      // In the captures the overlap steps are single cardinals with all four directions represented.
+      return ctx.rollCombat
+        ? standardNpcCombatMove(npc, { tick: ctx.tick, world: ctx.world, random: ctx.rollCombat })
+        : [];
+    }
+
+    if (npc.id === VERZIK_TORNADO_ID) {
+      if (ctx.tick < this.tornadoMovesAt || tileDistance(npc.position, ctx.playerPos) === 0) return [];
+      // A:t476, t480 and t483 settle the exact 2:1 boundary. When the bearing
+      // is on that boundary, prefer the next direction in increasing OSRS angle.
+      const [x, y] = npc.position;
+      const dx = ctx.playerPos[0] - x;
+      const dy = ctx.playerPos[1] - y;
+      const horizontal = Math.abs(dx);
+      const vertical = Math.abs(dy);
+      const sameSign = dx < 0 === dy < 0;
+      const step: Coordinate = [
+        x + (2 * horizontal > vertical || (2 * horizontal === vertical && sameSign) ? Math.sign(dx) : 0),
+        y + (2 * vertical > horizontal || (2 * vertical === horizontal && !sameSign) ? Math.sign(dy) : 0),
+      ];
+      return isWalkableTile(...step) && canNpcTakeStep(npc.position, step, { width: 1, height: 1 })
+        ? [{ npcId: npc.id, path: [step] }]
+        : this.stepToTile(npc, ctx.playerPos);
+    }
+
+    if (npc.npcTypeId === VERZIK_MATOMENOS_NPC_ID) return this.phaseTwo.moveMatomenos(npc, ctx);
+    if (
+      ctx.tick >= (npc.spawnTick ?? 0) + NYLOCAS_APPROACH_DELAY &&
+      !this.nyloExplodesAt.has(npc.id) &&
+      VERZIK_NYLOCAS.some(({ npcTypeId }) => npcTypeId === npc.npcTypeId)
+    ) {
+      if (footprintDistance(npc, ctx.playerPos) <= 1) return [];
+      // In A:t36, C:t143 and four other cases, the last step from diagonal
+      // contact aligns the footprint with the target before the fuse.
+      if (chebyshevDistanceToRect(...ctx.playerPos, ...npc.position, npc.size) === 1) {
+        return this.stepToTile(npc, ctx.playerPos, findNpcMeleeRoute);
+      }
+      // The other 548 steps take a diagonal-first route to the target's pre-move tile.
+      return this.stepToTile(npc, ctx.playerPos, findNpcTileRoute);
+    }
+    return [];
+  }
+
+  processNpcTick(npc: NpcActor, ctx: EncounterContext): EncounterTickResult {
+    if (npc.id === VERZIK_ACTOR_ID) {
+      if (this.phaseTwoEndedAt !== null) return NO_DAMAGE;
+      this.phaseTwo.processNpcTick(npc, ctx, () => this.summonNylo(ctx));
+      this.phaseTwo.resolveAthanatosTransfer(npc, ctx);
+      return NO_DAMAGE;
+    }
+    if (npc.id !== VERZIK_PHASE_THREE_ID) return this.processNylo(npc, ctx);
+    if (this.yellow !== null && ctx.tick >= this.yellow.recoverTick) this.yellow = null;
+    if (this.webStart !== null && ctx.tick >= this.webStart + WEB_DURATION) this.webStart = null;
+    if (ctx.tick < npc.combat.nextActionTick) return NO_DAMAGE;
+
+    if (this.basics === 4) {
+      const special = SPECIALS[this.nextSpecial];
+      if (
+        special === 'webs' &&
+        (this.webWalk?.tick === ctx.tick ||
+          tileDistance(npc.position, WEB_ANCHOR) > 0 ||
+          ctx.npcMovements?.get(npc.id)?.moved)
+      ) {
+        return NO_DAMAGE;
+      }
+      this.basics = 0;
+      this.nextSpecial = (this.nextSpecial + 1) % SPECIALS.length;
+      if (special !== 'nylocas') this.previousProjectileStyle = null;
+      switch (special) {
+        case 'nylocas':
+          this.summonNylo(ctx);
+          return this.basicAttack(npc, ctx);
+        case 'webs':
+          npc.facing = this.webWalk?.spinFacing ?? npc.facing;
+          this.webWalk = null;
+          this.webStart = ctx.tick;
+          this.webSpins++;
+          npc.combat.nextActionTick = ctx.tick + WEB_DURATION;
+          this.pushPlayerOutOfWebFootprint(npc, ctx);
+          emitVerzikCue(ctx, npc, 'web');
+          return NO_DAMAGE;
+        case 'yellows':
+          this.startYellows(npc, ctx);
+          return NO_DAMAGE;
+        case 'green':
+          return this.greenBall(npc, ctx);
+      }
+    }
+
+    this.basics++;
+    return this.basicAttack(npc, ctx);
+  }
+
+  onNpcDefeated(defeat: EncounterNpcDefeat, ctx: EncounterContext, ownership: EncounterCompletionOwnership): void {
+    this.nyloExplodesAt.delete(defeat.npcId);
+    this.webs.delete(defeat.npcId);
+    if (defeat.npcId === this.boundWeb) {
+      this.boundWeb = null;
+      ctx.releasePlayerMovementBind();
+    }
+    if (this.usesPhaseTwoCombat) this.phaseTwo.onAddDefeated(defeat.npcId);
+    if (defeat.npcId === VERZIK_ACTOR_ID && this.usesPhaseTwoCombat) {
+      this.phaseTwoEndedAt = defeat.tick;
+      this.phaseTwo.onBossDefeated(ctx, defeat.tick);
+      for (const npc of ctx.world.getNpcs()) {
+        if (npc.id.startsWith('verzik-nylo-')) ctx.despawnNpc(npc.id);
+      }
+      this.nyloExplodesAt.clear();
+      return;
+    }
+    if (defeat.npcId !== VERZIK_PHASE_THREE_ID) return;
+    for (const npc of ctx.world.getNpcs()) {
+      if (npc.id.startsWith('verzik-nylo-')) ctx.despawnNpc(npc.id);
+    }
+    if (this.boundWeb !== null) ctx.releasePlayerMovementBind();
+    this.boundWeb = null;
+    this.nyloExplodesAt.clear();
+    this.yellow = null;
+    const boss = ctx.world.getNpc(defeat.npcId);
+    // The seven deaths at the web anchor morph at +2, including K–M after an auto.
+    // F:t553 dies with the web recovery still running, away from the anchor, and morphs at +4.
+    const atWebAnchor = boss && tileDistance(boss.position, WEB_ANCHOR) === 0;
+    const morphTick = defeat.tick + (atWebAnchor ? 2 : VERZIK_DEATH_MORPH_TICKS);
+    if (boss) {
+      const [x, y] = boss.position;
+      ctx.tickEvents.emit({ type: VERZIK_DEATH_SOUND_EVENT, position: [x, y] });
+      this.deathMorph = { tick: morphTick, tile: [x + 2, y + 2], facing: boss.facing };
+    }
+    if (ownership === 'encounter-owned') {
+      this.outcome = {
+        phase: 'resolving',
+        decisiveTick: defeat.tick,
+        completionTick: morphTick + VERZIK_DEATH_FORM_TICKS,
+        primaryActorId: VERZIK_PHASE_THREE_ID,
+        completionActorIds: [VERZIK_PHASE_THREE_ID],
+      };
+    }
+  }
+
+  processPostTick(ctx: EncounterContext): EnvironmentalDamage[] {
+    if (this.start === 'phase-two-entry') advancePhaseTwoOpening(ctx);
+    if (this.usesPhaseTwoCombat && !ctx.world.getNpc(VERZIK_PHASE_THREE_ID)) this.phaseTwo.processPostTick(ctx);
+    if (this.webs.size > 0 && ctx.world.getNpc(VERZIK_PHASE_THREE_ID)?.alive) {
+      // C:t410 leaves a tile on the landing tick. A:t399 enters an older web and is bound.
+      this.bindPlayerOnWeb(ctx);
+    }
+    if (this.yellow?.impactTick === ctx.tick + 1) {
+      // The Wiki shows a late tick-eat while the bolt is over the player.
+      // Model the cap before input on the landing tick. Pool cover is checked at impact.
+      // https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Power_blast_(yellows)
+      this.yellow.hpCap = ctx.world.getPlayer()?.vitals.hp;
+    }
+    if (this.phaseTwoEndedAt !== null && ctx.tick === this.phaseTwoEndedAt + PHASE_TWO_DEATH_TICKS) {
+      ctx.despawnNpc(VERZIK_ACTOR_ID);
+      ctx.spawnNpc({
+        ...createVerzikNpc({
+          id: VERZIK_TRANSITION_ID,
+          npcTypeId: VERZIK_TRANSITION_NPC_ID,
+          position: VERZIK_PHASE_THREE_POSITION,
+          size: VERZIK_PHASE_THREE_SIZE,
+          hp: 1,
+          tick: ctx.tick,
+        }),
+        untargetable: true,
+      });
+    } else if (this.phaseTwoEndedAt !== null && ctx.tick === this.phaseTwoEndedAt + PHASE_THREE_TRANSITION_TICKS) {
+      ctx.despawnNpc(VERZIK_TRANSITION_ID);
+      ctx.spawnNpc(createPhaseThreeBoss(false, ctx.tick));
+      this.phaseTwoEndedAt = null;
+      this.phaseTwo.reset();
+    }
+    if (this.pendingTornadoHeal > 0) {
+      applyNpcHealing(ctx.world.getNpc(VERZIK_PHASE_THREE_ID), this.pendingTornadoHeal, ctx.tickEvents);
+      this.pendingTornadoHeal = 0;
+    }
+    if (this.deathMorph?.tick === ctx.tick) {
+      const { tile, facing } = this.deathMorph;
+      // G:t427 lands a pending bolt on the morph tick. The next one at t428
+      // has no splat. Tornadoes also leave on the morph tick in A, B, G and J.
+      ctx.world.removePendingHitsBySource(VERZIK_PHASE_THREE_ID);
+      ctx.despawnNpc(VERZIK_TORNADO_ID);
+      ctx.despawnNpc(VERZIK_PHASE_THREE_ID);
+      ctx.spawnNpc({
+        ...createVerzikNpc({
+          id: VERZIK_DEATH_FORM_ID,
+          npcTypeId: VERZIK_DEATH_FORM_NPC_ID,
+          position: tile,
+          size: 3,
+          hp: 1,
+          tick: ctx.tick,
+        }),
+        facing,
+        untargetable: true,
+        blocksNpcMovement: false,
+        despawnTick: ctx.tick + VERZIK_DEATH_FORM_TICKS,
+      });
+      this.deathMorph = null;
+    }
+    const deathForm = ctx.world.getNpc(VERZIK_DEATH_FORM_ID);
+    if (deathForm?.despawnTick === ctx.tick) {
+      // C:t593–601 retains the last volley as well as landed webs until they
+      // expire or the death form leaves. F:t557–563 has only landed webs left.
+      this.webFlights = [];
+      for (const id of this.webs.keys()) ctx.despawnNpc(id);
+      this.webs.clear();
+      ctx.despawnNpc(deathForm.id);
+    }
+    if (this.outcome.phase === 'resolving' && ctx.tick >= this.outcome.completionTick) {
+      this.outcome = { ...this.outcome, phase: 'victory' };
+    }
+    return [];
+  }
+
+  private stepToTile(npc: NpcActor, tile: Coordinate, findRoute = findNpcExactTileRoute): NpcMovementRequest[] {
+    const route = findRoute({
+      source: npc.position,
+      destination: tile,
+      size: npc.size,
+      canOccupy: isArenaFootprintWalkable,
+    });
+    const step = route.kind === 'exact' ? route.steps[0] : undefined;
+    return step ? [{ npcId: npc.id, path: [step] }] : [];
+  }
+
+  private createTornado(playerTile: Coordinate, tick: number, respawn = false, roll = () => 0.5): NpcActor {
+    // Blert S4:t1108 and H12:t1238 extend the opening range to eight tiles from the
+    // pre-move tile. Group captures put replacement spawns three to five tiles away.
+    const minimum = respawn ? 3 : 2;
+    const maximum = respawn ? 5 : 8;
+    const candidates: Coordinate[] = [];
+    for (let x = playerTile[0] - maximum; x <= playerTile[0] + maximum; x++) {
+      for (let y = playerTile[1] - maximum; y <= playerTile[1] + maximum; y++) {
+        if (tileDistance([x, y], playerTile) >= minimum && isWalkableTile(x, y)) candidates.push([x, y]);
+      }
+    }
+    const position = candidates[Math.floor(roll() * candidates.length)] ?? playerTile;
+    return {
+      ...createVerzikNpc({ id: VERZIK_TORNADO_ID, npcTypeId: VERZIK_TORNADO_NPC_ID, position, size: 1, hp: 1, tick }),
+      untargetable: true,
+      blocksNpcMovement: false,
+    };
+  }
+
+  private updateEnrage(boss: NpcActor, ctx: EncounterContext): void {
+    const enrageStarts = !this.enraged && boss.vitals.hp <= ENRAGE_HP;
+    if (enrageStarts) {
+      this.enraged = true;
+      boss.combat.attackSpeed = ENRAGE_INTERVAL;
+      ctx.tickEvents.emit({
+        type: 'overhead_text',
+        anchor: { kind: 'actor', actorId: boss.id },
+        overheadText: 'Enraged!',
+        durationCycles: 150,
+      });
+      const webSpinActive = this.webStart !== null && ctx.tick < this.webStart + WEB_SPIN;
+      // H:t313 and J:t310 keep the due attack when Enrage lands on the last tick of web recovery.
+      const webRecoveryEnds = this.webStart !== null && ctx.tick === this.webStart + WEB_DURATION;
+      if (!webSpinActive && !webRecoveryEnds && this.yellow === null && this.webWalk === null) {
+        boss.combat.nextActionTick = ctx.tick + ENRAGE_INTERVAL;
+      }
+    }
+    const respawn = this.tornadoRespawnAt !== null && ctx.tick >= this.tornadoRespawnAt;
+    if ((enrageStarts || respawn) && !ctx.world.getNpc(VERZIK_TORNADO_ID)) {
+      // First spawns move at +1. Replacements wait through +1 and move at +2 (B:t374–376).
+      this.tornadoMovesAt = ctx.tick + (respawn ? 2 : 1);
+      this.tornadoRespawnAt = null;
+      ctx.spawnNpc(this.createTornado(ctx.playerPos, ctx.tick, respawn, ctx.rollCombat));
+    }
+  }
+
+  private basicAttack(boss: NpcActor, ctx: EncounterContext): EncounterTickResult {
+    const player = ctx.world.getPlayer();
+    if (!ctx.rollCombat || !player?.alive) return NO_DAMAGE;
+    const roll = ctx.rollCombat();
+    // The windup uses Verzik's updated footprint and the player's tile before player movement.
+    const inMeleeRange = footprintDistance(boss, ctx.playerPos) === 1;
+    // Consecutive projectile basics repeat their style in 117/151 A–J and
+    // 45/59 K–P samples. Use a three-in-four repeat rate for the solo model.
+    const magicChance =
+      this.previousProjectileStyle === 'magic' ? 0.75 : this.previousProjectileStyle === 'range' ? 0.25 : 0.5;
+    const projectileRoll = inMeleeRange ? (roll - 1 / 3) / (2 / 3) : roll;
+    const style = inMeleeRange && roll < 1 / 3 ? 'melee' : projectileRoll < magicChance ? 'magic' : 'range';
+    const flight = style === 'melee' ? null : projectileBasic(boss, style, ctx.playerPos);
+    const flightTicks = flight ? Math.ceil(flight.endDelayCycles / 30) : 0;
+    const attack = resolveAttackRequest({
+      attacker: boss,
+      target: player,
+      random: ctx.rollCombat,
+      plan:
+        flight && style !== 'melee'
+          ? {
+              formulaStyle: style === 'magic' ? 'magic' : 'ranged',
+              damageType: style,
+              attackKind: style === 'magic' ? 'magic_water' : 'range_arrow',
+              impactDelayTicks: flightTicks,
+              // E:t364–369 and F:t315–319 show overhead changes on the splat
+              // tick are too late. B:t325–330 shows a change one tick earlier.
+              prayerCheckAt: { afterLaunchTicks: flightTicks - 1 },
+              maxHit: this.enraged ? 34 : 33,
+              // G:t422–427 shows a cast whose release and hit both outlive the death cue.
+              sourceDeathPolicy: 'persist',
+            }
+          : MELEE_PLAN,
+    });
+    if (!attack) return NO_DAMAGE;
+    // A late step under leaves the tank eligible for melee at windup, whichever style Verzik rolls.
+    if (inMeleeRange && boss.combat.targetId === player.id) {
+      emitVerzikMistake(ctx.tickEvents, style === 'melee' ? 'meleeTanked' : 'meleeChanced');
+    }
+    this.previousProjectileStyle = style === 'melee' ? null : style;
+    faceTile(boss, ctx.playerPos);
+    boss.combat.nextActionTick = ctx.tick + boss.combat.attackSpeed;
+    boss.combat.lastAttackTick = ctx.tick;
+    emitVerzikCue(ctx, boss, style, {
+      projectiles: flight ? [{ ...flight, target: actorVisualTarget(player) }] : [],
+      // 425 of 426 magic flights carry 1581 on the target at the projectile's end cycle.
+      graphics:
+        flight && style === 'magic'
+          ? [
+              {
+                spotAnimId: VERZIK_PHASE_THREE_SPOTS.magicImpact,
+                target: { kind: 'attached', actorId: player.id },
+                delayCycles: flight.endDelayCycles,
+                height: 0,
+              },
+            ]
+          : [],
+    });
+    return {
+      environmentalDamages: [],
+      npcAttacks: [{ ...attack, prayerReduction: flight ? { type: 'reduce', value: 0.5 } : { type: 'bypass' } }],
+    };
+  }
+
+  private startYellows(boss: NpcActor, ctx: EncounterContext): void {
+    const player = ctx.world.getPlayer();
+    if (!player) return;
+    // All 40 observed pool placements are at least two tiles from the footprint and the
+    // nearest player at windup. The solo model draws from that part of the floor.
+    const { minX, maxX, minY, maxY } = getArenaBounds() ?? ROOM;
+    const candidates: Coordinate[] = [];
+    for (let x = minX; x <= maxX; x++) {
+      for (let y = minY; y <= maxY; y++) {
+        const tile: Coordinate = [x, y];
+        if (
+          isWalkableTile(x, y) &&
+          chebyshevDistanceToRect(x, y, ...boss.position, boss.size) >= 2 &&
+          tileDistance(ctx.playerPos, tile) >= 2
+        ) {
+          candidates.push(tile);
+        }
+      }
+    }
+    const tile = candidates[Math.floor((ctx.rollCombat?.() ?? 0) * candidates.length)] ?? ctx.playerPos;
+    this.yellow = { tile, impactTick: ctx.tick + YELLOW_IMPACT, recoverTick: ctx.tick + YELLOW_RECOVERY };
+    boss.combat.nextActionTick = this.yellow.recoverTick;
+    emitVerzikCue(ctx, boss, 'yellow', {
+      graphics: [0, 60, 150, 240, 330].map((delayCycles) => ({
+        spotAnimId: VERZIK_PHASE_THREE_SPOTS.pool,
+        target: { kind: 'tile', position: tile },
+        delayCycles,
+        height: 0,
+      })),
+      projectiles: [
+        {
+          spotAnimId: VERZIK_PHASE_THREE_SPOTS.yellow,
+          sourcePosition: npcProjectileSource({ position: boss.previousPosition, size: boss.size }),
+          target: actorVisualTarget(player),
+          startDelayCycles: 261,
+          endDelayCycles: 405,
+          startHeight: 1000,
+          endHeight: 120,
+          slope: 50,
+          startOffset: 0,
+        },
+      ],
+    });
+  }
+
+  private greenBall(boss: NpcActor, ctx: EncounterContext): EncounterTickResult {
+    const player = ctx.world.getPlayer();
+    if (!player) return NO_DAMAGE;
+    faceTile(boss, ctx.playerPos);
+    boss.combat.nextActionTick = ctx.tick + GREEN_RECOVERY;
+    ctx.tickEvents.emit({
+      type: 'game_message',
+      kind: 'game',
+      segments: [{ text: 'Verzik Vitur fires a powerful projectile in your direction...' }],
+    });
+    emitVerzikCue(ctx, boss, 'range', {
+      projectiles: [
+        {
+          spotAnimId: VERZIK_PHASE_THREE_SPOTS.green,
+          sourcePosition: npcProjectileSource({ position: boss.previousPosition, size: boss.size }),
+          target: actorVisualTarget(player),
+          startDelayCycles: 62,
+          endDelayCycles: 242,
+          startHeight: 400,
+          endHeight: 120,
+          slope: 20,
+          startOffset: 100,
+        },
+      ],
+    });
+    return {
+      environmentalDamages: [],
+      npcAttacks: [
+        {
+          attackerId: boss.id,
+          targetId: player.id,
+          attackKind: 'typeless',
+          style: 'typeless',
+          accuracySucceeded: true,
+          rolledDamage: Math.floor(player.stats.hitpoints.max * 0.75),
+          // C:t515 shows the recorder's lethal splat. S1:t888 and H2:t966
+          // fit the HP before the same-tick locator orb and Redemption.
+          // https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Green_ball
+          damageCap: 'impact-hp',
+          impactDelayTicks: 8,
+          sourceDeathPolicy: 'cancel-before-impact',
+        },
+      ],
+    };
+  }
+
+  private pushPlayerOutOfWebFootprint(boss: NpcActor, ctx: EncounterContext): void {
+    const player = ctx.world.getPlayer();
+    if (!player?.alive || footprintDistance(boss, ctx.playerPos) !== 0) return;
+    const half = Math.floor(boss.size / 2);
+    const centerX = boss.position[0] + half;
+    const centerY = boss.position[1] + half;
+    const dx = ctx.playerPos[0] - centerX;
+    const dy = ctx.playerPos[1] - centerY;
+    // C:t395 places the player just beyond the middle of the south edge.
+    // F:t342 and H:t273 choose the horizontal edge on a tie.
+    const to: Coordinate =
+      dx !== 0 && Math.abs(dx) >= Math.abs(dy)
+        ? [centerX + Math.sign(dx) * (half + 1), centerY]
+        : [centerX, centerY + (Math.sign(dy) || -1) * (half + 1)];
+    ctx.forceMovePlayer(to, { sequenceId: VERZIK_WEB_PUSH_SEQ_ID });
+  }
+
+  private throwWeb(boss: NpcActor, ctx: EncounterContext, openingSide?: -1 | 1): void {
+    const roll = ctx.rollCombat;
+    if (!roll) return;
+    const sourcePosition = npcProjectileSource(boss);
+    const center: Coordinate = [Math.floor(sourcePosition[0]), Math.floor(sourcePosition[1])];
+    const [playerX, playerY] = ctx.playerPos;
+    const candidates: Coordinate[] = [];
+    if (openingSide !== undefined) {
+      // B:t281 and O:t265 bound the far wall placements. Sample the same
+      // band on either side of the room without assuming exact tile weights.
+      for (let offset = 9; offset <= 14; offset++) {
+        const x = center[0] + openingSide * offset;
+        for (let y = center[1] - 6; y <= center[1] + 5; y++) {
+          if (isWalkableTile(x, y)) candidates.push([x, y]);
+        }
+      }
+    } else {
+      // Ordinary volleys follow the player's pre-move tile.
+      for (let pad = 0; pad <= 1 && candidates.length < 3; pad++) {
+        candidates.length = 0;
+        for (let x = playerX - 3 - pad; x <= playerX + 2 + pad; x++) {
+          for (let y = playerY - 3 - pad; y <= playerY + 2 + pad; y++) {
+            if (isWalkableTile(x, y) && footprintDistance(boss, [x, y]) > 0) candidates.push([x, y]);
+          }
+        }
+      }
+    }
+    const projectiles = [];
+    for (let shot = 0; shot < 3 && candidates.length > 0; shot++) {
+      const [tile] = candidates.splice(Math.floor(roll() * candidates.length), 1);
+      const flightTicks = Math.floor(tileDistance(center, tile) / 2);
+      this.webFlights.push({ tile, landTick: ctx.tick + flightTicks });
+      projectiles.push({
+        spotAnimId: VERZIK_PHASE_THREE_SPOTS.web,
+        sourcePosition,
+        target: { kind: 'tile' as const, position: tile },
+        startDelayCycles: Math.floor(roll() * 11),
+        endDelayCycles: 30 * flightTicks,
+        startHeight: 350,
+        endHeight: 0,
+        slope: 15,
+        startOffset: 0,
+      });
+    }
+    emitEncounterVisual(ctx.tickEvents, { animations: [], graphics: [], projectiles });
+  }
+
+  private resolveWebs(ctx: EncounterContext, damage: EnvironmentalDamage[], active = true): void {
+    for (const [index, flight] of this.webFlights.entries()) {
+      if (flight.landTick !== ctx.tick) continue;
+      const id = `verzik-web-${ctx.tick}-${index}`;
+      // B:t285–299 shows an undamaged web's lifetime after it reaches the target tile.
+      // B:t287/288–301 and all other overlaps share the deadline of the first web on the tile.
+      let expiresTick = ctx.tick + WEB_LIFETIME;
+      for (const web of this.webs.values()) {
+        if (web.expiresTick > ctx.tick && tileDistance(web.tile, flight.tile) === 0) {
+          expiresTick = web.expiresTick;
+          break;
+        }
+      }
+      this.webs.set(id, { tile: flight.tile, expiresTick });
+      ctx.spawnNpc({
+        ...createVerzikNpc({
+          id,
+          npcTypeId: VERZIK_WEB_NPC_ID,
+          position: flight.tile,
+          size: 1,
+          hp: 10,
+          tick: ctx.tick,
+        }),
+        archetypeId: 'Web',
+        formulaStats: structuredClone(VERZIK_ADD_STATS),
+        blocksNpcMovement: false,
+      });
+    }
+    this.webFlights = this.webFlights.filter(({ landTick }) => landTick > ctx.tick);
+    for (const [id, web] of this.webs) {
+      if (ctx.tick < web.expiresTick) continue;
+      const npc = ctx.world.getNpc(id);
+      ctx.despawnNpc(id);
+      this.webs.delete(id);
+      if (this.boundWeb !== id) continue;
+      this.boundWeb = null;
+      const player = ctx.world.getPlayer();
+      if (!active || !player?.alive || !npc?.alive) continue;
+      if (player.equipment.boots === ARANEA_BOOTS && ctx.tick >= this.araneaWebReadyAt) {
+        this.araneaWebReadyAt = ctx.tick + ARANEA_WEB_COOLDOWN;
+        continue;
+      }
+      // E:t423–428 takes 26 from a half-health web. Use proportional damage
+      // as the solo policy; the Normal Mode scaling formula is unmeasured.
+      const rolledDamage = resolveDamage(WEB_SNAP_DAMAGE, ctx.rollCombat ?? (() => 0));
+      damage.push({
+        source: 'Verzik webs',
+        attackType: 'typeless',
+        baseDamage: Math.floor((rolledDamage * npc.vitals.hp) / npc.vitals.maxHp),
+      });
+    }
+  }
+
+  private bindPlayerOnWeb(ctx: EncounterContext): void {
+    if (this.boundWeb !== null || !ctx.world.getPlayer()?.alive) return;
+    for (const [id, web] of this.webs) {
+      if (tileDistance(web.tile, ctx.playerPos) === 0 && ctx.world.getNpc(id)?.alive) {
+        this.boundWeb = id;
+        ctx.bindPlayerMovementUntil(web.expiresTick);
+        emitVerzikMistake(ctx.tickEvents, 'web');
+        return;
+      }
+    }
+  }
+
+  private summonNylo(ctx: EncounterContext): void {
+    const { npcTypeId, name } = VERZIK_NYLOCAS[Math.floor((ctx.rollCombat?.() ?? 0) * VERZIK_NYLOCAS.length)];
+    ctx.spawnNpc({
+      ...createVerzikNpc({
+        id: `verzik-nylo-${ctx.tick}`,
+        npcTypeId,
+        position: VERZIK_SOLO_NYLO_SPAWN,
+        size: 2,
+        hp: 25,
+        tick: ctx.tick,
+      }),
+      archetypeId: name,
+      role: 'minion',
+      formulaStats: structuredClone(VERZIK_ADD_STATS),
+      blocksNpcMovement: false,
+    });
+  }
+
+  private processNylo(npc: NpcActor, ctx: EncounterContext): EncounterTickResult {
+    if (!VERZIK_NYLOCAS.some(({ npcTypeId }) => npcTypeId === npc.npcTypeId)) return NO_DAMAGE;
+    const age = ctx.tick - (npc.spawnTick ?? 0);
+    if (age < NYLOCAS_APPROACH_DELAY) return NO_DAMAGE;
+    let explodesAt = this.nyloExplodesAt.get(npc.id);
+    if (explodesAt !== undefined && ctx.tick === explodesAt + 3) {
+      ctx.despawnNpc(npc.id);
+      this.nyloExplodesAt.delete(npc.id);
+      return NO_DAMAGE;
+    }
+    if (explodesAt === undefined) {
+      // S8:t475 steps diagonally adjacent and keeps chasing until cardinal contact at t479.
+      // The solo model uses a 25-tick timeout. The Wiki's Verzik Vitur
+      // article describes an explosion when the timer runs out.
+      if (age >= 25) {
+        explodesAt = ctx.tick;
+      } else if (age >= NYLOCAS_FUSE_READY_AGE && footprintDistance(npc, ctx.playerPos) <= 1) {
+        explodesAt = ctx.tick + 2;
+      } else {
+        return NO_DAMAGE;
+      }
+      this.nyloExplodesAt.set(npc.id, explodesAt);
+    }
+    if (ctx.tick !== explodesAt) return NO_DAMAGE;
+
+    // C:t366, F:t317 and I:t277 hit as the clip starts. Removal is three ticks later.
+    npc.untargetable = true;
+    emitVerzikCue(ctx, npc, 'explode');
+    // Use the three-player bands through two tiles (C:t145, D:t49, N:t55)
+    // pending solo hits at those distances. S5:t330 and H5:t351 give 7 at three tiles.
+    const distance = chebyshevDistanceToRect(...ctx.playerPos, ...npc.position, npc.size);
+    const baseDamage = [56, 40, 24, 7][distance];
+    return baseDamage === undefined
+      ? NO_DAMAGE
+      : { environmentalDamages: [{ source: 'Verzik Nylocas', attackType: 'typeless', baseDamage }] };
+  }
+}

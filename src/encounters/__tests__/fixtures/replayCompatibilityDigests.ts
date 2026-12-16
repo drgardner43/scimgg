@@ -478,4 +478,19 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=31,bandos=2': 'f2732667',
     'engine=32,bandos=2': 'f2732667',
   },
+  'verzik/phase-two-urn-impact': {
+    'engine=32,verzik=1': '7e863f2d',
+  },
+  'verzik/phase-two-entry': {
+    'engine=32,verzik=1': '5487927a',
+  },
+  'verzik/enrage': {
+    'engine=32,verzik=1': 'a20617de',
+  },
+  'verzik/practice-p3-jump': {
+    'engine=32,verzik=1': 'ed8d4283',
+  },
+  'verzik/practice-p3-from-full': {
+    'engine=32,verzik=1': '68f896fc',
+  },
 };

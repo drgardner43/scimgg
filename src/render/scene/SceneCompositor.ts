@@ -2809,6 +2809,7 @@ export class SceneCompositor {
           visualPosition,
           interpolatedTick ?? currentTick,
           numbersTop,
+          options.overheadTextPlugins,
         );
       }
     }

@@ -1,6 +1,7 @@
 import { CollisionFlag } from '../rs/collision/CollisionFlag';
 import { hasAttackReach, isUnderNpcRaw } from './combat/distance';
 import { getCollisionMap, isWalkableTile } from './constants';
+import type { NpcBounds } from './movement';
 
 export type Coordinate = [number, number];
 
@@ -159,8 +160,19 @@ export function canMoveInDirection(fromX: number, fromY: number, toX: number, to
   return false;
 }
 
-export function findPath(start: Coordinate, end: Coordinate): Coordinate[] {
-  return findPathToFirstTile(start, end, null);
+function isWithinObstacle(x: number, y: number, obstacle: NpcBounds): boolean {
+  return x >= obstacle.minX && x <= obstacle.maxX && y >= obstacle.minY && y <= obstacle.maxY;
+}
+
+function isObstacleBlockingStep(x: number, y: number, toX: number, toY: number, obstacle: NpcBounds): boolean {
+  return (
+    isWithinObstacle(toX, toY, obstacle) ||
+    (x !== toX && y !== toY && (isWithinObstacle(toX, y, obstacle) || isWithinObstacle(x, toY, obstacle)))
+  );
+}
+
+export function findPath(start: Coordinate, end: Coordinate, obstacle?: NpcBounds): Coordinate[] {
+  return findPathToFirstTile(start, end, null, obstacle);
 }
 
 /**
@@ -182,6 +194,7 @@ function findPathToFirstTile(
   start: Coordinate,
   end: Coordinate,
   destinations: ReadonlySet<string> | null,
+  obstacle?: NpcBounds,
 ): Coordinate[] {
   const [startX, startY] = start;
   const [endX, endY] = end;
@@ -245,7 +258,7 @@ function findPathToFirstTile(
           continue;
         }
 
-        if (!isWalkableTile(nextX, nextY)) {
+        if (!isWalkableTile(nextX, nextY) || (obstacle && isObstacleBlockingStep(curX, curY, nextX, nextY, obstacle))) {
           continue;
         }
 
@@ -364,6 +377,7 @@ export function findPathToNpc(
   npcSize: number,
   attackRange: number,
   excludeUnderNpc: boolean = false,
+  obstacle?: NpcBounds,
 ): Coordinate[] {
   const [startX, startY] = start;
 
@@ -432,7 +446,7 @@ export function findPathToNpc(
         if (directions[nextCell] !== 0) {
           continue;
         }
-        if (!isWalkableTile(nextX, nextY)) {
+        if (!isWalkableTile(nextX, nextY) || (obstacle && isObstacleBlockingStep(curX, curY, nextX, nextY, obstacle))) {
           continue;
         }
 

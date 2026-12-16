@@ -356,6 +356,8 @@ interface PluginsPanelProps {
   entityHider: EntityHiderOptions;
   onEntityHiderOptionToggle: (option: keyof EntityHiderOptions) => void;
   tzhaarHpTrackerEnabled: boolean;
+  verzikMistakesEnabled: boolean;
+  onVerzikMistakesToggle: () => void;
   onTzhaarHpTrackerToggle: () => void;
   tzhaarHpTracker: TzhaarHpTrackerOptions;
   onTzhaarHpTrackerChange: (options: TzhaarHpTrackerOptions) => void;
@@ -1096,6 +1098,8 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
   entityHider,
   onEntityHiderOptionToggle,
   tzhaarHpTrackerEnabled,
+  verzikMistakesEnabled,
+  onVerzikMistakesToggle,
   onTzhaarHpTrackerToggle,
   tzhaarHpTracker,
   onTzhaarHpTrackerChange,
@@ -1160,14 +1164,21 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
   const showSetTimer = !!setTimer && isEncounterPluginShown('setTimer', encounterKind);
   const showLeviathanAdditions = isEncounterPluginShown('leviathanAdditions', encounterKind);
   const showVardorvisAdditions = isEncounterPluginShown('vardorvisAdditions', encounterKind);
+  const showVerzikMistakes = isEncounterPluginShown('verzikMistakes', encounterKind);
   const hasEncounterPlugins =
     showHpTracker ||
     showInfernoAdditions ||
     showColosseumAdditions ||
     showSetTimer ||
     showLeviathanAdditions ||
-    showVardorvisAdditions;
+    showVardorvisAdditions ||
+    showVerzikMistakes;
   const encounterSectionName = hasEncounterPlugins ? encounterPluginSectionName(encounterKind) : null;
+  // Reopening the drawer may leave its scroller below the encounter's controls.
+  useEffect(() => {
+    if (visible && showVerzikMistakes && contentRef.current) contentRef.current.scrollTop = 0;
+  }, [visible, showVerzikMistakes]);
+
   // A pick made before the layout changed would otherwise sit armed behind the disabled slots and
   // complete a swap on the first click after switching back.
   useEffect(() => {
@@ -1303,6 +1314,18 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
               >
                 <LeviathanAdditionsSettings options={leviathanAdditions} onChange={onLeviathanAdditionsChange} />
               </PluginRow>
+            )}
+
+            {showVerzikMistakes && (
+              <PluginRow
+                label="ToB Mistake Tracker"
+                pluginKey="verzikMistakes"
+                scope={ENCOUNTER_PLUGINS.verzikMistakes.label}
+                isOn={verzikMistakesEnabled}
+                onToggle={onVerzikMistakesToggle}
+                expanded={expandedPlugins.verzikMistakes}
+                onToggleExpand={() => toggleExpand('verzikMistakes')}
+              />
             )}
 
             {showHpTracker && (

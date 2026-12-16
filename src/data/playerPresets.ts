@@ -2453,6 +2453,54 @@ EQUIPMENT_PRESETS.bandos = {
   naked: NO_EQUIPMENT_FALLBACK,
 };
 
+EQUIPMENT_PRESETS.verzik = {
+  // Theatre of Blood Strategies, "Recommended equipment for Melee" and "Verzik Vitur - phase 2".
+  // https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Equipment
+  // Phase 2–3 only: the poisoned dagger handles Athanatos and Insulated boots reduce solo lightning.
+  // The worn Oathplate pieces use the Radiant recolor.
+  // Pack raid supplies for one attempt, with supported Anglerfish in place of the supply chest's
+  // Sharks and a Book of the Dead for thralls.
+  max_scythe: {
+    name: 'Max (Scythe)',
+    equipment: {
+      head: 30777, // Radiant oathplate helm
+      cape: 24224, // Infernal cape (l)
+      amulet: 24780, // Amulet of blood fury
+      weapon: 22325, // Scythe of Vitur
+      body: 30779, // Radiant oathplate chest
+      legs: 30781, // Radiant oathplate legs
+      hands: 22981, // Ferocious gloves
+      boots: 31097, // Avernic treads (max)
+      ring: 28307, // Ultor ring
+    },
+    inventory: parseInventoryFromSetup([
+      { id: 5698 }, // Dragon dagger(p++)
+      { id: 7159 }, // Insulated boots
+      { id: 23685 }, // Divine super combat potion(4)
+      { id: 12695 }, // Super combat potion(4)
+      { id: 13652 }, // Dragon claws
+      { id: 12625 }, // Stamina potion(4)
+      { id: 3024 }, // Super restore(4)
+      { id: 3024 },
+      ...Array.from({ length: 2 }, () => [{ id: 6685 }, { id: 6685 }, { id: 3024 }, { id: 3024 }]).flat(),
+      ...Array.from({ length: 2 }, () => [{ id: 6685 }, { id: 6685 }, { id: 13441 }, { id: 13441 }]).flat(),
+      { id: 13441 }, // Anglerfish
+      { id: 22081 }, // Locator orb for Green ball Redemption (Verzik Vitur - phase 3).
+      { id: 25818 }, // Book of the Dead
+      { id: 27281 }, // Divine rune pouch
+    ]),
+    supplies: {
+      equippedAmmo: { id: 22947 }, // Rada's blessing 4
+      quiverAmmo: null,
+      runePouch: ARCEUUS_DIVINE_RUNE_POUCH,
+      blowpipe: null,
+      selectedSpell: null,
+      spellbook: 'arceuus',
+    },
+  },
+  naked: NO_EQUIPMENT_FALLBACK,
+};
+
 // Derive every real set's requirements from the items it uses (see itemRequirements.ts),
 // so a set is only selectable when the player can wield/wear all of its gear. The
 // No-Equipment fallback stays requirement-free by design.

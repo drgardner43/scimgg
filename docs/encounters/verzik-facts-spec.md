@@ -1,0 +1,1082 @@
+# Verzik Vitur — facts spec
+
+Capture evidence for the Normal Mode simulator. The [open questions](./verzik-open-questions.md)
+record which mechanics still need evidence, including differences between team and solo play.
+
+## Captures
+
+The dataset contains 15 completed kills and one Phase 3 wipe (H). The recordings begin during
+the Phase 1 → 2 transition and have continuous tick frames through completion or wipe. Party
+size counts the recorder and the other players present at the start. A `:t` citation gives the
+tick relative to that recording. Counts refer to the A–J baseline unless the text includes K–P.
+
+| Alias | Recording | Tick range | Party | Outcome |
+| --- | --- | --- | ---: | --- |
+| A | `20261206-173933-Verzik-Vitur.jsonl` | 0–502 | 4 | Kill, completion t498 |
+| B | `20261206-180327-Verzik-Vitur_1.jsonl` | 0–400 | 4 | Kill, completion t396 |
+| C | `20261207-172737-Verzik-Vitur_2.jsonl` | 0–605 | 3 | Kill, completion t601. Two players die during Phase 3 |
+| D | `20261207-175733-Verzik-Vitur_3.jsonl` | 0–745 | 3 | Kill, completion t741. One death each in Phases 2 and 3 |
+| E | `20261207-183752-Verzik-Vitur_4.jsonl` | 0–537 | 4 | Kill, completion t533 |
+| F | `20261207-191105-Verzik-Vitur_5.jsonl` | 0–567 | 4 | Kill, completion t563. One Phase 3 death |
+| G | `20261207-193926-Verzik-Vitur_6.jsonl` | 0–437 | 4 | Kill, completion t433. Two Phase 3 deaths |
+| H | `20261207-200534-Verzik-Vitur_7.jsonl` | 0–446 | 5 | Phase 3 wipe. The actor despawns at t442 |
+| I | `20261207-202936-Verzik-Vitur_8.jsonl` | 0–426 | 5 | Kill, completion t422. One Phase 2 death |
+| J | `20261207-205543-Verzik-Vitur_9.jsonl` | 0–379 | 4 | Kill, completion t375 |
+| K | `20261213-113058-Verzik-Vitur_10.jsonl` | 0–304 | 4 | Kill, completion t300 |
+| L | `20261213-120048-Verzik-Vitur_11.jsonl` | 0–286 | 4 | Kill, completion t282 |
+| M | `20261213-122032-Verzik-Vitur_12.jsonl` | 0–312 | 4 | Kill, completion t308 |
+| N | `20261213-124239-Verzik-Vitur_13.jsonl` | 0–575 | 3 | Kill, completion t571 |
+| O | `20261213-130908-Verzik-Vitur_14.jsonl` | 0–310 | 5 | Kill, completion t306 |
+| P | `20261213-132913-Verzik-Vitur_15.jsonl` | 0–295 | 5 | Kill, completion t291 |
+
+Use the template map square `12611` (49, 67). Subtract (3136, 4288) from the template-world tile
+coordinates in the capture. The instanced scene bases differ between runs. Player `tile` is the
+true tile. NPC `tile` is the southwest footprint anchor. X increases east and Y increases north.
+One game tick is 30 client cycles.
+
+The Phase 2 solo comparisons also use eleven public Normal Mode replays from the
+[Blert solo leaderboard](https://blert.io/leaderboards/tob/regular/1). S1–S11 refer to
+these runs. Blert records exact player HP, positions, equipment changes and NPC spawns.
+Its P2 attack labels come from the projectile seen by the plugin and can appear on the
+next attack slot during a longer flight. NPC HP is scaled from the plugin's own table.
+[Blert plugin, MIT, aa1a94d6](https://github.com/blert-io/plugin/tree/aa1a94d624c4079e68379f56b57a67e1a2f0c8a1)
+
+| Solo replays | Public recordings |
+| --- | --- |
+| S1–S3 | [S1](https://blert.io/raids/tob/76f6bcd5-ff8b-4284-9f23-0d11e78dcc8f/verzik) · [S2](https://blert.io/raids/tob/3eaa7011-d3ea-415c-94a0-2b7cb1501221/verzik) · [S3](https://blert.io/raids/tob/dfc0f656-d682-4ff1-8b97-c2b5b7f2fb2d/verzik) |
+| S4–S6 | [S4](https://blert.io/raids/tob/9eccd577-0e8a-45d9-aeaf-9d11153fa9f1/verzik) · [S5](https://blert.io/raids/tob/b80a5d88-54bd-4bde-8b15-97783ec37d76/verzik) · [S6](https://blert.io/raids/tob/abca21af-a2d2-4908-ae1e-eb51272ffa01/verzik) |
+| S7–S9 | [S7](https://blert.io/raids/tob/c813f619-e44a-4db5-bd01-8c20f35d953d/verzik) · [S8](https://blert.io/raids/tob/d0e4162d-7c14-4fcb-a17b-e5e88164f532/verzik) · [S9](https://blert.io/raids/tob/5478485e-c89e-45e8-b65a-0ffb014a09a2/verzik) |
+| S10–S11 | [S10](https://blert.io/raids/tob/19008555-1c7c-4014-886c-f1c1f5f85eea/verzik) · [S11](https://blert.io/raids/tob/ab0b7508-f552-4db8-a784-3e4f148e5701/verzik) |
+
+Eleven additional runs from the same leaderboard serve as a separate check.
+
+| Solo replays | Public recordings |
+| --- | --- |
+| H1–H5 | [H1](https://blert.io/raids/tob/af3ca82d-3348-4284-867d-89a98db89c18/verzik) · [H2](https://blert.io/raids/tob/3d549d81-68dd-4109-8678-bb449d37cdeb/verzik) · [H3](https://blert.io/raids/tob/2463453c-17e5-4f3c-ba32-ce8ab14c72e1/verzik) · [H5](https://blert.io/raids/tob/350b5bed-299c-4a4a-ba40-450b92360459/verzik) |
+| H7–H11 | [H7](https://blert.io/raids/tob/5adddde9-f55e-4ca6-9e26-f4d5b901a1cf/verzik) · [H8](https://blert.io/raids/tob/a3d88d37-47ed-488b-ae63-f8bed85eccd9/verzik) · [H10](https://blert.io/raids/tob/7f26def0-ef27-4014-9e1d-8fddc58c3bab/verzik) · [H11](https://blert.io/raids/tob/6c381364-372f-4939-9379-2a9563858217/verzik) |
+| H12–H14 | [H12](https://blert.io/raids/tob/bd915acc-bd1c-4263-8b43-bceeea1e347b/verzik) · [H13](https://blert.io/raids/tob/23a41ffd-de86-49c9-b449-7f0d876f4653/verzik) · [H14](https://blert.io/raids/tob/6104228f-f28e-4bf3-974d-3cc9f5485422/verzik) |
+
+## Cache assets
+
+The tables below pair capture events with definitions decoded from Scim.GG's full pinned cache,
+OpenRS2 `2772`, revision `242`. The production loaders resolved the model archives, animation frames
+and bases, and frame-sound archives for the listed effects. `MapLoader` decoded the terrain and
+locations in region `12611`.
+
+The room's fight floor spans x18–46 and y15–34. In the template, x31 and x33 use floor
+overlay 103 without an underlay. The captures show players crossing both strips. The simulator
+includes those tiles in the connected floor while retaining the template's collision flags.
+
+| Actor or form | NPC ID | Size | Body model | Idle / walk sequence |
+| --- | ---: | ---: | ---: | --- |
+| Phase 1 | 8370 | 5 | 35179 | 8107 / — |
+| Phase 1 → 2 | 8371 | 5 | 35378 | 8112 / 8112 |
+| Phase 2 | 8372 | 3 | 35378 | 8113 / 8113 |
+| Phase 2 → 3 | 8373 | 7 | 35381 | 8120 / 8121 |
+| Phase 3 | 8374 | 7 | 35381 | 8120 / 8121 |
+| Death form | 8375 | 3 | 35379 | 8129 / 8129 |
+| Web | 8376 | 1 | 21832 | — |
+| Collapsing pillar / fading rubble | 8377 / 8378 | 5 | 35229 / 35230 | — |
+| Supporting pillar / throne | 8379 / 8380 | 3 | 32999 / 35190 | — |
+| Nylocas Ischyros / Toxobolos / Hagios | 8381 / 8382 / 8383 | 2 | 35183 / 35184 / 35182 | 8002 / 8003, 7993 / 7997, 7988 / 7987 |
+| Nylocas Athanatos | 8384 | 3 | 35181 | 8076 / 8077 |
+| Nylocas Matomenos | 8385 | 2 | 35402 | 8096 / 8095 |
+| Tornado | 8386 | 1 | 35398 | 8100 / 8100 |
+
+Before Phase 1, the full cache's NPC `8369` resolves to `14795` or `14796`. Both offer Talk-to.
+`14796` also offers Quick-start. The recordings start later than this interaction. Each records at
+least five pillar-collapse sequences (`8052` on `8377`) and the ensuing fading rubble (`8104` on
+`8378`). L and N record all six collapses.
+
+| Cue | NPC sequence | Projectile or graphic | Selected frame sounds |
+| --- | --- | --- | --- |
+| Phase 1 magic | 8109 | — | 3543, 3986 |
+| Phase 2 urnbomb | 8114 | 1583 in flight, 1584 on landing (model 35390, sequence 8131) | 3987 |
+| Phase 2 lightning | — | 1585 | — |
+| Athanatos landing | 8079 on the new actor | 1586 in flight, 1589 on landing | Cache frame cues |
+| Phase 2 bounce | 8116 | Player knockback sequence 1157 | 3997, 3968 |
+| Phase 2 red pair | 8117 | NPC 8385 | 3543, 4013 |
+| Nylocas healing transfer | 8097 on Matomenos absorption | 1587 | 3980, 3289, 3984 on 8097 |
+| Athanatos poison transfer | 8078 after damage | 1590 poison aura on the Athanatos, 1588 transfer | 3980, 3289, 3984 on 8078 |
+| Phase 2 blood spell | Shares 8114 | 1591 in flight, 1592 on the recipient | See 8114 |
+| Phase 3 melee | 8123 | — | 3957, 3936 |
+| Phase 3 magic | 8124 | 1594 in flight, 1581 on the recipient | 3543, 4004 |
+| Phase 3 ranged | 8125 | 1593 | 3990 |
+| Phase 3 web spin | 8127 | 1601, NPC 8376, floor LOC 32734 | 3973 once, then movement sounds |
+| Phase 3 yellow pools | 8126 | 1595 pool, 1596 falling projectile, 1597 on a protected player, 140 on an unprotected player | 3991, 4000, 1418 on an unprotected landing |
+| Phase 3 green ball | 8125 | 1598 in flight, 1599 on a pass, 1600 on the final recipient | 3990 on the cast, 1418 on a terminal hit |
+| Phase 3 tornado contact | — | 1602 on the contacted player | 860 |
+
+A dash marks an open mapping. Use the captures to label the attack
+and classify its damage. For example, Gameval calls `8114` a magic animation, and the captures show
+the ranged urnbomb released from that sequence. Capture audio tags `3987` at windup +3 client
+cycles for all 438 uses of `8114`, matching frame 1 in the cache. The logger assigns it the
+following game tick's label. All 59 uses of `8116` have `3997` and `3968`, logged on windup +1
+and +2 ticks. Those IDs are on the animation frames.
+
+The recordings also carry server area sounds separate from the animation cues. Delays below
+are client cycles from the scheduled cast or impact, and positions are ground tiles.
+The simulator emits ground impacts on the landing tick so the listener's position can change
+between the cast and the impact.
+
+| Event | Sound, delay and range | Capture coverage |
+| --- | --- | --- |
+| Phase 2 cast | 1514 at delay 0 and range 10 from the boss's center | All 438 uses of 8114 |
+| Urnbomb landing | 1021 at delay 0 and range 4 on the marked tile | All 910 landings |
+| Bounce | 1514 at delay 10 and 1021 at delay 25, both range 10, at the boss's center. 3201 at delay 0 and range 10 on the player's original tile when 1157 starts | All 77 bounces in A–P, including A:t20–21 |
+| Lightning, purple and blood launches | 1715, 205 and 106 respectively, at delay 21 and range 7 from the boss's center | 54 lightning, 15 purple and 131 blood launches |
+| Purple landing | 360 and 684 at delay 0 with ranges 10 and 7 on the marked tile | All 15 landings, including A:t37 |
+| Matomenos summon | Area sound 684 at each spawn anchor, with range 7 and delays of 0 on the west and 10 on the east. The boss's 8117 clip plays frame sounds 3543 and 4013. | All 45 summons in A–P, including A:t152–154. The solo sim has the west spawn only |
+| Lightning impact | 581 at delay 0 and range 7 on the recipient's pre-move tile | All 54 first impacts, including A:t42 and the four-cycle logging offset at B:t106 |
+| Tornado contact | 860 at delay 0 and range 6 on the contact tile | All 20 contacts, including B:t358 |
+
+The encounter declares the map square, NPC forms, summons, projectiles and animations in its
+manifests. Frame-sound extraction includes the Phase 2 urn and the Phase 3 motion and attack
+sounds. The ordinary cache trim follows those dependencies.
+[Pinned cache](../../scripts/pinnedCache.ts) · [Root collection](../../scripts/cacheRoots.ts)
+
+### Sound audit across A–P
+
+The audit compared the recorded client-cycle timestamps with frame offsets from the pinned cache.
+All 16 throne departures play 3235 and six flaps. All 82 captured pillar collapses play 3969
+on the recorded frames. The 637 Phase 2 casts, 45 red windups and 16 death and transition
+sequences match their cache cues. Both bounce roars occur ten cycles later than the raw
+frames at every one of the 77 windups, so the sim delays the bounce animation by ten cycles.
+All 1,355 cabbage landings and 22 purple landings match their tile sounds within five
+client cycles. All 78 lightning, 22 purple and 184 blood casts have their release sound.
+
+All 19 P3 melees and 12 yellow charges match their cache sounds. All 129 magic and 149 range
+animations, including green-ball casts using the range animation, match when cut off by death.
+G:t422 and M:t299 lose the late magic cue at death. K:t291 loses the late range cue. The
+20 web spins have 914 frame sounds before death, including one 3973 per spin. All 914 match,
+and none of the 26 later cues from interrupted spins play. The tornado's moving ambience
+uses sequence 8100, and contact adds 860. All 15 completed kills emit 4008. The recordings
+have 4012 flaps on the death form and no 3948 cry. The reason the cache's first cry is absent
+from the captures remains unresolved. The Phase 1 samples begin during the throne departure.
+
+Player attacks also play unpositioned hit sounds on Verzik and the Nylocas. Counting the first
+combat hitsplat on each target per tick and each additional block exactly reproduces 752
+Phase 2 sounds (4021), 543 Phase 3 sounds (4022), and 137 add sounds (4020). Only the
+recorder hears the sound attributed to their own hit. A:t54 has two cues for a block, hit,
+block sequence. A:t325 has one cue for three successful Scythe hits. The solo sim applies
+the same ordering to the player's hits, including credited thrall hits. Lightning and green-ball
+passes between teammates are part of the group fight.
+
+The ID labels also use RuneLite’s BSD-2-Clause Gameval lists at `53b7a5e`.
+[NPCs](https://github.com/runelite/runelite/blob/53b7a5ec927c2afd2d2ae9c43b369a86a0de23a1/runelite-api/src/main/java/net/runelite/api/gameval/NpcID.java) · [Animations](https://github.com/runelite/runelite/blob/53b7a5ec927c2afd2d2ae9c43b369a86a0de23a1/runelite-api/src/main/java/net/runelite/api/gameval/AnimationID.java) · [Projectiles and graphics](https://github.com/runelite/runelite/blob/53b7a5ec927c2afd2d2ae9c43b369a86a0de23a1/runelite-api/src/main/java/net/runelite/api/gameval/SpotanimID.java) · [Sound effects](https://github.com/runelite/runelite/blob/53b7a5ec927c2afd2d2ae9c43b369a86a0de23a1/runelite-api/src/main/java/net/runelite/api/gameval/SoundEffectID.java)
+
+## Normal Mode combat stats
+
+The Wiki infobox values apply to the active Phase 2 and Phase 3 forms. Both are aggressive,
+have 100% poison and venom resistance, and their attacks do not inflict poison. The attack
+intervals are the listed base speeds. See the phase timing below for Phase 3 enrage.
+[OSRS Wiki Verzik Vitur infoboxes](https://oldschool.runescape.wiki/w/Verzik_Vitur)
+
+| Stat | Phase 2 (8372) | Phase 3 (8374) |
+| --- | ---: | ---: |
+| Combat level | 1,265 | 1,520 |
+| Footprint | 3×3 | 7×7 |
+| XP bonus | 30% | 57.5% |
+| Full-scale HP | 3,500 | 3,500 |
+| Attack / Strength / Defence | 400 / 400 / 200 | 400 / 400 / 150 |
+| Magic / Ranged | 400 / 400 | 300 / 300 |
+| Attack / Strength bonuses | 0 / 0 | +80 / +30 |
+| Magic accuracy / damage bonuses | +80 / +80 | +80 / +5 |
+| Ranged accuracy / strength bonuses | +80 / +80 | +80 / +5 |
+| Stab / Slash / Crush defence bonuses | +100 / +60 / +100 | +70 / +30 / +70 |
+| Magic defence bonus | +70 | +100 |
+| Light / Standard / Heavy ranged defence bonuses | +250 / +250 / +250 | +230 / +230 / +230 |
+| Elemental weakness | None | Fire, 50% |
+| Base attack interval | 4 ticks | 7 ticks |
+| Attack styles | Crush, magic, ranged | Crush, magic, ranged, typeless |
+| Listed max hits | 47 with no style specified, 50 bounce, about 80 after standing underneath | 63 melee, 33 magic, 33 ranged |
+
+In every phase, Verzik uses her Defence level and her magic defence bonus for her magic defence
+roll. Defence drains cannot lower her level. With the listed stats, the ordinary NPC roll formula
+gives `(200 + 9) × (70 + 64) = 28,006` in Phase 2 and `(150 + 9) × (100 + 64) = 26,076` in
+Phase 3. These are derived incoming-magic rolls. Outgoing magic accuracy still uses the Magic
+level from each phase's stat block.
+[Verzik mechanics](https://oldschool.runescape.wiki/w/Verzik_Vitur#Mechanics) · [Monster magic defence formula](https://oldschool.runescape.wiki/w/Magic#Monster_Magic_defence)
+
+Normal Mode boss HP scales from the five-player base to 87.5% for four players and 75% for
+three or fewer. The listed 3,500 therefore gives 2,625 HP at the three-player scale.
+[Jagex team scaling update](https://secure.runescape.com/m=news/theatre-of-blood-changes--deadman-summer-finals?oldschool=1) · [Normal Mode scaling](https://oldschool.runescape.wiki/w/Theatre_of_Blood#Bosses)
+
+## Phase boundaries
+
+| Event | A | B | C |
+| --- | ---: | ---: | ---: |
+| Phase 1 → 2 transition actor 8371 already present | 0 | 0 | 0 |
+| Morph to Phase 2 actor 8372 at (31,25), size 3 | 13 | 13 | 13 |
+| First Phase 2 attack | 16 | 16 | 16 |
+| Phase 2 death sequence 8118 | 302 | 199 | 318 |
+| Phase 2 → 3 transition spawns 8373 with 8119 | 304 | 201 | 320 |
+| Phase 3 actor 8374 spawns at (29,23), size 7 | 308 | 205 | 324 |
+| First Phase 3 attack sequence | 314 | 211 | 330 |
+| Phase 3 death sequence 8128 | 488 | 386 | 593 |
+| Death form 8375 | 492 | 390 | 595 |
+| Death form disappears and the completion message appears | 498 | 396 | 601 |
+
+The 8371 morph preserves the observed NPC index. The Phase 2 → 3 handoff uses two new NPC
+indices. In all ten runs, the first Phase 2 attack is at t16, three ticks after the morph.
+D:t16 is a bounce with 8116. The other nine open with 8114. The Phase 2 death sequence precedes
+the transition actor by two ticks, the transition actor lasts four ticks, and the first Phase 3
+attack is six ticks after the active actor spawns. In 12 of 16 group runs the recorder starts a
+Scythe swing one tick after Phase 2 becomes active. The recordings leave the earliest legal
+attack on the Phase 3 morph open.
+
+The 5×5 transition form starts at southwest tile (30,35), with its center on the throne. It
+uses pose `8112` throughout the flight due south. The throne actor leaves at +3. In L and N, all
+six pillars start `8052` at tick 0, change to rubble with `8104` at +4, and disappear at +6. A, I
+and O show rubble at +5 and removal at +7. The sim plays the six-pillar sequence from L and N and
+opens the player at (35,26), two tiles east of the Phase 2 footprint.
+
+## Phase 1
+
+The published fight starts with Verzik's dialogue. Dawnbringer and its Pulsate special are the
+intended way through her shield. Other weapons have reduced accuracy and a cap on each individual
+hit, 3 for ranged or magic and 10 for melee. Rolls above those caps are rerolled into the allowed
+range. The existing [Dawnbringer research](../research/dawnbringer.md) covers the weapon's own rolls
+and visuals. [Verzik mechanics](https://oldschool.runescape.wiki/w/Verzik_Vitur#Mechanics) · [Per-hit damage caps](https://oldschool.runescape.wiki/w/Maximum_damage_cap#Verzik_Vitur)
+
+Pillars provide cover from the magic attack. The published Normal Mode maximum without cover is
+137, reduced to 68 under Protect from Magic. Both cases prevent tick-eating. Pillar collapse can
+deal up to 70 to nearby players in Normal Mode and 50 in Entry Mode. The captures show the collapse
+animations during the transition. Phase 1 attack windup, cover checks and pre-transition collapse
+damage need an earlier recording. [Verzik mechanics](https://oldschool.runescape.wiki/w/Verzik_Vitur#Mechanics)
+
+## Phase 2
+
+### Opening step-back cycle
+
+The checkpoint starts two tiles east of Verzik, outside her knockback range. In F:t13–30,
+the recorder prays Protect from Missiles, swings at t14 from (30,25), and steps west to (29,25)
+at t15. Verzik marks the west tile at t16. The player returns at t17, then steps out at t19,
+t23 and t27 and clicks back in on the next tick. The four recorded cabbages miss on arrival.
+The same inputs in the sim give the recorded Scythe swings at t14, t20, t25 and t30. With an
+abyssal tentacle, the test swings at t14, t18, t22, t26 and t30. The boss checks the pre-move
+tile on each four-tick windup, independently of the weapon cooldown.
+[Phase 2 strategy](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Verzik_Vitur_-_phase_2)
+
+At Phase 2's active morph, the 16 group recorders have 15–50% special attack energy. The
+Phase 2 checkpoint starts a new player with 100%. From that checkpoint, the same player's
+special attack energy and regeneration carry through the Phase 3 transition.
+
+### Cabbages
+
+Raiders call the ranged urnbombs cabbages. Verzik's floor dip and throw animation `8114` starts
+the projectile toward the player's pre-movement tile. The knockback slam uses `8116` on a separate
+turn, and in 15 of 16 group recordings a cabbage goes out before the first knockback. Normal
+attack slots are four ticks apart. At the usual close range, a cabbage lands two ticks after
+windup and a pre-move can already leave the marked tile on the windup tick. Protect from
+Missiles is checked at impact. The reds subphase retains cabbages and lightning alongside
+the blood spell. [Phase 2 and Phase 2.5 strategy](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Verzik_Vitur_-_phase_2)
+
+| Mechanic | Observation | Evidence |
+| --- | --- | --- |
+| Attack slots | The 528 observed 8114, 8116 and 8117 cues all fall on the four-tick grid starting at t16. Of 518 gaps, 466 are four ticks, 21 are eight and 31 are twelve. | A–J |
+| Urnbomb target lock | All 910 projectile 1583 destinations match a party member’s tile at the start of the windup tick. The projectile event is logged on windup +1, so that position comes from the snapshot two ticks before the projectile event. | 238 volleys. Matching destination tiles with their multiplicity gives 910 at windup −1 and 264 at windup |
+| Urnbomb facing | In all 238 urn volleys, the commanded heading matches the bearing from the boss center to a party member’s pre-move tile. Two casts face a player on a tile the new volley does not mark. | A:t16 turns toward (28,29), heading 721, as that player moves to (30,27) |
+| Urnbomb destination reuse | All 353 volleys mark distinct tiles. The three occupied tiles with an earlier urn landing on the windup tick are all skipped. Four tiles are reused one tick after landing and 372 two ticks after. Two players on the same unmarked tile draw one urn. | Same-tick exclusions at B:t44/48 and I:t28/32. One-tick reuse at C:t28/32, H:t52/56, K:t56/60 and N:t56/60. Shared mark at G:t156 |
+| Urnbomb landing | Each volley has one shared arrival tick. From windup, 208 volleys land at +2, 18 at +3, 11 at +4 and one at +5. All 910 projectiles have a matching 1584 graphic on the scheduled landing tick. | A:t16, A:t24, B:t44 and C:t72 are examples of the four delays |
+| Urnbomb occupancy | All 59 pre-move exposures on a marked tile at landing coincide with a splat, including 35 where the player leaves the tile. Of 20 entries onto a marked tile on the landing tick, 19 have no splat. The remaining entry coincides with Nylocas impact graphic 1589. | A:t18 moves from (35,25) to (34,25) and takes 22. G:t22 moves onto the mark and takes 9 on the Nylocas impact tick. B:t34's off-mark splat also coincides with 1589 |
+| Urnbomb protection | With the same overhead held in both frames around landing, the isolated on-mark hits are 15–25 under Protect from Missiles (40 samples), 31–43 under Protect from Magic (12) and 37 with no overhead (one). Exclude landings that coincide with a recorded add or lightning arrival, another impact graphic or multiple splats on the exposed player. | A–J. No sampled exposure switches overhead on the landing tick |
+| Bounce | All 59 uses of 8116 have exactly one player react with sequence 1157 at +1. The player is on a side of the footprint in 58 samples and diagonally adjacent in one, both before and after movement on the windup tick. Splat values on the reaction tick range from 0 to 40. None of the 59 were under the footprint or using Protect from Melee at windup. A further 24 urn volleys have at least one adjacent or underneath player at windup. | E:t161 shows 40 after a side bounce. I:t124/125 knocks a player from (34,28) to (37,31) and shows 35 |
+| Red Nylocas | Sequence 8117 and two 8385 spawns occur on the same tick, with southwest anchors at (27,26) and (35,26). The next recorded action is +12. Later pairs spawn +44 after the preceding pair. | 31 pairs across A–J |
+
+The first red pairs appear with prior health bar readings of 37–42/120. This fits the published
+35% transition. The displayed bar leaves the exact HP comparison open.
+[Published Phase 2 mechanics](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Verzik_Vitur_-_phase_2)
+
+For every volley, the delay fits `floor(2 * distance / 3)` ticks, where `distance` is the
+Chebyshev distance from the boss center to the pre-move tile she faces. Distances 3–8 occur in
+192, 16, 18, 10, 1 and 1 volleys respectively. The rule fits A–C (80 volleys) and the seven
+later recordings (158). A:t24 and t136 have the same destination set and both follow a bounce.
+Verzik faces (37,22) at t24 and (29,25) at t136, giving distances 5 and 3 and delays +3 and
++2. These samples establish the observed relationship and leave the choice of which party
+member to face open.
+
+The Wiki's strategy guide lists an unprotected urnbomb maximum of 44 and a protected maximum of
+22. The Phase 2 infobox lists 47 without a style. Halving 47 would still give at most 24, even
+with upward rounding. B:t62 and G:t74 each show the recorder taking a single 25 with Protect
+from Missiles held from windup through impact. Both are stationary on a marked tile at landing,
+with no concurrent recorded add or lightning impact. The urnbomb cap and prayer formula remain
+open.
+[Published protection timing](https://oldschool.runescape.wiki/w/Verzik_Vitur#Mechanics) · [Published protected maximum](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Verzik_Vitur_-_phase_2)
+
+N:t18 takes 48 on the marked tile with Protect from Magic held. O:t16–18 and P:t16–18
+switch from Magic to Missiles between the windup and landing and take 16 and 24 respectively.
+These support checking protection after windup. No one switches on the landing tick in these
+cases.
+
+The strategy guide gives 45 for an adjacent bounce and 82 for the underneath stomp. It reports a
+crush defence roll for the bounce and no reduction from Protect from Melee for either attack. The
+sim uses the guide's guaranteed accuracy for the underneath stomp. The infobox gives 50 and
+about 80 respectively. The adjacent bounces in A–P reach 40. N:t132–133 shows an underneath
+stomp that hits 53 through Protect from Missiles and knocks the recorder five tiles east from
+(33,26) to (38,26). The captures still have no Protect from Melee sample.
+[Wiki guide](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Verzik_Vitur_-_phase_2)
+
+The bounce changes the true tile when player sequence 1157 begins. In all 26 recorder samples,
+the displayed model is still at its previous position on that tick. It reaches the new tile by
+the next snapshot in 17 samples and has covered 78–98% of the distance in the other nine. The
+animation is 114 client cycles in cache 2772 and remains active for four observed tick snapshots
+in 58 of 59 cases. The simulator draws a one-tick slide with that sequence, facing the side the
+player exits. The one-tick interpolation approximates the observed sub-tick motion. Rounding the
+outward bearing from (32,26) up to the next 256-angle octant gives the correct three-tile
+destination in all 76 adjacent cases in A–P. N:t133 uses the same direction rule with a five-tile
+slide from underneath. A:t21 slides southeast from (34,25), and E:t45 slides due west
+from (30,25). A:t61/63 shows food taking effect during the bounce animation, and E:t165/167
+shows an overhead changing at the same offset. H:t101/106 shows a successful attack against a
+red Nylocas five ticks after the bounce. In A:t21–27, walk clicks on +5 leave the player on the
+marked tile through the cabbage hit. The simulator allows supplies and prayer changes during
+recovery, attacks in reach at +5 and the first movement step at +6.
+The movement lock starts on the windup. A:t20 and E:t44 show walk clicks before that
+tick's snapshot with the player still on the original tile. All 59 selected players
+hold their tile through the windup, and 19 of the recorder's 26 windups show a walk or
+attack click during that tick.
+
+After 27 bounces in A–P, Verzik aimed a cabbage at the bounced player's landing tile on her
+next attack slot. In 26 cases the player stayed on the mark through the impact check and took
+damage. D:t49–56 shows the
+exception. The four-tick cabbage flight lets the player move at knockback +6 and dodge the
+cabbage at +7. In the solo replays, S9:t419–425 and H5:t353–359 take cabbage damage on +6
+as they start moving. In H8:t595–601, the next turn spawns a red Nylocas and the player recovers
+without a cabbage. The sim checks the usual marked tile at impact for every cabbage.
+
+Across A–P, all 77 bounces select a player within one tile of the footprint before movement,
+including the underneath stomp in N:t132. All 637 projectile windups face from at least two
+tiles away. Other party members can be closer during a projectile windup, as in C:t36 and
+H:t88. The pre-movement range check fits the selected target. The group target selection
+itself remains unknown.
+
+Across 2,249 eligible attack slots in the 22 solo traces, the same range check
+matches all three recorded bounces and all 2,246 turns without a bounce.
+
+Jagex announced one red Nylocas and a lightning cap when one Normal Mode player remains. All
+58 Matomenos in S1–S11 spawn alone at (27,26). The strategy guide separately reports that the
+cap fails for the last survivor of a team. In S1–S11, 105 positive HP changes on predicted
+lightning arrivals range from 10 to 14 in ordinary boots. Twenty other arrivals have no
+net loss or coincide with HP recovery. At S3:t345, HP drops by nine on the established
+one-HP recovery tick, yielding ten damage. The measured distances span 3–11 tiles.
+The sim uses 10–14 for ordinary boots. It applies the item page's 40% reduction to
+the solo roll and rounds down to 6–8 in insulated boots. The public solo replays
+use ordinary boots, so the item effect and rounding remain unmeasured at solo scale.
+[Jagex's May 2024 update](https://secure.runescape.com/m=news/minigame-tweaks-skilling-adjustments--more?oldschool=1) · [Solo footage, 7:27](https://www.youtube.com/watch?v=hVds9i_o46g&t=447s) · [Insulated boots](https://oldschool.runescape.wiki/w/Insulated_boots)
+
+A pre-cap solo clip shows the player at 2 HP as the bolt reaches them, followed by one
+eaten purple sweet, a 2 splat and 1 HP remaining. The model caps the bolt using the
+previous tick's HP so a landing-tick eat can preserve its heal. The footage establishes
+the late eat and leaves the earliest successful eat in the current fight open.
+[Solo Normal Mode, 1:32:53](https://www.youtube.com/watch?v=DfWGqABnUmQ&t=5573s) · [Tick eating](https://oldschool.runescape.wiki/w/Tick_eating)
+
+### Lightning and Nylocas
+
+| Mechanic | Observation | Evidence |
+| --- | --- | --- |
+| Lightning cadence | All 78 lightning casts in A–P follow four urn volleys since the previous lightning or start of the phase. Bounces, summons and blood casts leave the count alone. Blood can delay a due bolt. In four solo sequences, the next lightning impact fits counting an urn turn even when the mark is already occupied by an earlier projectile. | A:t176 follows four urns, a red summon, a bounce and two blood spells. S1:t463–482, S3:t479–493, S7:t371–383 and S11:t378–392 have repeated marks |
+| Lightning launch | All 54 first legs of projectile 1585 launch from Verzik's center at +21 client cycles from an 8114 windup. The captures have 38 chains of two legs and 16 of three. The first legs fit the urnbomb arrival formula, and all 70 continuation legs fly for at least one tick with the same distance formula measured from their launch tile. First-leg hits are 3–7 in the team recordings. | A–J. D:t142 is a terminal player hit of 45 |
+| Lightning absorption | 53 chains end with a tile-directed leg into the 3×3 footprint. Several coincide with an isolated damage splat in the published 15–20 range. | A:t40–43 ends at (31,25) and Verzik takes 17 at t43. D:t136–142 instead ends at a player |
+| Common Nylocas and purple projectile | Across 22 group casts, the common Nylocas spawn on windup. Summons range from one up to the number of players present in that capture, with a maximum of five. In all 36 S1–S11 casts, one spawns at (31,32). Projectile 1586 marks the pre-movement tile. The Athanatos centers on that tile on arrival after three times the urnbomb delay. The formula fits all 36 S1–S11 flights, extending the observed range to ten tiles. | A:t28–37 is a +9 flight. S11:t586–604 is +18. G:t112–118 has a 55 splat on the marked tile |
+| Purple cast windows | All 31 repeat summons across A–P and S1–S11 follow at least 20 intervening offensive turns, including lightning and bounces. S1's first purple follows ten regular turns. A summon can occur on an eligible ranged attack slot, including the phase's opening attack. | C:t52–136 and S11:t418–502 show the minimum. The twenty turns in S11 include the missed urn mark at t498. S1:t291–331 shows the long opener |
+| Athanatos poison transfer | In all 22 cases in A–P, graphic 1590 appears on the Athanatos at height 64. Verzik takes the poison transfer on the first attack slot strictly after the aura, including when the slot is a bounce or lightning. Projectile 1588 starts within five client cycles of the poison splat. Sequence 8078 starts at +1 in 20 cases where the Athanatos has a higher NPC index than Verzik, and +2 in both cases where it has a lower index. Removal follows the sequence by two ticks in all 22. | K:t43–47 transfers on a bounce. M:t38–43 shows a blowpipe launch with the aura, a normal splat two ticks later and the transfer on that same attack slot. N:t75–80 and t148–156 distinguish the NPC order |
+| Add spawn clips | Athanatos starts 8079 on landing. Its spawn packet faces the nearest octant toward Verzik in the 20 later-index cases, and it settles on her exact center one tick later. The two earlier-index cases spawn facing south and settle after two ticks. Matomenos starts 8098 on spawn. Both clips clear after two ticks. | A:t37–38, B:t34–36, N:t46–48 and A:t152–154 |
+| Athanatos healing | All 68 projectiles 1587 with slope 2 coincide with a Verzik attack slot and a 9–11 heal. The first eligible slot is at least two ticks after landing. Red summons and their recovery pause these heals. A poison transfer suppresses the heal on that tick. | A:t37–48 and t152–164. B:t34–44 shows two heals and then a poison transfer on the next attack slot |
+| Red absorption | A surviving Matomenos sends 1587 from the center of its southwest tile, with slope 8 and a 30-cycle flight. Verzik heals on launch. In A–P, all 34 adds with an NPC index above Verzik's transfer at +40. All 14 with a lower index transfer at +41. The solo sim registers its add after Verzik and transfers at +40. The add starts 8097 on the later of the launch tick and three ticks after its last step, then disappears two ticks after the animation starts. | All 48 transfers in A–P. A:t240–284 shows the t280 transfers and the animations at t281 and t282 |
+| Red defeat and dismissal | A Matomenos killed by the party retains 8097 through its two-tick death animation. The 12 zero-HP cases fit the shared queued death rule, including I:t143 when death processes on the kill tick. Surviving adds also animate and despawn at the Phase 2 kill without a transfer. | B:t179–184 last steps on the lethal tick. Both reds in G:t251–253 disappear two ticks after the defeat |
+
+The first common Nylocas can spawn on the first Phase 2 attack, three ticks after the active
+form appears. This occurs in G and H out of 16 group runs, and in S4, S8, H8 and H14 out of 22
+solo runs. In G and H the common Nylocas spawns at t16 and the Athanatos appears at t22, when
+the purple projectile lands. Eight of 16 group runs summon within the first three offensive
+turns, including any bounces. Fifteen of 22 solo runs summon by the third attack slot. The 22
+solo runs record 4 summons on the opening attack and 18 on
+58 later eligible attacks before the first summon. The sim estimates the opening chance at one in
+five and the chance on later eligible ranged attacks at one in three.
+
+All 16 first red casts follow the previous offensive action by four ticks. E:t132 falls below
+35% on the bounce tick and summons at t136. The sim reads the threshold before that tick's
+NPC hit queue, so a hit during the turn leaves the pending attack in place. All 29 repeat
+red casts occur 44 ticks after the last red and eight ticks after the previous offensive
+action. The preceding attack slot is reserved at +40, whether there is health left to
+absorb or no add remains. A:t188, t192 and t196 show the last blood cast, the quiet
+absorption tick and the next summon. All 45 casts have a 12-tick recovery until the next
+attack.
+
+Solo footage also shows four urns between two bolts after reds. On the room clock, the
+bolts wind up at 9:23.4 and 10:33.0. Urns wind up at 9:45.0, 9:47.4, 9:52.2 and
+10:16.2. The other ordinary turns in that interval show blood spells, including two
+between the fourth urn and the last red summon. Three Matomenos summons occur between
+the bolts. [Solo Normal Mode footage, 50:39–51:50](https://www.youtube.com/watch?v=eKdMB_QJMGo&t=3038s)
+
+At eligible purple slots before the first red summon, the group runs and S1–S11 have 27 first
+casts in 97 chances and 31 repeat casts in 88 chances. An active Athanatos suppresses the summon.
+In S11 the player holds
+(21,32) for the urn turns at t378 and t382. A 12-HP loss at t392 agrees with a t386
+lightning windup from (23,32), six ticks away. The attack label at t386 is absent. The next
+purple interval in S11 contains twenty turns, with the tile at (23,32) held for both t494 and
+t498. The model counts these missed urn marks in both rotations. Across S1–S11, 33 common
+Nylocas move first at spawn +3 and three at +4. The model uses +3 for its own spawn order.
+Across all 22 solo runs, the same fuse rule predicts all 70 identifiable explosions
+from the recorded add and player positions. The movement rule matches all 171 moving
+ticks and 389 of 392 movement decisions. The three extras are add turns at age three
+where the recorded add waits another tick. All five isolated blasts at distance three
+deal 7 damage, as in S5:t330, S11:t426 and H5:t351.
+
+Red Nylocas walk in bursts starting as early as three ticks after spawn. Their anchors stay
+within three tiles of their starting anchors, and their footprints stay outside Verzik's.
+The solo model draws a wander destination within this radius, with a one-in-eight chance of
+starting a new route per idle tick. C:t232–272 records 146 damage to the west red by t242,
+leaving 4 HP. It remains alive until absorption at t272 and heals Verzik for those 4 HP.
+The solo model uses that three-player value of 150 HP. Taking a red below 20% limits the
+later heal by reducing its remaining HP.
+
+The published lightning rule allows up to four player recipients, with a large hit for a final
+recipient or a player separated from the team. The Wiki lists 78 for the purple landing and
+gives the Athanatos a healing role and a poison-triggered transfer. All seven observed players
+one tile from a purple impact on their pre-move tile took 8–12 damage. This includes I:t26,
+where the recipient runs out another two tiles on the impact tick. The simulator uses the
+observed adjacent range. Ordinary Nylocas chase
+players and can explode. The boss article gives 63 for those explosions and the strategy guide
+gives 46. Red absorption heals Verzik by the surviving adds' remaining HP.
+[Verzik mechanics](https://oldschool.runescape.wiki/w/Verzik_Vitur#Mechanics) · [Phase 2 strategy](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Verzik_Vitur_-_phase_2)
+
+During the red summon, incoming hits can heal Verzik. C:t232 records three scythe splats
+before the summon animation on the same tick. I:t200–211 records damage before the summon,
+heal splats through +10, and damage again at +11. A:t292 has a 35 heal at +8 and I:t210
+has three heals at +10 without any healing projectile. L:t93 and P:t105 show damage
+alongside healing at summon +1. Their hitsplat sources remain unresolved. The sim starts
+healing after Verzik takes her summon turn. Hits can still heal her at +10 (six seconds
+after the summon), and deal ordinary damage again at +11. The red adds can take damage
+throughout, as at I:t202.
+The resulting window agrees with 121 of 123 nonzero damage or heal splats on Verzik
+at summon +1 through +11, up from 98 with the previous window.
+
+#### Athanatos health and poison
+
+Across A–P, 31 direct splats show zero and 35 deal 1–12 damage. B:t43 shows the 12,
+and D:t48 shows three scythe hits of 2, 2 and 1. B:t36–37, D:t48–49 and N:t48–57 show
+the add's health bar recovering without a heal splat, independently of the heal it sends
+to Verzik. The published Normal Mode stats list 180 HP, 50 Defence and Magic, and a
+15% fire weakness. The solo model uses 135 HP on the three-player scale. A one-fifth
+incoming hit, with a minimum of one on a successful roll, and two HP regenerated every ten
+ticks from spawn +3 approximate the direct splats and 30-unit health bars. The recordings
+leave the unreduced rolls and exact regeneration timing open. A direct kill before the red
+threshold makes the next purple cast eligible. [Nylocas Athanatos](https://oldschool.runescape.wiki/w/Nylocas_Athanatos)
+
+The first successful abyssal tentacle hit marks the Athanatos in C:t75, F:t42 and H:t24.
+C:t67 and t71 show two earlier misses without an aura. B:t42 and F:t124 show the same
+mark on a noxious halberd hit. M:t38 and O:t41 show the toxic and blazing blowpipes marking
+at launch. These cases agree with the Wiki's rule that a hit from a poison- or venom-capable
+weapon triggers the green aura. The solo model checks accuracy at launch for these weapons,
+poisoned daggers, and hits made while wearing a serpentine helm. It does not roll the weapon's
+ordinary poison chance for the mark. [Nylocas Athanatos](https://oldschool.runescape.wiki/w/Nylocas_Athanatos)
+
+The 3×3 footprint allows player movement. G:t28–29 shows a Walk here click onto (28,25),
+inside the active Athanatos at southwest anchor (28,24), while the exploding Nylocas are still
+in the room.
+
+### Blood spell
+
+After the first red summon, A–P record 184 blood casts, 53 cabbage volleys and nine lightning
+casts. Blood accounts for 74.8% of these 246 projectile turns, consistent with Mod Ash's 75%
+chance. The sim rolls for blood on eligible turns after the summon. The other outcome advances
+the cabbage and lightning rotation. [Phase 2.5 strategy and Mod Ash's explanation](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Phase_2.5)
+
+All 184 blood projectiles use 1591 after 8114 and lock to a player whose pre-windup true tile
+matches the projectile's initial destination. The first blood windup is 12 ticks after the first
+red summon in nine attempts, 16 in five, 20 in one and 24 in one. The projectile launches at +21
+client cycles and lands +2, +3 or +4 ticks after windup in 161, 16 and seven cases respectively.
+All 184 delays fit the urnbomb distance formula using the blood target's pre-windup tile.
+F:t260/261/262 shows a windup, release on the Phase 2 death-sequence tick, and a block splat one
+tick later.
+
+The Wiki describes checking Protect from Magic during the cast and checking Protect from Missiles
+for urnbombs at landing. Among blood impacts with an isolated target splat, all 118 under steady
+Protect from Magic show 0 damage. In J:t172–175 the player activates Magic after windup and before
+landing, takes 38, and Verzik heals 19. In nine cases with one observed damaged target splat
+and one simultaneous boss heal, the heal equals half the splat rounded down. Mod Ash describes
+halving the roll for prayer and then halving the result for healing. The solo sim therefore
+heals up to 11 on a protected cast and up to 22 on an unprotected cast. Across A–P, isolated
+protected casts show heals up to 11, including O:t168–170, where a block restores 5 HP.
+[Verzik mechanics](https://oldschool.runescape.wiki/w/Verzik_Vitur#Mechanics) · [Phase 2.5 strategy and Mod Ash's explanation](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Phase_2.5)
+
+In A–P, 153 of 184 blood flights schedule the player-attached 1592 at height 0 on the
+projectile's end cycle, including K:t120–122. Another 29 instead schedule magic splash
+85 at height 96 and produce a zero splat without a corresponding heal. J:t140–142 shows
+this with Protect from Missiles active. The other two flights schedule 1592 on a secondary
+player adjacent to the primary player's pre-cast tile. In G:t244–246 the secondary is
+outside that radius by landing. The solo sim uses the shared NPC magic accuracy roll
+at windup and schedules the corresponding graphic on the projectile's arrival. On a
+miss it applies no damage, prayer drain or healing. The exact in-game accuracy formula
+and selection of other splash recipients remain open.
+
+Protected blood casts can drain 1–5 Prayer points on the windup tick. A:t188, M:t172 and
+E:t240 show losses of 1, 3 and 5 after accounting for ordinary prayer upkeep. In 19 casts
+with an isolated heal and a recoverable upkeep cycle, the loss fits rounding the pre-prayer
+damage up to one point per ten damage. The solo sim uses that rule. A base damage roll that
+is an exact multiple of ten would distinguish it from rounding down and adding one.
+
+## Phase 3
+
+C:t318–324 shows a super restore taking effect during the Phase 2 → 3 transition,
+raising the recorder's Prayer from 14 to 45 at t323. The sim accepts supply inputs
+during the transition and carries the player's current stats into Phase 3.
+
+### Phase 3 approach
+
+- Use the phase transition to restore Prayer, brew up and refresh combat boosts. The default
+  Scythe loadout carries brews, restores, super combat potions and Dragon claws for the finish.
+- Get the matching overhead up at least one tick before a basic's hitsplat. Position for the
+  southern web start as Verzik walks to the center. If the push or a late arrival breaks the
+  running cycle, move to the outside of the room. [Basic protection](#basic-attacks-and-rotation) · [Sticky webs](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Sticky_webs)
+- Keeping Verzik above 20% through the yellow blast avoids combining pool cover with tornado
+  pursuit. After enrage, spend the saved melee specials when there is a safe opening. If the
+  tornado is already active during yellows, plan to reach the pool before impact and leave on
+  the landing tick. H8 shows that stepping off still gives blast cover, but a tornado that has
+  already reached the pool can hit and heal Verzik on that tick. [Enrage strategy](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Enrage_phase) · [H8 replay](https://blert.io/raids/tob/a3d88d37-47ed-488b-ae63-f8bed85eccd9/verzik)
+
+### Basic attacks and rotation
+
+The mobile form can use melee, blue magic projectile 1594 and ranged barbs 1593. The published
+melee cap is 63. The primary target needs to be in melee range for Verzik to select melee.
+The Wiki describes adjacent players taking the melee hit and the corresponding overhead halving
+magic or ranged damage on impact. [Wiki mechanics](https://oldschool.runescape.wiki/w/Verzik_Vitur#Mechanics) · [Impact timing update](https://oldschool.runescape.wiki/w/Verzik_Vitur#Changes)
+
+| Mechanic | Observation | Evidence |
+| --- | --- | --- |
+| Basic attack cues | Sequence 8124 precedes the magic projectile by two ticks. Sequence 8125 precedes the ranged projectile by three ticks. Regular stretches show seven-tick spacing before tornadoes and five-tick spacing afterwards. | B:t211/t218 and t367/t372/t377 |
+| Basic projectile flight | Magic releases at +53 client cycles and flies for 15 cycles per tile of Chebyshev distance, capped at 126. Ranged releases at +62 with the same rate and a 117-cycle cap. Both use start height 400, end height 100, slope 20 and start offset 100. Measure from the boss center and target tile before their movement on the windup tick. | All 915 projectiles in A–P match. A:t474 and B:t211 distinguish the previous and current boss anchors |
+| Magic impact graphic | 425 of 426 magic flights in A–P schedule 1581 at height 0 on the recipient at the projectile's end cycle. | E:t473–476 |
+| Consecutive projectile styles | Ordinary magic and ranged attacks repeat the previous projectile style across adjacent attack slots in 117/151 baseline pairs and 45/59 new pairs, including both sides of enrage. The solo model uses a 75% repeat rate for consecutive projectile basics and a fresh even roll after melee, webs, yellows or green. | K:t187–215 starts with four magic casts. N:t301–350 starts with seven ranged casts |
+| Basic protection check | All 595 isolated pre-death splats with matching prayer one tick earlier stay within the protected cap for their phase. Five splats exceed that cap when the matching overhead appears on the same tick as the splat. | E:t364–369 and F:t315–319 show late Missiles. E:t473–476 shows late Magic. B:t325–330 shows a successful previous-tick switch |
+| Basic hits after death | Thirteen basic magic flights have a target splat on or after the death cue, including six strictly after it. Living recipients have splats through the morph tick. The only recorded flight due after the morph has no splat on its living target. | A:t484–490, B:t382–387, G:t422–428 and J:t361–366 |
+| Melee selection | At all 19 melee windups in A–P, Verzik's primary target is cardinally adjacent when comparing her footprint after her move with the target's tile before theirs. In two baseline windups, the player was diagonal to the previous footprint. | E:t487 and H:t318 |
+| Melee impact | In the baseline, ten splats at +2 land after a player moves away or steps underneath from a cardinally adjacent windup tile. Across A–P, 39 adjacent exposures have one splat and no recorded competing impact. Sixteen show zero, and the largest is 59. The published 63 remains the cap. | E:t357–359 takes 50 after stepping away. E:t424–426 shows 59. A:t321–323 shows 33 underneath, and J:t226–228 shows 0 |
+| Special rotation | Across the observed transitions the order is combat Nylocas, webs, yellow pools, then green ball. Four basic attacks precede the first special and separate consecutive specials. The add slot also fires a basic attack. The first add spawn is +34 from the active form in all 16 group attempts, with one to four 8381–8383 actors. | C, D, F and H reach a second add slot. D reaches a second green windup before the final hit |
+
+The sim checks the matching overhead one tick before the hitsplat. B:t329 and F:t392
+show ranged and magic switches one tick before hits within the protected range. F:t505
+and I:t396 show the same timing during enrage. At close range, ranged can appear on
+the hitsplat tick. F:t294–297 has the ranged animation at windup, the barbs released
+at +62 cycles and the impact at +77 cycles on the same tick as release. The windup
+animation gives the player time to switch before that deadline.
+
+The solo sim shows “was I lucky” above the tank when a basic windup finds them cardinally
+adjacent. This reports exposure at the melee selection check. A step underneath on the
+windup tick is late because the player's movement follows that check.
+
+In B:t225, Verzik switches to another player while her previous target is beneath her.
+In C:t536, the previous target is outside the footprint when she switches. The exact
+group selection rule remains open. The solo model targets its one player.
+
+In group captures, common Nylocas use six southwest anchors in both phases: (21,23), (21,27),
+(31,32), (40,27), (41,31) and (43,22). A volley can repeat a type across distinct anchors.
+All 47 solo Phase 3 waves in the public recordings spawn a single Nylocas at (31,32), with
+all three types represented. The solo sim uses the north anchor in both phases and rolls
+the type. NPC Highlights tags each type's 2×2 true tile by default.
+The first step occurs at +3 for all 88 adds with an NPC index above Verzik's and
+at +4 for the eight with a lower index. H:t406, K:t215 and N:t124 include the later starts.
+The solo sim processes adds after Verzik and takes the first step at +3 in both phases.
+
+All 504 steps with a recorded target follow a diagonal-first route from the add's southwest
+anchor to the target's pre-movement true tile. The same route matches 44 final steps from two
+tiles away when following the last visible target. In the six remaining cases the player moves
+diagonally adjacent, and the add takes a horizontal step into cardinal contact. A:t31 shows
+both adds taking a diagonal on approach, and A:t36 shows the horizontal adjustment.
+
+Two ticks before all 95 common Nylocas explosions in A–P, the add's post-movement footprint comes within
+one tile diagonally or cardinally of a player on their pre-move tile. All 95 explosions occur at
+spawn age seven or later. S10:t502–512 shows the add reaching the player at age three, resuming its
+chase, and arming on contact at age eight. At S8:t475, a diagonally adjacent add continues pursuing
+until cardinal contact at t479. The solo model starts the two-tick fuse on cardinal contact from
+age five onward. I:t275–277 has only a diagonal player two ticks before the explosion and a player
+inside the footprint one tick before. Timing in that group case remains open. A fusing Nylocas
+holds its position through the explosion.
+In D:t46–49, a common Nylocas walks past a teammate in cardinal contact and keeps pursuing
+its target. The blast can still hit teammates. In A:t44, the target takes 8 damage at a
+distance of three, and a teammate at a distance of two takes 27. In Phase 3 at J:t242,
+Verzik's tank also takes 27 at two tiles from a Nylocas that was pursuing another player.
+The damage is dealt when the explosion sequence starts, and the actor despawns three ticks later.
+In A:t348–350 a player outruns the blast after the fuse starts. The solo model also detonates
+an add that has spent 25 ticks without reaching its target. The boss article describes an
+explosion on timeout and the strategy guide gives the approximate 15-second lifetime.
+[Verzik mechanics](https://oldschool.runescape.wiki/w/Verzik_Vitur#Mechanics) · [Nylocas strategy](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Nylocas)
+
+The shared fuse rule fits all 45 complete solo Phase 3 explosions. In S6:t1044–1073,
+the add starts the fuse at age 24, keeps it through the timeout and explodes at age 26.
+
+Measure exposure in Chebyshev distance from the closest tile of the 2×2 footprint before the
+player's movement on the explosion tick. N:t55, A:t44 and O:t29 record two-tile hits of 24, 27
+and 32 with three, four and five players present, respectively. The solo model borrows the
+three-player damage values pending solo captures at those distances (56 inside the footprint,
+40 at one tile, 24 at two). Five solo exposures in Phase 2 and two in Phase 3 deal 7 at three
+tiles. The model clears the blast at four tiles from the footprint. H14:t912 shows a 7-HP loss
+at four tiles on the expected impact tick of a magic cast from t908.
+
+The infobox's 33 applies to the base magic and ranged maximum. The strategy guide describes
+an increase to 34 on enrage. After excluding observable overlapping hazards, 313 pre-enrage
+projectile splats under steady matching protection are at most 16. Of 144 enraged samples,
+four deal 17, two for each style. The captures support the published split and leave the
+exact unprotected upper ranges unmeasured. [Wiki infobox](https://oldschool.runescape.wiki/w/Verzik_Vitur) · [Enrage strategy](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Enrage_phase)
+
+### Webs and yellow pools
+
+In all 16 attempts, the first web walk begins 69 ticks after active spawn and clears the target.
+In every spin, Verzik walks to southwest anchor (29,21) and starts 8127 the next tick. All 74
+steps across 20 approaches take the direct diagonal-first route. The spin faces the
+dominant axis of the full walk for all 20 spins in A–P. It faces diagonally when the walk
+covers the same distance along both axes, as in K:t250–251. Across 20 spins in
+A–P, fourteen open at +3 and six at +4. In all 16 first spins, the near-player volleys start
+at +4. The ten first spins that start facing due west or east also send a volley to the
+corresponding far side at +3, including B:t281 and O:t265. The other six first spins skip
+that volley. All four later spins open near a player at +3. The sim uses these timings
+and samples the far-side volley from a mirrored band covering the observed tiles. During
+the spin, it approximates the observed eight-way turns by facing toward the solo player.
+All 539 volleys in A–P throw three projectiles to distinct tiles. All 11 spins with an
+observed next attack have 40 ticks between the spin cue and that attack. Verzik can start
+moving at +30, after the last volley. All 1,053 baseline web projectiles
+launch from the center of the spin footprint (32.5,24.5), including A:t410 where she moves
+to (28,22) on the same tick.
+
+Verzik drops her combat target during the walk and spin and reacquires it at +30 in all
+18 spins that reach that tick. Across all 20 spin openings, seven players start the windup
+under her footprint. All seven are moved to the center of the nearest outside edge and
+play player sequence 1114 on the windup tick, including C:t395 and F:t342. East wins both
+observed equal-distance exits. The model uses the horizontal edge on ties and the south
+edge at the exact center. No player occupies her footprint from windup through +29.
+[Sticky webs](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Sticky_webs)
+
+In 528 of 529 ordinary volleys across A–P, all three destinations lie within the same
+six-by-six square from one player's pre-move tile, spanning offsets -3 to +2 on each axis.
+D:t631 fits the square around a player's post-move tile at (38,22). The solo sim samples
+around the pre-move tile and widens the square one tile if the boss footprint leaves fewer
+than three available destinations. The observed travel time is half the Chebyshev distance rounded down.
+The resulting arrival tick and tile match all 1,053 web actors after their teleport from the
+staging tile. In 92 cases an earlier web still occupies the same tile. Of those 1,053 actors,
+927 despawn 14 ticks after landing. B:t285–299 supplies a 14-tick case. Eight snap splats
+in A–P range from 26 to 55. In 50 cases a player leaves the tile a web lands on during the
+same tick, including both players stepping from (36,26) to (36,24) in C:t410. Five players run
+onto a new web and stay on its tile the following tick, including A:t388. The sim checks contact
+after movement. A player runs onto an active web at A:t399 and takes 55 on expiration the next
+tick. Feeding the eight observed stretches of web and player tiles into the sim reproduces all
+eight snap ticks.
+
+Across A–P, all 169 webs that land on a tile with an older active web disappear on that
+older web's removal tick. This includes O:t269/271–283 and B:t287/288–301. Both actors remain
+active in the overlap. A repeat arrival keeps the existing tile's expiration deadline.
+The visible floor web is LOC 32734, as at A:t386, with NPC 8376 providing the attack target.
+The renderer draws one LOC per occupied tile while any live web actor remains there.
+All 20 spins play 3973 once at spin +48 client cycles. Sequence 8127 reuses the same pose
+frames for later steps, with sound cues keyed to their position in the sequence.
+
+The ToB Verzik tile pack marks the south start (32,20) and the three other attack tiles
+(28,24), (32,28) and (36,24). In P:t251–277 a player swings on the spin tick at the south
+tile, stays for +1, starts running clockwise at +2 and swings again at +6 west, +11 north,
++16 east, +21 south and +26 west. Each circuit leg after the opener leaves five ticks between swings.
+[Sticky webs](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Sticky_webs)
+
+The Wiki lists 10 HP for a web, which can bind a player until teammates break it or it
+snaps and damages the player. A web in a four-player run disappears one tick after its
+only observed hit of 8, and two in a three-player run disappear one tick after their only
+observed hits of 7. These observations fit the raid's HP scaling. In A:t413–414 a teammate's
+projectile breaks a web and the trapped player moves the following tick without a snap. E:t423–428 shows a
+4-damage hit leaving half the web's health bar followed by a 26-damage snap. The Entry
+Mode guide describes damage based on the web's remaining health. The solo Normal Mode
+model scales its 26–55 roll by the surviving fraction. Its exact damage formula is
+unmeasured. Aranea boots suppress a snap once every eight ticks. The binding remains
+until the web expires. [Sticky webs](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Sticky_webs) · [Entry Mode webs](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Entry_Mode#Verzik_Vitur) · [Aranea boots](https://oldschool.runescape.wiki/w/Aranea_boots) · [Web NPC](https://oldschool.runescape.wiki/w/Web_%28Verzik_Vitur%29)
+
+All 12 yellow casts use 8126 and mark pools with graphic 1595 on the windup tick. The graphics
+repeat at +2, +5, +8 and +11. Each cast spawns one pool per targeted player, including the
+single survivor in D:t688. All 40 pool placements are at least two tiles from both Verzik's
+footprint and the nearest surviving player at the start of windup. Pools from the same cast are
+at least three tiles apart. The solo model draws one tile from walkable floor that satisfies
+the first two distances. Verzik holds her true tile from windup through +13.
+All 40 projectiles 1596 in A–P first appear in the log at +9, with a 144-client-cycle flight
+and an impact at +14 ticks. All 32 players already on a pool at the start of the impact tick
+avoid damage and play 1597 at height 0, including A:t462. All eight unprotected hits play graphic
+140 at height 120 and sound 1418 with range four at the recipient's pre-move tile. In B:t360,
+a player steps onto a pool on impact and takes a splat. In D:t520 a player starts impact on a
+pool, steps away and stays protected. The strategy guide says a shared pool fails to protect
+any of its occupants. None of the captured players share a pool at impact.
+Supplying the recorded pool and movement for each of these 40 landings reproduces the
+protection, attached graphic and sound in all 40 cases.
+Verzik resumes movement at +14 and winds up again at +21 in all 12 casts. In F:t409–410 the
+recorder's Scythe swing lands its three splats as the windup starts. In D:t521 players damage
+Verzik again at +15. The sim processes queued hits before Verzik starts charging and blocks
+hits during the charge through +14. The strategy guide gives 80 as the unprotected maximum.
+The eight recorded splats range from 34 to 75 and include lethal hits. G:t405
+shows a 52 splat on the recorder with 52 HP remaining.
+
+The strategy guide shows a successful tick-eat while the projectile is above the player.
+The solo model samples the damage cap after the previous tick and applies it on landing.
+This allows food eaten on the landing tick to preserve its heal. It still checks the pool
+against the pre-move tile on landing. The clip does not establish exactly how early the
+player can eat, and the uncapped damage minimum remains unknown.
+[Power blast](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Power_blast_(yellows)) · [Tick-eat clip](https://oldschool.runescape.wiki/w/File:Verzik_Vitur_-_phase_3_yellow_power_blast_tick_eat.mp4)
+
+### Green ball
+
+Seven 8125 windups release a first 1598 projectile at +62 client cycles with a 180-cycle
+flight. The logger first shows the ball at +3 ticks and the game resolves the first leg at
++8. D:t563, E:t505 and H:t382 show unpassed hits of 74. In C:t515 the recorder dies
+with a splat of 38 and no other player within passing range. In F:t454–469 the target and
+another player start the landing tick on the same tile and both take 9. A second 1598
+launches toward the other player on that tick and hits them for 74 seven ticks later.
+D:t729–737 and I:t407–415 show committed flights with no target splat at their scheduled landing after
+Verzik's death. The five casts where a next basic is observed resume at +12 from windup.
+F:t462 plays 1599 at height 100 on the pass. All six terminal hits play 1600 at the same
+height and area sound 1418 with range eight at the recipient's pre-move tile. The pass and
+the two cancelled hits have no 1418. The cast already uses frame sound 3990 on sequence 8125.
+
+At 24 identifiable green landings across the 22 solo replays, Redemption is active in the
+preceding snapshot and prayer drops to zero on the landing tick. S1 has 15 HP at windup,
+reaches 1 HP before impact and finishes the tick at 24. H2 has 13, 3 and 22 HP at those
+checkpoints. The snapshots omit the self-damage and green splats. The linked footage shows
+a locator orb click as the ball arrives, and the Wiki describes the technique as a stall.
+[Green ball strategy](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Green_ball) · [Locator orb example at 24 seconds](https://www.youtube.com/watch?v=DxZIo1LKvuM&t=24s)
+
+The model caps the 75% roll against HP at landing. When a locator orb or rock cake triggers
+Redemption on that tick, it uses HP before the self-damage as the cap. Supplying a locator orb
+click at impact reproduces all 24 ending HP values. A cap sampled at windup reproduces four.
+The input assumption and the tested HP changes are separate from the recorded attack timing.
+The seven ticks leading to each of these landings contain 39 HP losses. Every loss fits
+the locator orb's ten-point drop with a 1 HP floor and falls outside the expected basic
+impact ticks and recorded tornado contacts.
+
+The published rule allows passes to nearby players until the ball has visited the team.
+An unpassed hit can deal 74 at 99 Hitpoints. E:t505 records 102 HP dropping to 28. The Wiki
+describes a repeat recipient damaging both the sender and the target. The single observed
+pass still ends in a 74 hit, so it does not establish a lower cap for the next recipient.
+The repeat-target and full-team outcomes remain unobserved. [Green ball](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Green_ball) · [Verzik mechanics](https://oldschool.runescape.wiki/w/Verzik_Vitur#Mechanics)
+
+### Tornadoes
+
+All 16 group runs spawn NPC 8386 for each survivor as Verzik gives her enrage yell. The sim
+shows an overhead enrage cue that tick. The published threshold is at or below 20% HP,
+or 525 out of 2,625 in solo Normal Mode. When she enrages between ordinary turns, the next
+attack starts five ticks later, including F:t439–444 and D:t587–592. A:t469 is both the end
+of yellows and an enrage tick.
+H:t313 and J:t310 are both the first turn after webs and the enrage tick. All three release
+the basic attack that is already due, then attack again five ticks later. The sim keeps a due
+recovery turn and uses the faster cadence from that turn onward. If Enrage coincides with a
+normal attack slot, the sim starts a new five-tick timer on the Enrage tick. The order of
+specials stays the same.
+K, L and M cross 20% during the web spin. Their tornadoes appear immediately and the next
+attack stays 40 ticks after the spin starts. O and P also enrage mid-spin and die before the
+next attack.
+
+In S1, S7, S9 and H12, the first tornado appears 31 ticks into the second web spin, after
+the boss can move again. The next four basics and the yellow windup follow the new
+five-tick cadence. S10 reaches enrage at spin +36 and attacks at +41, one tick after the
+original recovery would have ended. The simulator resets the attack timer once pursuit
+can resume at +30. The captures leave an enrage on the final volley tick unresolved.
+
+All 20 boss heals after enrage coincide with a player splat one third the heal and a
+disappearing tornado that occupied that player's true tile in the preceding frame. B:t358
+shows 99 HP dropping to 50 with a 49 splat and a 147 heal on Verzik. H:t320 shows a 29 tornado
+hit and a 16 basic attack hit on the same player and tick, with an 87 heal. A tornado spawns 16 ticks
+after contact in 18 of these cases. In the other two, the hit player dies before the expected
+respawn. All 24 distinct contacts in A–P play 1602 at height 0 on the player on the contact
+tick. The Wiki gives half current HP rounded down, with a minimum of 5, and triple
+healing for Verzik. At 115 HP this is 57 damage and 171 healing. The published five-damage
+minimum can be lethal at sufficiently low HP. The captures leave that minimum open. The published
+description of healing when a player dies to another mechanic differs from the eight observed deaths with
+the player's tornado still active. Seven have no heal at death. At H:t416 the only heal
+is 78, paired with another player's 26 tornado damage and contact sound. The sim heals
+Verzik on tornado contact. [Enrage strategy](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Enrage_phase) · [Verzik mechanics](https://oldschool.runescape.wiki/w/Verzik_Vitur#Mechanics)
+
+With tornado owners inferred from each pursuit and checked against recorded contact tiles,
+diagonal-first movement matches 1,112 of 1,963 steps and straight-first route search matches
+1,426. Moving along an axis whose distance exceeds half the other axis's distance matches
+1,734. On an exact 2:1 boundary, choose the next direction in increasing OSRS angle. That
+accounts for 1,879 steps overall and 1,879 of the 1,881 ticks on which the tornado moves.
+The two unexplained moving ticks are D:t630–631. A:t476, t480 and t483 show the boundary
+rule from three directions.
+
+All 37 opening tornadoes start moving one tick after spawn. All 18 replacements stay on
+their spawn tile at +1 and move at +2. Eight tracked owners die with their tornado still
+active. In all eight cases their tornado holds position for the next eight ticks and then
+despawns. Together these explain all 82 stationary ticks. Inferred owner distances at spawn
+are 2–7 tiles for group opening tornadoes and 3–5 for replacements. The 22 solo opening
+spawns are 2–8 tiles from the pre-movement player tile. S4:t1108 and H12:t1238 are eight
+tiles away. The solo sim samples walkable tiles in the observed distance bands. The exact
+spawn distribution remains open.
+
+The same direction rule matches all 1,662 moving ticks in the 22 solo traces. Both
+observed contacts match the pre-movement tile and half of the recorded HP. At S6:t1106
+the player loses 16 HP, the replacement spawns 16 ticks later and first moves at +2.
+At H8:t1158 the player loses 13 HP and Verzik heals 39 while the player is on a yellow
+pool. [S6 replay](https://blert.io/raids/tob/abca21af-a2d2-4908-ae1e-eb51272ffa01/verzik) · [H8 replay](https://blert.io/raids/tob/a3d88d37-47ed-488b-ae63-f8bed85eccd9/verzik)
+
+### Death sequence
+
+All nine baseline kills play area sound 4008 at the death anchor with range 15. NPC 8375 appears two
+tiles east and two tiles north of that anchor, plays 8129, and lasts six ticks. Across A–P, all
+seven deaths at the web anchor (29,21) morph at +2, including K–M after their first attack out
+of webs. All eight deaths away from the anchor morph at +4, including F:t553 while the web
+recovery is still running. The renderer keeps the corpse until the simulation's morph tick.
+
+Tornadoes keep pursuing through the original death animation and disappear at the morph.
+The two post-death tornado tile overlaps in B and J produce no tornado splat. C:t593 shows
+a final three-web volley on the death tick. Seven committed webs land after the death
+sequence starts, including two from the last volley after the morph. Existing webs continue
+to expire during the death form. Any left at the end disappear with it, including 30 in
+C:t601 and five in F:t563. The sim keeps existing and newly landed webs visible after the
+kill and ends their ability to bind or damage.
+
+Applying the recorded windup, distance, recipient death and boss morph to all 915 basic
+flights in A–P matches whether a splat appears on the scheduled tick in 914 cases. All ten
+flights due after the morph have no splat. The remaining case is a zero splat in H:t417 on
+a player whose death was recorded at t416.
+
+## Comparison with the Phase 2 preview
+
+A standalone run through the live engine constructor and replay rebuild used the recorded
+end-of-previous-tick positions as input, with sim tick 0 at the Phase 2 morph. This checks cue
+alignment and uses the captured position when a real-game move changes it.
+
+| Check | Result |
+| --- | --- |
+| Default cadence before the recorded Phase 2 death | The preview winds up on all 238 captured urn windup ticks. It emits another 376 urns on other slots, including 59 bounces, 31 red summons and 131 blood spell launch slots. |
+| Landing delay | A fixed two-tick delay matches 208 of 238 volleys. With the recorded facing tile supplied as the solo target, Auto matches all 238 delays. Using only the recorder's position during the group fight matches 183 of the 224 volleys that mark the recorder's tile. |
+| Configured cue | With each recorded target tile and delay supplied to the single-player preview, all 910 individual projectiles match the captured source, destination, release, arrival, slope, offset and heights. All 910 impact graphics match the tile, cycle and cache terrain elevation. |
+| Urnbomb facing | Starting from each captured angle and supplying the pre-move tile that the recorded boss faced, the preview matches the commanded angle and first client-cycle rotation in all 238 volleys. A:t92 shows why truncation matters near a half-turn. |
+| Damage and later phases | The preview emits no damage for the 59 observed splats on marked tiles. During the captured Phase 3 windows it remains on Phase 2 and emits no Phase 3 cues. |
+
+Feeding the recorded marks and landing ticks into the playable Phase 2 damage resolver reproduces
+all 59 urn exposures, including 35 step-offs. It avoids urn damage on all 20 same-tick entries.
+One of those entries has a separate splat on a recorded Nylocas impact tick.
+
+With the recorder's tiles and overheads as the solo inputs and the 35% cutoff applied at the
+recorded red summon, the playable Phase 2 matches the type and tick of 313 of 477 casts, with
+498 casts in the sim. It matches the ticks of 33 of 73 damaging splats on the recorder, with
+177 in the sim. The driver changes overheads only when the captured overhead changes. Of 144
+extra damage events, 43 are bounces and 44 are lightning. The solo boss chooses all casts and
+has one possible recipient for these attacks.
+
+A later comparison across A–P ran the before and after builds with the same per-run combat
+seed, recorder positions and overheads. It stopped when the recorder died or left the room.
+The after build matches the type and tick of 453 of 682 casts, up from 447, and gives 683
+casts, down from 708. It matches 49 of 102 positive hitsplat ticks on the recorder, up from
+48, and produces 252 ticks with damage, down from 257. This measures when damage occurs,
+regardless of attack source. Feeding the recorded facing tile into each windup raises the
+cast match to 550 of 682. Hits from party lightning legs and blood splash still require
+the other players' turns and targeting.
+
+A separate comparison uses only the pre-red periods of S1–S11, with 16 paired seeds each.
+Each trace feeds in the recorded player's tiles and overheads. The driver clears a surviving
+Athanatos ten ticks after it lands to let both builds reach repeat summons without replaying
+weapon switches. It estimates recorded bolt windups from the attack labels and flight delay.
+The revised build matches 1,358 of 2,000 inferred lightning slots, up from 1,176, and 1,279
+of 1,936 positive HP-change ticks, up from 1,105. It spawns 554 purple casts compared with
+458 before and 576 in the observed traces across all seed pairs. Those comparisons include
+random cast choices and measure tick agreement independently of damage amounts.
+
+A follow-up reran both builds with 16 paired seeds across the same pre-red windows. Damage
+tick matches rose from 1,282 to 1,512 of 1,936, and extra damage ticks fell from 1,480 to 1,246.
+The freely selected purple casts matched 63 and 70 of the 576 recorded purple windups,
+respectively. A separate pass supplies the purple decisions on their recorded windups and lets
+the simulator select the other attacks and resolve their damage. In that pass, matches rose
+from 98 to 115 of 121 HP-loss ticks, and extra ticks fell from 59 to 22. Early Nylocas damage
+accounts for 18 of the removed extras. Most remaining extras are lightning. Fourteen coincide
+with an observed Redemption proc, which can turn incoming damage into a net HP gain.
+Six observed HP losses remain unmatched in this comparison.
+[Redemption](https://oldschool.runescape.wiki/w/Redemption)
+
+S1:t509 and S5:t346 lose 10 HP as Attack, Strength and Defence rise from 99 to 118,
+consistent with divine super combat potion use. The other four losses fall exactly at
+Spellbook Swap +3. The table gives the simulator's lightning impact without a stall and
+the recorded HP-loss tick. The Blert spell table specifies a three-tick stall for the
+recorded spell. These samples support treating the later HP updates as player-side delays
+when comparing the boss's timing.
+[Blert spell schema, MIT, aa1a94d6](https://github.com/blert-io/plugin/blob/aa1a94d624c4079e68379f56b57a67e1a2f0c8a1/src/main/resources/spells.json) · [Animation stall](https://oldschool.runescape.wiki/w/Animation_stall) · [Divine potion](https://oldschool.runescape.wiki/w/Divine_potion)
+
+| Replay | Spellbook Swap | Predicted lightning impact | Recorded HP loss |
+| --- | ---: | ---: | ---: |
+| S2 | 384 | 384 | 387 |
+| S5 | 379 | 380 | 382 |
+| S10 | 472 | 472 | 475 |
+| S11 | 494 | 494 | 497 |
+| H1 | 467 | 467 | 470 |
+| H3 | 415 | 415 | 418 |
+| H11 | 358 | 360 | 361 |
+| H14 | 387 | 389 | 390 |
+
+With the same recorded purple decisions, excluding identifiable potion damage gives
+115 of 119 exact pre-red HP-loss ticks in the first set and 96 of 101 in the additional
+runs. Accounting for the recorded swap windows in the comparison gives 119 of 119 and
+100 of 101. The playable sim resolves lightning at arrival. H11:t499 is an isolated
+10-HP loss with no nearby predicted impact or reported stat increase.
+
+Seven additional runs have post-red attack labels. Together with S4 and S9, these
+match all 52 red summons after triggering the first summon at the recorded crossing.
+The next ordinary turn is +12. Feeding in the recorded blood decisions matches 9
+of 25 positive HP-loss ticks after the first red. Several of the losses are isolated
+10-HP changes. Lightning labels still differ even at short range, including S4:t705,
+H5:t732 and H8:t666. The public traces omit the projectile and hitsplat sources used
+to distinguish these sequences.
+
+Blert can label a turn from a projectile still in flight from the previous attack.
+H8:t658 is labeled as an urn, but three Prayer points are lost with Protect from
+Magic active. The earlier urn at t654 is still due to land then. H5:t660 shows the
+same conflict with a five-point drain after the urn label at t656. Both cases
+support blood casts on the new slot. Reconstructing the uncertain cast labels using
+projectile duration, prayer drain and the existing four-urn rotation, then replaying
+the inferred blood decisions, gives 17 of 25 HP-loss ticks and two extra ticks.
+At H14:t729, Spellbook Swap also shifts the observed 11-HP loss to t732. Applying
+the same stall adjustment as before reds gives 18 of 25 matches and one extra tick.
+Six of the remaining losses are 10 HP. H11:t712 is the remaining 11-HP loss.
+From the pre-move tile (31,32) at t708, lightning would arrive four ticks later
+at t712. A blood flight from the t704 turn could still be visible to the tracker at
+t708. The replay labels t708 as blood and t712 as lightning, and has no HP loss
+at t716. This leaves the earlier launch consistent with both the tracker and the HP
+changes.
+This measures how much of the mismatch a plausible cast sequence can explain.
+S4:t593–705 still has only three visible urn labels between two short-range bolts
+with corresponding HP losses, so this replay needs direct projectile evidence.
+[Blert's Phase 2 tracker, MIT, aa1a94d6](https://github.com/blert-io/plugin/blob/aa1a94d624c4079e68379f56b57a67e1a2f0c8a1/src/main/java/io/blert/challenges/tob/rooms/verzik/VerzikDataTracker.java)
+
+## Phase 3 replay comparison
+
+The movement-driven comparison starts at the recorded Phase 3 morph, feeds in the recorded tank's
+tile before movement each tick and applies the observed enrage tick. When the current sim follows
+that tile, it matches 393 of 681 movement steps, 964 of 2,246 boss positions, 164 of 215 basic
+slots and 26 of 45 special slots. The previous pursuit rule matched 157 moves, 727 positions,
+163 basic slots and 27 special slots using the same inputs before the final hazard changes.
+
+Providing the recorded boss anchors as well matches all 215 basic slots and all 45 special slots.
+That comparison isolates rotation from pursuit, including the travel time to the web anchor. It
+matches 97 of 215 attack styles with the sim's seeded RNG. An independent comparison of the live
+projectile constructor against recorded styles and anchors matches all 315 magic and 349 ranged
+flight timings and geometry. Driving the sim with the recorder's tile and its own attack selection
+matches the ticks of 27 of 113 damaging splats, with 192 in the sim. The capture recorder and
+Verzik's chosen tank can be different players, and the solo sim targets the recorder in this run.
+
+Resetting Verzik to the observed position before each turn isolates individual pursuit decisions.
+The shared combat movement matches 1,870 of 1,877 ticks when the inferred tank begins outside the
+footprint, including 453 of 460 movement steps. Underneath the boss, the four escape directions
+occur 44–54 times each among ticks with an observed target. The player's target in the
+end-of-tick snapshot tracks whether Verzik held position, but the preceding snapshot's target
+matches poorly. Those frames leave the attack-click timing that triggers a hold unresolved.
+
+In 49 overlapping ticks where the recorder remains Verzik's target, the last recorded
+interaction before the tick snapshot distinguishes all 49 holds or escapes. Two holds
+follow a new attack click on Verzik. The other 47 ticks follow walk or inventory clicks
+and the boss steps off. This comparison excludes the web walk, spin and yellow hold,
+and determines whether Verzik steps, with the escape direction left to the movement rule.
+
+Across 22 solo replays, the comparison supplies the recorded true tiles, gear, boosts,
+and first tornado tick. It assumes attack intent when under the boss because the public
+recordings omit clicks. Verzik's position evolves through the run. Yellow pool spawn records
+identify the yellow slots when attack labels disagree.
+
+| Measured | Previous | Current |
+| --- | ---: | ---: |
+| Boss positions | 7,863 / 8,155 | 7,929 / 8,155 |
+| Movement steps | 576 / 610 | 582 / 610 |
+| Basic attack slots | 705 / 747 | 747 / 747 |
+| Identifiable special slots | 153 / 159 | 159 / 159 |
+| Nylocas spawn tiles | 22 / 47 | 47 / 47 |
+| Net HP-loss ticks with a simultaneous sim hit | 261 / 544 | 257 / 544 |
+| Simulated ticks with incoming damage | 601 | 541 |
+
+The last two rows use one paired seed with random attack styles and hazards. The public runs
+record net HP changes, which can also include healing and self-damage. Supplying the observed
+basic styles in a diagnostic run matches 272–327 of the 544 HP-loss ticks across four seeds.
+The positions and slots therefore measure pursuit and rotation under the specified inputs.
+
+All 43 observed yellow landings start with the solo player on the recorded pool. With
+that tile supplied and the same combat rolls, simulated damage ticks fall from 541 to 499.
+The 257 matches hold. The [H8 tornado contact](#tornadoes) accounts for the only positive
+HP loss on a yellow landing.
+
+A separate check uses the recorded styles and source tiles to identify possible basic impact
+ticks. Among ticks with a single basic due, usable HP data and no net heal, 123 of 340 ranged
+and 295 of 369 magic impacts have a positive HP loss. The current formula with recorded gear
+and boosts expects about 139 ranged and 309 magic positives. Sampling gear one tick before
+impact instead of at windup changes those estimates to about 137 and 308. The HP deltas can
+include self-damage and can hide hits when healing overlaps, so the comparison does not settle
+the accuracy roll or the equipment check tick.
+
+The recorder's equipment snapshots in A–P give 194 additional isolated basic
+impacts with direct hitsplats. Ranged shows 43 positive hits in 109 opportunities
+and magic shows 68 in 85. The model predicts about 52 and 71 positives respectively
+using either windup or pre-impact gear. Only two ranged attacks and no magic attacks
+change expected hit chance by over two percentage points between those snapshots.
+This check leaves the equipment sampling tick unresolved.
+
+## Full recording backtest
+
+The implemented encounter was exercised against 22 public solo replays. The group comparison
+was rerun on the review branch against all 16 group captures. The group runs supply the recorder's tiles, worn gear and overheads, and compare until that
+player dies or the phase ends. The table compares the single-player simulator to the group
+recorder. A damage match means a positive hitsplat on the same tick, irrespective of source
+or amount. These runs supply the observed phase boundary ticks to isolate combat within each phase.
+
+| Group comparison | Phase 2 | Phase 3 |
+| --- | ---: | ---: |
+| Attack on the same tick | 682 / 682 | 239 / 316 |
+| Same attack on the same tick | 443 / 682 | 95 / 316 |
+| Positive hitsplat on the same tick | 46 / 102 | 31 / 140 |
+| Extra positive hitsplat ticks | 161 | 207 |
+
+Supplying the previous boss tile and inferred tank tile in Phase 3 increases slot matches to
+316 of 316 and exact type-and-tick matches to 167 of 316. The recorded origins and targets
+reproduce all 915 measured magic and ranged projectile geometries. The same inputs isolate flight
+and rotation from pursuit, random attack selection and the group mechanics missing from the solo
+simulator. Separate conditional checks reproduce the timing of all eight observed web snaps,
+all 40 yellow cover and audiovisual outcomes, and the final player HP in all 24 green-ball
+endings in the Redemption check.
+
+In solo Phase 2 before Reds, 16 seeds per recording give 2,778 of 3,520 HP-loss tick matches
+and 2,747 extra simulated damage ticks. Most extras come from lightning or Nylocas. Providing
+the observed purple summon decisions gives 211 of 220 direct tick matches and 58 extras,
+including 53 lightning ticks. Of those, 41 coincide with Redemption and eight align with the
+Spellbook Swap stalls described above. Treating those as recorded healing and delayed HP updates
+gives 219 of 220 matches and nine unexplained extra hits. H11:t499 remains the unmatched loss.
+The Phase 2 Nylocas movement check matches 389 of 392 decisions, including all 171 observed
+steps. The three differences are moves the sim starts one tick early. In the nine post-Reds
+traces with attack labels, all 52 red summon ticks match when the first summon is supplied.
+The reconstructed attack sequence matches 17 of 25 net HP-loss ticks there.
+
+### Natural HP transitions
+
+Subtracting damage and adding healing from the group boss hitsplats gives all 16 first Reds
+windups on the first boss turn whose previous frame is at or below 35%. All 16 first tornado
+spawns fall on the same tick as the first calculated HP at or below 20%. Completed Phase 3
+kills in three-player groups require 2,627–2,628 net damage including the final splats,
+consistent with the 2,625 HP scale used by the simulator. [Normal Mode scaling](https://oldschool.runescape.wiki/w/Theatre_of_Blood#Bosses)
+
+Blert encodes both solo phases on its own 2,437 HP scale and periodically corrects its
+estimate from the boss health varbit. Using its HP as a proportion of the reported maximum
+matches the first Reds tick in 21 of 22 solo replays and the first tornado crossing in 20 of 22.
+The remaining predictions are early by one Reds turn or five ticks for the tornado. They
+remain unresolved at the resolution of the public export. [Blert HP table, MIT, aa1a94d6](https://github.com/blert-io/plugin/blob/aa1a94d624c4079e68379f56b57a67e1a2f0c8a1/src/main/java/io/blert/challenges/tob/TobNpc.java#L130-L143) · [Blert varbit tracking, MIT, aa1a94d6](https://github.com/blert-io/plugin/blob/aa1a94d624c4079e68379f56b57a67e1a2f0c8a1/src/main/java/io/blert/challenges/tob/HpVarbitTrackedNpc.java#L48-L64)
+
+## Simulator checkpoints
+
+`/verzik` opens on solo Normal Mode Phase 3 at 2,625 HP. **Enrage** opens at 525 HP with a
+tornado and the first basic at +5. **P2** opens with the throne departure and pillar collapse,
+then starts the flying form at 2,625 HP with four-tick
+slots and continues into Phase 3 six ticks after defeat. It includes urnbombs, bounce, lightning,
+purple casts, the red summon and blood spells. Urnbombs use a provisional 30–50 damage roll
+to cover the observed 15–25 under ranged protection. The red's absorption starts at +40 and
+removes it at +42. The cap on solo lightning is 14 in the model. Party chains need a party
+simulation. [Jagex update](https://secure.runescape.com/m=news/minigame-tweaks-skilling-adjustments--more?oldschool=1) · [Solo Normal Mode example](https://www.youtube.com/watch?v=hVds9i_o46g)
+
+Practice has in-fight jumps to P2 at 2,625 HP, Reds at 918 HP, and Enrage at 525 HP.
+The P3 jump plays the Phase 2 exit for two ticks and the transition for four ticks, then
+spawns Phase 3 at 2,625 HP. Its first attack is six ticks after that spawn.
+The jumps replace the encounter's actors and attack schedule while keeping the player's gear,
+remaining supplies, stats, position and special energy. P2 jumps straight to the flying form.
+Reds begins with the normal Matomenos summon on the following boss turn.
+
+The Phase 3 scheduler uses the captured basic intervals, the special order and the fixed special
+recovery windows. It queues basic hits through combat and checks yellow cover and tornado contact
+on the player's start-of-tick tile. Webs bind after player movement. The default Scythe preset wears Radiant
+oathplate and carries a locator orb for the green ball. Verzik defaults to the Zeal unlock for
+players without a saved preference. The [open questions](./verzik-open-questions.md)
+record the policies for selecting or resolving mechanics that the group captures leave open.
+Phase 1, party behavior and the other raid modes are outside these checkpoints.

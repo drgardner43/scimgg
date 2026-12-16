@@ -6,8 +6,8 @@ import type { Coordinate } from '../../types/simulation';
 import { applyMonsterStatOverrideToFormulaStats, getMonsterFormulaStats, getMonsterName } from '../monsterData';
 import monsters from '../osrs/monsters.json';
 
-/** NPCs the simulator spawns that have no Wiki monster infobox, so no `monsters.json` entry. */
-const WITHOUT_WIKI_ENTRY: Readonly<Record<number, string>> = {
+/** NPCs without a Wiki infobox or used solely for presentation and therefore omitted from monster data. */
+const WITHOUT_MONSTER_DATA: Readonly<Record<number, string>> = {
   0: 'no NPC: the placeholder sweep target in playerEffectDescriptors.ts',
   7520: 'Olmlet (pet used for Great Olm encounter picker portrait)',
   7556: 'unnamed Great Olm NPC: the regeneration bar over a downed Mage Hand, untargetable',
@@ -16,6 +16,21 @@ const WITHOUT_WIKI_ENTRY: Readonly<Record<number, string>> = {
   7707: 'Ancestral Glyph',
   7709: 'Rocky support',
   7710: 'Rocky support',
+  8371: 'Verzik Phase 1 to 2 transition actor',
+  8372: 'Verzik Phase 2, encounter-owned Normal Mode stats in PhaseTwoCombat.ts',
+  8373: 'Verzik Phase 2 to 3 transition actor',
+  8374: 'Verzik Phase 3, encounter-owned Normal Mode stats in phaseThree.ts',
+  8375: 'Verzik death form',
+  8376: 'Verzik web, encounter-owned solo model',
+  8377: 'Verzik collapsing pillar',
+  8378: 'Verzik pillar rubble',
+  8380: 'Verzik throne',
+  8381: 'Verzik Nylocas Ischyros, encounter-owned solo model',
+  8382: 'Verzik Nylocas Toxobolos, encounter-owned solo model',
+  8383: 'Verzik Nylocas Hagios, encounter-owned solo model',
+  8384: 'Verzik Nylocas Athanatos, encounter-owned solo model',
+  8385: 'Verzik Nylocas Matomenos, encounter-owned solo model',
+  8386: 'Verzik tornado hazard',
   10878: 'Lesser ghost thrall (the cache leaves ids 10878-10886 unnamed; thralls are not targetable monsters)',
   10879: 'Superior ghost thrall',
   10880: 'Greater ghost thrall',
@@ -72,10 +87,10 @@ describe('monsterData', () => {
   it('carries an entry for every NPC the simulator can spawn, and for no other monster', async () => {
     const npcIds = collectCacheRoots(await discoverCacheUsage(process.cwd())).npcs;
 
-    expect([...npcIds.keys()].filter((id) => !(id in WITHOUT_WIKI_ENTRY) && getMonsterName(id) === undefined)).toEqual(
-      [],
-    );
-    expect(Object.keys(WITHOUT_WIKI_ENTRY).filter((id) => getMonsterName(Number(id)) !== undefined)).toEqual([]);
+    expect(
+      [...npcIds.keys()].filter((id) => !(id in WITHOUT_MONSTER_DATA) && getMonsterName(id) === undefined),
+    ).toEqual([]);
+    expect(Object.keys(WITHOUT_MONSTER_DATA).filter((id) => getMonsterName(Number(id)) !== undefined)).toEqual([]);
     expect(monsters.filter((m) => !m.ids.some((id) => npcIds.has(id))).map((m) => m.name)).toEqual([]);
   });
 

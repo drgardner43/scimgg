@@ -2439,7 +2439,7 @@ describe('NpcInstanceManager depth-enabled transparent ordering', () => {
     return faces;
   }
 
-  async function synthetic(config: NpcTypeLoadConfig = {}, primary = false) {
+  async function synthetic(config: NpcTypeLoadConfig = {}, primary: boolean | 'snapshot' = false) {
     const model = new ModelData();
     model.verticesCount = model.usedVertexCount = 12;
     model.faceCount = 4;
@@ -2465,12 +2465,23 @@ describe('NpcInstanceManager depth-enabled transparent ordering', () => {
         basePosition: [0, 0],
         size: 1,
         deathSeqId: -1,
+        snapshotOnly: primary === 'snapshot',
       });
     }
     await manager.loadNpcType(999, loader, undefined, config);
     const type = manager['typeRegistry'].get(999)!;
     return { manager, model, type, source: modelDataToMesh(model, type.litColors!) };
   }
+
+  it('keeps a snapshot-only primary absent until its phase begins and removes it on a seek back', async () => {
+    const { manager } = await synthetic({}, 'snapshot');
+    expect(manager['instanceRegistry'].has(PRIMARY_NPC_ACTOR_ID)).toBe(false);
+    const boss = makeSnapshot({ id: PRIMARY_NPC_ACTOR_ID, npcTypeId: 999, position: [12, 14], size: 1 });
+    manager.syncInstances([boss]);
+    expect(manager['instanceRegistry'].has(PRIMARY_NPC_ACTOR_ID)).toBe(true);
+    manager.syncInstances([]);
+    expect(manager['instanceRegistry'].has(PRIMARY_NPC_ACTOR_ID)).toBe(false);
+  });
 
   it('draws overlapping translucent faces far-to-near despite conflicting priorities', async () => {
     const { manager, source } = await synthetic();

@@ -20,7 +20,7 @@ import { resolveEncounterPresetsKey, resolveStartingHitpoints } from '../core/en
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { LOBBY_NPC_ENCOUNTERS, type LobbyEncounterCard } from '../encounters/lobby/metadata';
 import { encounterControlsForKind, encounterEnablesIntro, resolveEncounterEntry } from '../encounters/modules';
-import { encounterRegistry } from '../encounters/registry';
+import { ALL_ENCOUNTER_KINDS, encounterRegistry } from '../encounters/registry';
 import { createSimulationEngineForNewRun } from '../encounters/simulationEngineFactory';
 import type { ObjTypeLoader } from '../rs/config/objtype/ObjTypeLoader';
 import type { PlayerEquipment } from '../rs/model/PlayerModelLoader';
@@ -724,10 +724,16 @@ export function useEncounterManager({
 
       for (const [key, value] of Object.entries(config)) {
         if (value === undefined) continue;
-        // An account unlock is stored once for every encounter, so it is compared against the
-        // GLOBAL default rather than this encounter's, which never speaks for it.
         if (PLAYER_MECHANICS_TOGGLE_KEYS.has(key)) {
-          if (DEFAULT_MECHANICS_CONFIG[key] === value) delete nextPlayerOverrides[key];
+          const globalDefault = DEFAULT_MECHANICS_CONFIG[key];
+          const current = nextPlayerOverrides[key] ?? encounterDefaults[key] ?? globalDefault;
+          // A local default is not a player preference. Save only explicit edits, and preserve
+          // the override if another encounter supplies a different default for this setting.
+          if (current === value) continue;
+          const defaultVaries = ALL_ENCOUNTER_KINDS.some(
+            (kind) => (getEncounterDefaultMechanicsConfig(kind)[key] ?? globalDefault) !== globalDefault,
+          );
+          if (value === globalDefault && !defaultVaries) delete nextPlayerOverrides[key];
           else nextPlayerOverrides[key] = value;
           continue;
         }

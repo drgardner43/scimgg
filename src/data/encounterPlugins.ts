@@ -13,6 +13,7 @@ export const ENCOUNTER_PLUGINS = {
   infernoAdditions: { encounters: ['inferno'], label: 'Inferno' },
   // Only the Leviathan's tornado and pathfinder (types/leviathanAdditions.ts).
   leviathanAdditions: { encounters: ['leviathan'], label: 'Leviathan' },
+  verzikMistakes: { encounters: ['verzik'], label: 'Verzik Vitur' },
   // Its NPC list covers the Inferno's waves and Zuk, and the Colosseum's warband (types/tzhaarHpTracker.ts).
   tzhaarHpTracker: { encounters: ['inferno', 'sol_heredit'], label: 'Inferno, Colosseum' },
   // Only Vardorvis' arena LOCs and his head's projectiles (types/vardorvisAdditions.ts).
@@ -33,6 +34,7 @@ const ENCOUNTER_PLUGIN_SECTION_NAMES: Readonly<Record<string, string>> = {
   leviathan: 'Leviathan',
   // Players name the fight by its boss; his arena has no other name in use.
   vardorvis: 'Vardorvis',
+  verzik: 'Verzik Vitur',
 };
 
 /** Whether `plugin` applies in the loaded encounter (a variant counts as its base encounter). */

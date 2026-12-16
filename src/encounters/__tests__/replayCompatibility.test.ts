@@ -8,6 +8,7 @@ import {
   setResolvedArenaConfig,
 } from '../../core/constants';
 import { ENGINE_RUN_BOOTSTRAP_VERSION } from '../../core/engineRunConfig';
+import { isEncounterVisualEvent } from '../../core/events/encounterVisual';
 import { type GameEvent, isCoreEvent } from '../../core/events/types';
 import { VENOM_THRESHOLD } from '../../core/poison';
 import type { ReplayFrame } from '../../core/ReplayRecorder';
@@ -55,6 +56,8 @@ import type { VardorvisState } from '../vardorvis/snapshot';
 import { SPIKE_DAMAGE_SOURCE } from '../vardorvis/spikes';
 import { STRANGLE_DAMAGE_SOURCE } from '../vardorvis/strangle';
 import { AXE_BLEED_SOURCE, AXE_DAMAGE_SOURCE, HEAD_DAMAGE_SOURCE } from '../vardorvis/VardorvisEncounter';
+import { VERZIK_PHASE_THREE_ID, VERZIK_TORNADO_ID } from '../verzik/constants';
+import { VERZIK_START_KEY } from '../verzik/VerzikEncounter';
 import { ZULRAH_ROTATION_KEY } from '../zulrah/controls';
 import { ZULRAH_ACTOR_ID, ZULRAH_PLAYER_START } from '../zulrah/ZulrahEncounter';
 import { REPLAY_COMPATIBILITY_DIGESTS } from './fixtures/replayCompatibilityDigests';
@@ -1272,6 +1275,133 @@ const SCENARIOS: readonly Scenario[] = [
           .npcs.map((npc) => npc.id)
           .sort(),
       ).toEqual([GRAARDOR_ACTOR_ID, 'bandos-grimspike', 'bandos-steelwill', 'bandos-strongstack']);
+    },
+  },
+  {
+    id: 'verzik/phase-two-urn-impact',
+    kind: 'verzik',
+    mechanics: { [VERZIK_START_KEY]: 'phase-two-combat', infiniteHealth: true },
+    seeds: {},
+    combatSeed: 1,
+    startPosition: [32, 21],
+    equipment: {},
+    ticks: 7,
+    script: { 6: { actions: [protect(PrayerType.ProtectRange)], walk: [32, 20] } },
+    verify: ({ states, events, hits }) => {
+      expect(states[0].npcs).toEqual([expect.objectContaining({ npcTypeId: 8372, size: 3, hp: 2625 })]);
+      const flight = events[3].find(isEncounterVisualEvent)?.projectiles[0];
+      expect(flight).toMatchObject({ spotAnimId: 1583, target: { kind: 'tile', position: [32, 21] } });
+      expect(states[6].playerPosition).toEqual([32, 20]);
+      expect(hits).toEqual([expect.objectContaining({ tick: 6, source: 'Verzik urnbomb', prayedCorrectly: true })]);
+      expect(events[6]).toContainEqual(
+        expect.objectContaining({ overheadText: "I'm eating cabbages!", overheadTextPlugin: 'verzikMistakes' }),
+      );
+    },
+  },
+  {
+    id: 'verzik/phase-two-entry',
+    kind: 'verzik',
+    mechanics: { [VERZIK_START_KEY]: 'phase-two-entry', infiniteHealth: true },
+    seeds: {},
+    combatSeed: 1,
+    startPosition: [35, 26],
+    equipment: {},
+    ticks: 16,
+    script: {},
+    verify: ({ states, events }) => {
+      // Capture L, t0–16. The full set of six intact pillars collapses at the phase boundary.
+      expect(states[0].playerPosition).toEqual([35, 26]);
+      expect(states[0].npcs.filter(({ npcTypeId }) => npcTypeId === 8377)).toHaveLength(6);
+      expect(states[0].npcs.find(({ npcTypeId }) => npcTypeId === 8371)?.position).toEqual([30, 35]);
+      expect(states[2].npcs.some(({ npcTypeId }) => npcTypeId === 8380)).toBe(true);
+      expect(states[3].npcs.some(({ npcTypeId }) => npcTypeId === 8380)).toBe(false);
+      expect(states[4].npcs.filter(({ npcTypeId }) => npcTypeId === 8378)).toHaveLength(6);
+      expect(states[6].npcs.some(({ npcTypeId }) => npcTypeId === 8378)).toBe(false);
+      expect(states[12].npcs).toEqual([expect.objectContaining({ npcTypeId: 8371, position: [30, 24] })]);
+      expect(states[13].npcs).toEqual([expect.objectContaining({ npcTypeId: 8372, position: [31, 25] })]);
+      const cues = events.flat().filter(isEncounterVisualEvent);
+      expect(cues.map(({ tick }) => tick)).toEqual([16]);
+      expect(cues[0].projectiles[0].target).toEqual({ kind: 'tile', position: [35, 26] });
+    },
+  },
+  {
+    id: 'verzik/enrage',
+    kind: 'verzik',
+    mechanics: { [VERZIK_START_KEY]: 'enrage', infiniteHealth: true },
+    seeds: {},
+    combatSeed: 8,
+    startPosition: [32, 20],
+    equipment: {},
+    ticks: 29,
+    script: {
+      1: { actions: [protect(PrayerType.ProtectMagic)] },
+      12: { walk: [29, 20] },
+      17: { walk: [32, 20] },
+    },
+    verify: ({ states, events, hits }) => {
+      expect(states[0].npcs).toEqual([
+        expect.objectContaining({ id: VERZIK_PHASE_THREE_ID, hp: 525, size: 7 }),
+        expect.objectContaining({ id: VERZIK_TORNADO_ID, npcTypeId: 8386 }),
+      ]);
+      const bossCues = events
+        .flat()
+        .filter(isEncounterVisualEvent)
+        .filter((event) => event.animations.some(({ actorId }) => actorId === VERZIK_PHASE_THREE_ID));
+      expect(bossCues.map(({ tick }) => tick)).toEqual([5, 10, 15, 20, 25]);
+      expect(hits.some(({ source }) => source === 'Verzik tornado')).toBe(true);
+    },
+  },
+  {
+    id: 'verzik/practice-p3-jump',
+    kind: 'verzik',
+    mechanics: { [VERZIK_START_KEY]: 'phase-two-combat', infiniteHealth: true },
+    seeds: {},
+    combatSeed: 8,
+    startPosition: [32, 20],
+    equipment: {},
+    ticks: 18,
+    script: {
+      2: {
+        actions: [{ type: 'encounterCommand', command: { encounter: 'verzik', type: 'jump-to-phase', phase: 'reds' } }],
+      },
+      4: {
+        actions: [
+          { type: 'encounterCommand', command: { encounter: 'verzik', type: 'jump-to-phase', phase: 'phase-three' } },
+        ],
+      },
+    },
+    verify: ({ states, events }) => {
+      expect(states[2].npcs).toEqual([expect.objectContaining({ npcTypeId: 8372, hp: 918 })]);
+      expect(states[4].npcs).toEqual([expect.objectContaining({ npcTypeId: 8372, untargetable: true })]);
+      expect(states[6].npcs).toEqual([expect.objectContaining({ npcTypeId: 8373, untargetable: true })]);
+      expect(states[10].npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625 })]);
+      const bossCues = events
+        .flat()
+        .filter(isEncounterVisualEvent)
+        .filter((event) => event.animations.some(({ actorId }) => actorId === VERZIK_PHASE_THREE_ID));
+      expect(bossCues.map(({ tick }) => tick)).toEqual([16]);
+    },
+  },
+  {
+    id: 'verzik/practice-p3-from-full',
+    kind: 'verzik',
+    mechanics: { [VERZIK_START_KEY]: 'phase-three', infiniteHealth: true },
+    seeds: {},
+    combatSeed: 8,
+    startPosition: [32, 20],
+    equipment: {},
+    ticks: 12,
+    script: {
+      4: {
+        actions: [
+          { type: 'encounterCommand', command: { encounter: 'verzik', type: 'jump-to-phase', phase: 'phase-three' } },
+        ],
+      },
+    },
+    verify: ({ states }) => {
+      expect(states[0].npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625 })]);
+      expect(states[4].npcs).toEqual([expect.objectContaining({ npcTypeId: 8372, untargetable: true })]);
+      expect(states[10].npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625, maxHp: 2625 })]);
     },
   },
 ];

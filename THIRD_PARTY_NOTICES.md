@@ -52,7 +52,7 @@ Licensed under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3
   [below](#spellsjson). [`docs/legal/data-provenance.md`](./docs/legal/data-provenance.md) records
   each file's fields and the changes made to them.
 - **`src/data/playerPresets.ts`**: the loadouts that follow the Wiki's Inferno, Fortis Colosseum,
-  Yama, Duke Sucellus, Vardorvis, The Leviathan, Zulrah, Great Olm and General Graardor strategy
+  Yama, Duke Sucellus, Vardorvis, The Leviathan, Zulrah, Great Olm, General Graardor and Theatre of Blood strategy
   guides, each citing its page. The Zulrah sets keep the Wiki's Inventory Setups slot for slot, with
   the substitutions listed beside them. The file's other presets are not Wiki-derived: the Inferno
   replicas copy community players' published setups, each cited by screenshot and date, and the
@@ -83,6 +83,10 @@ Licensed under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3
   table's drain effects and stat boosts, and its conflict groups) and the test fixture
   `src/types/__tests__/fixtures/wikiPrayerTable.ts` (the same prayer table, transcribed separately to
   check against), each citing its article.
+- **The Normal Mode combat stats** in `src/encounters/verzik/PhaseTwoCombat.ts` and
+  `src/encounters/verzik/phaseThree.ts` come from the [Verzik Vitur](https://oldschool.runescape.wiki/w/Verzik_Vitur)
+  and [Nylocas Athanatos](https://oldschool.runescape.wiki/w/Nylocas_Athanatos) infoboxes, as detailed in the
+  [Verzik facts spec](./docs/encounters/verzik-facts-spec.md#normal-mode-combat-stats).
 
 Elsewhere, Wiki articles are cited as evidence beside the code that implements individual mechanics.
 The published bolt damage caps in the [Duke capture analysis](./docs/encounters/duke-capture-analysis.md#magic-bolt-damage-rolls)

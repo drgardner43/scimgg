@@ -879,6 +879,49 @@ describe('useEncounterManager', () => {
    * off at Yama and leave it on everywhere else.
    */
   describe('account-wide player toggles', () => {
+    it('uses the Verzik Zeal default without saving it as an account preference', () => {
+      const updateMechanicsConfigPerEncounter = vi.fn();
+      const { result } = renderHook(useEncounterManager, {
+        initialProps: createProps({ updateMechanicsConfigPerEncounter }),
+      });
+      const defaults = result.current.getEncounterMergedMechanicsConfig('verzik');
+      expect(defaults.zealPrayer).toBe(true);
+      expect(result.current.getEncounterMergedMechanicsConfig('yama_p3').zealPrayer).toBe(false);
+      act(() => {
+        result.current.persistEncounterMechanicsConfig('verzik', { ...defaults, infiniteHealth: true });
+      });
+      const saved = updateMechanicsConfigPerEncounter.mock.calls.at(-1)?.[0];
+      expect(saved.verzik).toMatchObject({ infiniteHealth: true });
+      expect(saved.verzik).not.toHaveProperty('zealPrayer');
+      expect(saved).not.toHaveProperty(PLAYER_MECHANICS_KEY);
+    });
+
+    it('preserves an explicit Zeal opt-out across encounters with different defaults', () => {
+      const updateMechanicsConfigPerEncounter = vi.fn();
+      const { result, rerender } = renderHook(useEncounterManager, {
+        initialProps: createProps({ updateMechanicsConfigPerEncounter }),
+      });
+      act(() => {
+        result.current.persistEncounterMechanicsConfig('verzik', {
+          ...result.current.getEncounterMergedMechanicsConfig('verzik'),
+          zealPrayer: false,
+        });
+      });
+      const saved = updateMechanicsConfigPerEncounter.mock.calls.at(-1)?.[0];
+      expect(saved[PLAYER_MECHANICS_KEY]).toEqual({ zealPrayer: false });
+      expect(saved.verzik).not.toHaveProperty('zealPrayer');
+      rerender(createProps({ mechanicsConfigPerEncounter: saved, updateMechanicsConfigPerEncounter }));
+      expect(result.current.getEncounterMergedMechanicsConfig('verzik').zealPrayer).toBe(false);
+      act(() => {
+        result.current.persistEncounterMechanicsConfig('yama_p3', {
+          ...result.current.getEncounterMergedMechanicsConfig('yama_p3'),
+          infiniteHealth: true,
+        });
+      });
+      const later = updateMechanicsConfigPerEncounter.mock.calls.at(-1)?.[0];
+      expect(later[PLAYER_MECHANICS_KEY]).toEqual({ zealPrayer: false });
+    });
+
     it('persists Zeal separately and applies its unlock across encounters', () => {
       const updateMechanicsConfigPerEncounter = vi.fn();
       const { result, rerender } = renderHook(useEncounterManager, {

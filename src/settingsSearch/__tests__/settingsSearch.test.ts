@@ -85,6 +85,7 @@ describe('search over the sidebar index', () => {
     ['cmaera', ['plugins.camera']],
     ['prayr flik', ['plugins.prayerFlickHelper']],
     // Word variants and RuneLite / everyday words
+    ['tob mistakes', ['plugins.verzikMistakes']],
     ['tile marker', ['plugins.tileMarkers']],
     ['ground markers', ['plugins.tileMarkers']],
     ['mark tile', ['plugins.tileMarkers']],

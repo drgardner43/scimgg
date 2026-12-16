@@ -58,6 +58,24 @@ import { encounterControlsForKind, encounterEnablesIntro, resolveEncounterEntry 
 import { encounterDefaultCamera, encounterPresentationModuleForKind } from '../src/encounters/presentationModules';
 import { ALL_ENCOUNTER_KINDS, encounterRegistry } from '../src/encounters/registry';
 import { createSimulationEngineForNewRun } from '../src/encounters/simulationEngineFactory';
+import {
+  VERZIK_BOUNCE_PLAYER_SEQ_ID,
+  VERZIK_MATOMENOS_SPAWN,
+  VERZIK_PHASE_THREE_NPC_ID,
+  VERZIK_PHASE_THREE_SEQS,
+  VERZIK_PHASE_TWO_NPC_ID,
+  VERZIK_PHASE_TWO_SEQS,
+  VERZIK_PHASE_TWO_SPOTS,
+  VERZIK_TRANSITION_NPC_ID,
+  VERZIK_URNBOMB_PROJECTILE_ID,
+  VERZIK_WEB_PUSH_SEQ_ID,
+} from '../src/encounters/verzik/constants';
+import {
+  VERZIK_FALLING_PILLAR,
+  VERZIK_PILLAR_RUBBLE,
+  VERZIK_THRONE_DEPARTURE,
+} from '../src/encounters/verzik/phaseTwoOpening';
+import { VERZIK_START_KEY } from '../src/encounters/verzik/VerzikEncounter';
 import { COLOSSEUM_SPOTANIMS } from '../src/npcs/colosseum/constants';
 import { DUKE_NPC_ID, WARDEN_ID } from '../src/npcs/duke/duke';
 import { OLM_FIRE_WALL_NPC_ID } from '../src/npcs/olm/constants';
@@ -144,6 +162,7 @@ const ENCOUNTER_DYNAMIC_COVERAGE: Readonly<Record<string, readonly string[]>> = 
   great_olm: [...fightAndDeath('great_olm'), 'great_olm commands', 'great_olm douse'],
   // The respawn preset: Graardor appears after the lead-in and the sergeants attack within the fight.
   bandos: fightAndDeath('bandos'),
+  verzik: ['startup verzik', 'verzik phase transition and forced movement', ...fightAndDeath('verzik')],
 };
 
 const recorder = new ArchiveReadRecorder();
@@ -373,7 +392,7 @@ function drawFrame(session: EncounterSession, interpolatedTick: number): RenderQ
     {
       simulationState: state,
       events: session.events,
-      options: OPTIONS_3D,
+      options: session.kind === 'verzik' ? { ...OPTIONS_3D, overheadTextPlugins: ['verzikMistakes'] } : OPTIONS_3D,
       interaction: { hoveredTile: null, targetTile: null },
       interpolatedTick,
       frameDeltaMs: TICK_MS / FRAMES_PER_TICK,
@@ -449,6 +468,7 @@ it('serves every archive the production runtime reads from the trimmed cache', a
     await runDuke();
     await runOlmDouse();
     await runLeviathanEnrage();
+    await runVerzik();
     await runItemActions();
     await runEquipment();
     await runGroundItems();
@@ -1409,6 +1429,185 @@ async function openArmed(kind: string, options: EncounterOptions = {}): Promise<
     preset ? { equipment: preset.equipment, inventory: preset.inventory, supplies: preset.supplies } : {},
     { enableIntro: false, mechanics: fightMechanicsFor(kind), ...options },
   );
+}
+
+async function runVerzik(): Promise<void> {
+  await runner.run('encounter dynamics', 'verzik phase transition and forced movement', async (scenario) => {
+    const session = await openArmed('verzik', {
+      mechanics: { ...fightMechanicsFor('verzik'), [VERZIK_START_KEY]: 'phase-two-entry' },
+    });
+    const { engine, scene, compositor } = session;
+    const sequencePlaying = (id: number) => compositor['getPlayerAnimationFrameState']()?.seqId === id;
+    const npcSequences = (id: number) =>
+      compositor['npcInstanceManager']
+        .getInstanceFrameStates()
+        .filter(({ animController }) => animController?.getFrameState()?.seqId === id).length;
+    try {
+      const rules = need(encounterPresentationModuleForKind(session.kind)?.audioRules, 'Verzik sound rules');
+      compositor.setEventAudioPlayer(new EventAudioPlayer(soundReadingEngine, rules));
+      const spinSounds: number[] = [];
+      compositor.setFrameSoundTracker(
+        new FrameSoundTracker({
+          play(...args: Parameters<AudioEngine['play']>) {
+            if (args[2]?.startsWith(`frame:seq=${VERZIK_PHASE_THREE_SEQS.web},`)) spinSounds.push(args[0]);
+            soundReadingEngine.play(...args);
+          },
+        } as AudioEngine),
+      );
+
+      play(session, 1);
+      scenario.require(npcSequences(VERZIK_THRONE_DEPARTURE.pose) === 1, 'Verzik renders the throne departure pose');
+      scenario.require(npcSequences(VERZIK_FALLING_PILLAR.sequenceId) === 6, 'six pillars play the collapse sequence');
+      play(session, 3);
+      scenario.require(npcSequences(VERZIK_PILLAR_RUBBLE.sequenceId) === 6, 'six pillars play the rubble sequence');
+      play(session, 9);
+      scenario.require(livingBoss(engine)?.npcTypeId === VERZIK_PHASE_TWO_NPC_ID, 'opening creates Phase 2');
+
+      // Stand next to the west edge to exercise the bounce and its player animation.
+      const player = playerOf(engine);
+      player.position = [30, 25];
+      scenario.require(
+        playUntil(session, 8, () => sequencePlaying(VERZIK_BOUNCE_PLAYER_SEQ_ID)),
+        'Phase 2 bounce plays the player knockback sequence',
+      );
+
+      player.position = [32, 20];
+      const projectiles = new Set<number>();
+      for (let tick = 0; tick < 60 && !projectiles.has(VERZIK_PHASE_TWO_SPOTS.lightning); tick++) {
+        play(session, 1);
+        for (const event of session.events) {
+          if (!isEncounterVisualEvent(event)) continue;
+          for (const projectile of event.projectiles) projectiles.add(projectile.spotAnimId);
+        }
+      }
+      scenario.require(projectiles.has(VERZIK_URNBOMB_PROJECTILE_ID), 'Phase 2 urn projectile launched');
+      scenario.require(projectiles.has(VERZIK_PHASE_TWO_SPOTS.lightning), 'Phase 2 lightning launched');
+      play(session, 8);
+
+      engine.setBossHp(0);
+      play(session, 2);
+      scenario.require(
+        engine.getState().npcs.some((npc) => npc.npcTypeId === VERZIK_TRANSITION_NPC_ID),
+        'Phase 2 defeat creates the transition form',
+      );
+      play(session, 4);
+      scenario.require(livingBoss(engine)?.npcTypeId === VERZIK_PHASE_THREE_NPC_ID, 'transition creates Phase 3');
+
+      player.position = [32, 22];
+      play(session, 6);
+      scenario.require(
+        session.lastQueue?.overheadTexts?.some(({ text }) => text === 'Was I lucky?' || text === "I'm PKing my team!"),
+        'a missed tank step-under draws the warning over the player',
+      );
+
+      // This tile overlaps the footprint when Verzik starts spinning at the center.
+      player.position = [32, 21];
+      scenario.require(
+        playUntil(session, 100, () => sequencePlaying(VERZIK_WEB_PUSH_SEQ_ID)),
+        'Phase 3 web spin plays the player push sequence',
+      );
+      play(session, 10);
+      scenario.require(
+        session.lastQueue?.commands.some(
+          (command) => command.kind === 'mesh3d' && command.meshId.startsWith('verzik-web-tile-'),
+        ),
+        'landed webs draw the floor LOC from the trimmed cache',
+      );
+      play(session, 20);
+      scenario.require(spinSounds.filter((id) => id === 3973).length === 1, 'the web spin plays one opening sound');
+      scenario.require(spinSounds.includes(3979), 'the web spin still plays its movement sounds');
+    } finally {
+      scene.dispose?.();
+    }
+  });
+
+  for (const start of ['phase-two-combat', 'phase-three']) {
+    await runner.run('encounter dynamics', `verzik P3 shortcut from ${start}`, async (scenario) => {
+      const session = await openArmed('verzik', {
+        mechanics: { ...fightMechanicsFor('verzik'), [VERZIK_START_KEY]: start },
+      });
+      const { compositor, engine, scene } = session;
+      const plays = (sequenceId: number) =>
+        compositor['npcInstanceManager']
+          .getInstanceFrameStates()
+          .some(({ animController }) => animController?.getFrameState()?.seqId === sequenceId);
+      try {
+        engine.setBossHp(640);
+        engine.queueEncounterCommand({ encounter: 'verzik', type: 'jump-to-phase', phase: 'phase-three' });
+        play(session, 1);
+        scenario.require(plays(VERZIK_PHASE_TWO_SEQS.death), 'the shortcut draws Verzik’s Phase 2 exit animation');
+        play(session, 2);
+        scenario.require(plays(VERZIK_PHASE_TWO_SEQS.transition), 'the shortcut draws Verzik’s transition animation');
+        play(session, 4);
+        const boss = livingBoss(engine);
+        scenario.require(
+          boss?.npcTypeId === VERZIK_PHASE_THREE_NPC_ID && boss.vitals.hp === boss.vitals.maxHp,
+          'the shortcut spawns Phase 3 at full HP after six ticks',
+        );
+      } finally {
+        scene.dispose?.();
+      }
+    });
+  }
+
+  await runner.run('encounter dynamics', 'verzik Phase 2 mistake overheads', async (scenario) => {
+    const session = await openArmed('verzik', {
+      mechanics: { ...fightMechanicsFor('verzik'), [VERZIK_START_KEY]: 'phase-two-combat' },
+    });
+    const { engine, scene } = session;
+    try {
+      engine['combatRandom'] = () => 0.99;
+      playerOf(engine).position = [30, 25];
+      play(session, 4);
+      scenario.require(
+        session.lastQueue?.overheadTexts?.some(({ text }) => text === 'Bye!'),
+        'the Phase 2 knockback displays the bounce message even on a miss',
+      );
+      play(session, 6);
+      scenario.require(
+        session.lastQueue?.overheadTexts?.some(({ text }) => text === "I'm eating cabbages!"),
+        'the cabbage landing on the player displays the bomb message',
+      );
+    } finally {
+      scene.dispose?.();
+    }
+  });
+
+  await runner.run('encounter dynamics', 'verzik red summon audio', async (scenario) => {
+    const session = await openArmed('verzik', {
+      mechanics: { ...fightMechanicsFor('verzik'), [VERZIK_START_KEY]: 'phase-two-combat' },
+    });
+    const { compositor, engine, scene } = session;
+    const sounds: number[] = [];
+    const audio = {
+      play(...args: Parameters<AudioEngine['play']>) {
+        sounds.push(args[0]);
+        soundReadingEngine.play(...args);
+      },
+    } as AudioEngine;
+    try {
+      const rules = need(encounterPresentationModuleForKind(session.kind)?.audioRules, 'Verzik sound rules');
+      compositor.setEventAudioPlayer(new EventAudioPlayer(audio, rules));
+      compositor.setFrameSoundTracker(new FrameSoundTracker(audio));
+      playerOf(engine).position = [...VERZIK_MATOMENOS_SPAWN];
+      engine.setBossHp(Math.floor(bossOf(engine).vitals.maxHp * 0.35));
+      scenario.require(
+        playUntil(session, 6, () =>
+          session.events.some(
+            (event) => isEncounterVisualEvent(event) && event.animations.some(({ clipId }) => clipId === 'reds'),
+          ),
+        ),
+        'red summon cast',
+      );
+      play(session, 1);
+      scenario.require(
+        sounds.join(',') === '684,3543,4013',
+        `red summon plays one appearance cue and the two casting sounds (heard ${sounds.join(',')})`,
+      );
+    } finally {
+      scene.dispose?.();
+    }
+  });
 }
 
 /** Each encounter's ordinary fight, its asset-producing commands, and the boss's death. */

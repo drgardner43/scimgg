@@ -18,6 +18,8 @@ export interface NpcRenderConfig {
   deathSeqId: number;
   deathRetentionTicks?: number;
   deathSpotAnimId?: number;
+  /** For encounters that can start before the primary actor spawns. */
+  snapshotOnly?: boolean;
 }
 
 export interface NpcDeathClipRenderConfig {

@@ -215,6 +215,10 @@ config's bounds, or the origin square when it has none, and the pathfinder's 128
 relative to the start. Replays store simulation coordinates and take the footprint from the
 encounter's metadata; nothing about it is serialized.
 
+`playerPathObstacle` lets an encounter temporarily block a rectangle in the player's ground
+and interaction paths. The engine reads it after NPC turns. Verzik uses it for the boss's
+footprint during the web spin.
+
 The Inferno loads and bakes five squares but presents one: its playable floor (x 17-45, y 17-46)
 is all in 35_83, so its four neighbors are scenery only.
 

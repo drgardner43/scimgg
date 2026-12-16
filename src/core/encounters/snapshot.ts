@@ -60,7 +60,12 @@ export type EncounterSnapshot =
       readonly state: GreatOlmPublicState;
       readonly visuals: GreatOlmVisuals;
     }
-  | { readonly kind: 'bandos'; readonly state: BandosPublicState; readonly visuals: BandosVisuals };
+  | { readonly kind: 'bandos'; readonly state: BandosPublicState; readonly visuals: BandosVisuals }
+  | {
+      readonly kind: 'verzik';
+      readonly state: { readonly stage?: 2 | 2.5 | 3 };
+      readonly visuals: Record<string, never>;
+    };
 
 /** The lobby is a walkable scene with no fight state. */
 export type LobbyPublicState = Record<string, never>;

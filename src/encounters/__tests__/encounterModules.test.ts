@@ -78,6 +78,7 @@ const BASE_KINDS = [
   'vardorvis',
   'great_olm',
   'bandos',
+  'verzik',
 ] as const;
 const BETA_ENCOUNTERS = [{ kind: 'sol_heredit', displayName: 'Fortis Colosseum', actorId: 'lobby-npc-2' }] as const;
 
@@ -127,7 +128,7 @@ describe('encounter registration invariants', () => {
     const beta = ENCOUNTER_CORE_MODULES.flatMap((module) =>
       module.descriptor.isWorkInProgress ? [module.kind] : [],
     ).sort();
-    expect(beta).toEqual(['bandos', 'duke', 'great_olm', 'leviathan', 'sol_heredit', 'vardorvis', 'zulrah']);
+    expect(beta).toEqual(['bandos', 'duke', 'great_olm', 'leviathan', 'sol_heredit', 'vardorvis', 'verzik', 'zulrah']);
     for (const variant of encounterRegistry.getDescriptor(YAMA_BASE_KIND)?.variants ?? []) {
       expect(variant.isWorkInProgress, variant.encounterKind).toBeUndefined();
     }
@@ -751,6 +752,7 @@ describe('encounter catalog invariants', () => {
         ['awakened-vardorvis', 'vardorvis'],
         ['olm', 'great_olm'],
         ['bandos', 'bandos'],
+        ['verzik', 'verzik'],
       ]),
     );
   });
@@ -887,6 +889,7 @@ describe('encounter catalog invariants', () => {
       'leviathan',
       'sol_heredit',
       'vardorvis',
+      'verzik',
       'yama_p3',
       'zulrah',
     ]);
@@ -1152,6 +1155,7 @@ describe('encounter listing ratchet', () => {
     'encounters/slugs.ts': 'routes: an unlisted kind stays routable',
     'harness/ui/UiHarnessApp.tsx': 'dev-only UI harness, never built for production',
     'harness/ui/harnessControls.ts': 'dev-only UI harness, never built for production',
+    'hooks/useEncounterManager.ts': 'global player setting defaults also apply to unlisted encounters',
     'hooks/useEncounterEquipment.ts': 'per-kind default presets, not a list',
     'services/AssetPreloader.ts': 'preloads picker art, shows nothing',
   };

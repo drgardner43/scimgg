@@ -6,6 +6,7 @@ import {
   type OverheadTextAnchor,
   type OverheadTextSegment,
 } from '../../core/events/types';
+import type { EncounterPluginKey } from '../../data/encounterPlugins';
 import type { NpcSnapshot, SimulationState } from '../../types/simulation';
 import { PrayerType } from '../../types/simulation';
 import { type TzhaarHpTrackerOptions, tzhaarHpLocationFor, tzhaarHpTextColor } from '../../types/tzhaarHpTracker';
@@ -132,6 +133,7 @@ interface OverheadTextEntry {
   text: string;
   textColor: string;
   segments?: readonly OverheadTextSegment[];
+  plugin?: EncounterPluginKey;
   expiryTick: number;
 }
 
@@ -368,9 +370,11 @@ export class UIOverlayRenderer {
     visualPos: readonly [number, number],
     interpolatedTick: number,
     ceilingY: number | null = null,
+    overheadTextPlugins?: readonly EncounterPluginKey[],
   ): void {
     const entry = this.overheadTextState.get(UIOverlayRenderer.overheadAnchorKey({ kind: 'actor', actorId: 'player' }));
     if (!entry || interpolatedTick >= entry.expiryTick) return;
+    if (entry.plugin && !overheadTextPlugins?.includes(entry.plugin)) return;
     this.pushSpeech(queue, projection, {
       speech: entry.text,
       visualPos,
@@ -731,6 +735,7 @@ export class UIOverlayRenderer {
         text: event.overheadText,
         textColor: event.overheadTextColor ?? UIOverlayRenderer.OSRS_OVERHEAD_TEXT_COLOR,
         ...(event.overheadTextSegments ? { segments: event.overheadTextSegments } : {}),
+        ...(event.overheadTextPlugin ? { plugin: event.overheadTextPlugin } : {}),
         expiryTick: event.tick + event.durationCycles / CLIENT_CYCLES_PER_TICK,
       });
     }

@@ -1430,6 +1430,28 @@ describe('UIOverlayRenderer', () => {
   });
 
   describe('overhead text', () => {
+    it('shows a Verzik mistake above the player only while its plugin is enabled', () => {
+      const state = createBaseState({ activePrayer: PrayerType.ProtectRange });
+      const projection = createMockProjection();
+      const position: [number, number] = [30, 24];
+      renderer.update(10, [
+        {
+          ...overheadTextEvent({ kind: 'actor', actorId: 'player' }, 'Bye!', 10, 90),
+          overheadTextPlugin: 'verzikMistakes',
+        },
+      ]);
+
+      const shown = createQueue();
+      renderer.buildPrayerOverheads(shown, projection, state, position);
+      renderer.buildPlayerOverheadText(shown, projection, state, position, 10, null, ['verzikMistakes']);
+      expect(shown.overheadTexts?.[0]?.text).toBe('Bye!');
+      expect(shown.overheadTexts?.[0]?.screenY).toBeLessThan(shown.overheadIcons![0].screenY);
+
+      const hidden = createQueue();
+      renderer.buildPlayerOverheadText(hidden, projection, state, position, 11);
+      expect(hidden.overheadTexts).toBeUndefined();
+    });
+
     it('projects active NPC speech below the NPC health bar', () => {
       const npc = createNpcState({
         id: 'test_boss',

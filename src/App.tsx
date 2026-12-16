@@ -207,6 +207,7 @@ const POPOUT_DEFAULT_HEIGHT_PX = 720;
 const ignoreMarkerEdit = (): void => {};
 
 const RENDER_STATUS_OK: RenderStatus = { kind: 'ok' };
+const VERZIK_OVERHEAD_TEXT_PLUGINS = ['verzikMistakes'] as const;
 
 // Like stepMarksDebug, render-only. "stack" presents an active prayer and attack cooldown in
 // the displayed frame so the real overhead plugins can be inspected without advancing a fight.
@@ -437,6 +438,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
     entityHider,
     tzhaarHpTrackerEnabled,
     tzhaarHpTracker,
+    verzikMistakesEnabled,
     infernoAdditionsEnabled,
     infernoAdditions,
     colosseumAdditionsEnabled,
@@ -683,6 +685,12 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
   useEventAudioScope(eventAudioPlayerRef, audioEngine, activeEncounterKind, sceneLoadId);
   const settledEncounterKind =
     sceneState.kind === 'encounter' ? sceneState.encounterKind : sceneState.kind === 'lobby' ? 'lobby' : null;
+  const overheadTextPlugins = encounterPluginOptions(
+    'verzikMistakes',
+    settledEncounterKind,
+    verzikMistakesEnabled,
+    VERZIK_OVERHEAD_TEXT_PLUGINS,
+  );
   const activeTzhaarHpTracker = encounterPluginOptions(
     'tzhaarHpTracker',
     settledEncounterKind,
@@ -3371,6 +3379,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             showNpcAttackTimerMetronome={npcAttackTimerMetronomeEnabled}
                             entityHider={entityHiderEnabled ? entityHider : null}
                             tzhaarHpTracker={activeTzhaarHpTracker}
+                            overheadTextPlugins={overheadTextPlugins ?? undefined}
                             pillarAdditions={pillarAdditions}
                             displayEdits={displayEdits}
                             customMenuSwapsEnabled={customMenuSwapsEnabled}
@@ -3753,6 +3762,8 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
               updateSetting('entityHider', { ...entityHider, [option]: !entityHider[option] })
             }
             tzhaarHpTrackerEnabled={tzhaarHpTrackerEnabled}
+            verzikMistakesEnabled={verzikMistakesEnabled}
+            onVerzikMistakesToggle={() => updateSetting('verzikMistakesEnabled', !verzikMistakesEnabled)}
             onTzhaarHpTrackerToggle={() => updateSetting('tzhaarHpTrackerEnabled', !tzhaarHpTrackerEnabled)}
             tzhaarHpTracker={tzhaarHpTracker}
             onTzhaarHpTrackerChange={(options) => updateSetting('tzhaarHpTracker', options)}

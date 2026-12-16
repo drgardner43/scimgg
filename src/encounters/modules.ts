@@ -64,6 +64,8 @@ import { BESIDE_BOSS_TILE as VARDORVIS_START } from './vardorvis/arena';
 import { VARDORVIS_MAP_SQUARE } from './vardorvis/constants';
 import { VARDORVIS_CONTROLS } from './vardorvis/controls';
 import { VardorvisEncounter } from './vardorvis/VardorvisEncounter';
+import { VERZIK_MAP_SQUARE, VERZIK_PLAYER_START } from './verzik/constants';
+import { VERZIK_CONTROLS, VerzikEncounter } from './verzik/VerzikEncounter';
 import {
   BLOODIED_BLOWS_CONFIG,
   DIVINE_SEVERANCE_CONFIG,
@@ -460,6 +462,27 @@ export const ENCOUNTER_CORE_MODULES: readonly EncounterCoreModule[] = [
       },
     },
     controls: buildBandosControls(),
+  },
+  {
+    kind: 'verzik',
+    factory: () => new VerzikEncounter(),
+    descriptor: {
+      kind: 'verzik',
+      displayName: 'Verzik Vitur',
+      description: 'Fight Verzik in solo Normal Mode from Phase 2, Phase 3, or enrage.',
+      mapSquare: VERZIK_MAP_SQUARE,
+      playerStart: [...VERZIK_PLAYER_START],
+      loadsMapLocs: true,
+      collision: { mode: 'auto', seed: [...VERZIK_PLAYER_START] },
+      isWorkInProgress: true,
+      victory: {
+        eyebrow: 'Triumphant',
+        title: 'VICTORY',
+        narrative: 'VERZIK VITUR DEFEATED',
+        accent: 'gold',
+      },
+    },
+    controls: VERZIK_CONTROLS,
   },
 ];
 

@@ -106,7 +106,7 @@ export const BossHealthControl: React.FC<BossHealthControlProps> = ({
  * One phase button. Its hint, when the encounter gives one, is a hover card under it. A preset named by
  * its `phase` shows only its label, since its HP need not tell it apart.
  */
-const PresetButton: React.FC<{ preset: BossHpPreset; bossName: string; onApply: () => void }> = ({
+export const PresetButton: React.FC<{ preset: BossHpPreset; bossName: string; onApply: () => void }> = ({
   preset,
   bossName,
   onApply,
