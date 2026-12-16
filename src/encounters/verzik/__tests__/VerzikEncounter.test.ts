@@ -89,6 +89,7 @@ import {
   WEB_OVERLAP_CAPTURE,
   WEB_PARTIAL_BREAK,
   WEB_PUSH_CAPTURES,
+  WEB_SNAP_AFTER_DEFEAT,
   WEB_SPIN_FINAL_VOLLEY,
   WEB_STEP_OFF_ON_LANDING,
   WEB_WALK_CAPTURE,
@@ -887,6 +888,38 @@ describe('Verzik Phase 3', () => {
     }
     advance(engine, observed.end + offset);
     expect(engine.getState().npcs).toEqual([]);
+  });
+
+  it('resolves a bound web on its expiry tick during Verzik’s death form', () => {
+    const trace = WEB_SNAP_AFTER_DEFEAT;
+    const tile: Coordinate = [...trace.tile];
+    const exit: Coordinate = [28, 23];
+    const engine = setup({ tile, roll: () => (trace.damage - 26 + 0.5) / 30 });
+    const encounter = engine['encounter'] as VerzikEncounter;
+    const boss = engine['worldState'].getNpc(BOSS)!;
+    boss.combat.nextActionTick = 100;
+    encounter['webFlights'] = [{ tile, landTick: 1 }];
+    const offset = 1 - trace.land;
+    const defeat = trace.defeat + offset;
+    const snap = trace.snap + offset;
+
+    advance(engine, defeat - 1);
+    boss.position = [29, 21];
+    queuePlayerHit(engine, boss, defeat);
+    advance(engine, trace.morph + offset, exit);
+    expect(engine.getState().playerPosition).toEqual(tile);
+    expect(engine.getState().npcs).toContainEqual(
+      expect.objectContaining({ npcTypeId: VERZIK_DEATH_FORM_NPC_ID, spawnTick: trace.morph + offset }),
+    );
+    expect(engine.getDamageHistory().filter(({ source }) => source === 'Verzik webs')).toEqual([]);
+
+    advance(engine, snap);
+    expect(engine.getDamageHistory()).toContainEqual(
+      expect.objectContaining({ source: 'Verzik webs', tick: snap, effectiveDamage: trace.damage }),
+    );
+    expect(engine.getLastTickEvents()).toContainEqual(
+      expect.objectContaining({ type: 'hitsplat_spawned', targetId: 'player', amount: trace.damage, tick: snap }),
+    );
   });
 
   it('keeps the web recovery on enrage and morphs two ticks after a kill at the anchor', () => {

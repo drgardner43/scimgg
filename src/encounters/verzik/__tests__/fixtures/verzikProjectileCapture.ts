@@ -147,6 +147,10 @@ export const WEB_WALK_CAPTURE = {
 // and both disappear fourteen ticks after the first arrived.
 export const WEB_OVERLAP_CAPTURE = { arrivals: [287, 288], expiry: 301, tile: [27, 24] } as const;
 
+// O, 20261213-130908-Verzik-Vitur_14.jsonl: the player is bound at (28,22)
+// before Verzik dies and takes 37 as the web expires during the death form.
+export const WEB_SNAP_AFTER_DEFEAT = { land: 287, defeat: 298, morph: 300, snap: 301, tile: [28, 22], damage: 37 } as const;
+
 // C, 20261207-172737-Verzik-Vitur_2.jsonl, t409–410. Two runners leave
 // (36,26) on the landing tick and finish their run at (36,24).
 export const WEB_STEP_OFF_ON_LANDING = { tile: [36, 26], to: [36, 24] } as const;

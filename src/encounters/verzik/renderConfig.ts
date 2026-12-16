@@ -45,7 +45,8 @@ export const VERZIK_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
       idleSeqId: VERZIK_THRONE_DEPARTURE.pose,
       walkSeqId: VERZIK_THRONE_DEPARTURE.pose,
     },
-    { npcTypeId: VERZIK_THRONE.npcTypeId },
+    // The throne's bridge tile at (32,37) is 96 OSRS units above level 0 in cache 2772.
+    { npcTypeId: VERZIK_THRONE.npcTypeId, heightOffset: 96 },
     { npcTypeId: VERZIK_FALLING_PILLAR.npcTypeId, spawnSeqId: VERZIK_FALLING_PILLAR.sequenceId },
     { npcTypeId: VERZIK_PILLAR_RUBBLE.npcTypeId, spawnSeqId: VERZIK_PILLAR_RUBBLE.sequenceId },
     {

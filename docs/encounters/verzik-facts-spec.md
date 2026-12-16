@@ -229,7 +229,9 @@ The 5×5 transition form starts at southwest tile (30,35), with its center on th
 uses pose `8112` throughout the flight due south. The throne actor leaves at +3. In L and N, all
 six pillars start `8052` at tick 0, change to rubble with `8104` at +4, and disappear at +6. A, I
 and O show rubble at +5 and removal at +7. The sim plays the six-pillar sequence from L and N and
-opens the player at (35,26), two tiles east of the Phase 2 footprint.
+opens the player at (35,26), two tiles east of the Phase 2 footprint. The renderer keeps the cache
+chair as scenery on the dais after the throne actor leaves. The bridge tile at (32,37) is 96 height
+units above the arena floor in cache 2772.
 
 ## Phase 1
 
@@ -822,9 +824,11 @@ Tornadoes keep pursuing through the original death animation and disappear at th
 The two post-death tornado tile overlaps in B and J produce no tornado splat. C:t593 shows
 a final three-web volley on the death tick. Seven committed webs land after the death
 sequence starts, including two from the last volley after the morph. Existing webs continue
-to expire during the death form. Any left at the end disappear with it, including 30 in
-C:t601 and five in F:t563. The sim keeps existing and newly landed webs visible after the
-kill and ends their ability to bind or damage.
+to expire during the death form. In O:t287–301, the recorder stays on a web through the t298
+death cue and t300 morph, then takes 37 as the web disappears at t301. The sim keeps an
+existing bind until its web expires or is destroyed. Remaining webs disappear with the death
+form, including 30 in C:t601 and five in F:t563. Whether a web can first bind a player during
+the death sequence remains unverified.
 
 Applying the recorded windup, distance, recipient death and boss morph to all 915 basic
 flights in A–P matches whether a splat appears on the scheduled tick in 914 cases. All ten

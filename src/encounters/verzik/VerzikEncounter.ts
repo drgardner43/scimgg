@@ -427,7 +427,8 @@ export class VerzikEncounter implements Encounter {
     }
     const result: EnvironmentalDamage[] = [];
     if (this.outcome.phase !== 'active' || !ctx.world.getNpc(VERZIK_PHASE_THREE_ID)?.alive) {
-      this.resolveWebs(ctx, result, false);
+      // O:t298–301 stays bound through the death morph and takes the snap on expiry.
+      this.resolveWebs(ctx, result);
       return result;
     }
 
@@ -640,8 +641,6 @@ export class VerzikEncounter implements Encounter {
     for (const npc of ctx.world.getNpcs()) {
       if (npc.id.startsWith('verzik-nylo-')) ctx.despawnNpc(npc.id);
     }
-    if (this.boundWeb !== null) ctx.releasePlayerMovementBind();
-    this.boundWeb = null;
     this.nyloExplodesAt.clear();
     this.yellow = null;
     const boss = ctx.world.getNpc(defeat.npcId);
@@ -731,6 +730,8 @@ export class VerzikEncounter implements Encounter {
       this.webFlights = [];
       for (const id of this.webs.keys()) ctx.despawnNpc(id);
       this.webs.clear();
+      if (this.boundWeb !== null) ctx.releasePlayerMovementBind();
+      this.boundWeb = null;
       ctx.despawnNpc(deathForm.id);
     }
     if (this.outcome.phase === 'resolving' && ctx.tick >= this.outcome.completionTick) {
@@ -1015,7 +1016,7 @@ export class VerzikEncounter implements Encounter {
     emitEncounterVisual(ctx.tickEvents, { animations: [], graphics: [], projectiles });
   }
 
-  private resolveWebs(ctx: EncounterContext, damage: EnvironmentalDamage[], active = true): void {
+  private resolveWebs(ctx: EncounterContext, damage: EnvironmentalDamage[]): void {
     for (const [index, flight] of this.webFlights.entries()) {
       if (flight.landTick !== ctx.tick) continue;
       const id = `verzik-web-${ctx.tick}-${index}`;
@@ -1052,7 +1053,7 @@ export class VerzikEncounter implements Encounter {
       if (this.boundWeb !== id) continue;
       this.boundWeb = null;
       const player = ctx.world.getPlayer();
-      if (!active || !player?.alive || !npc?.alive) continue;
+      if (!player?.alive || !npc?.alive) continue;
       if (player.equipment.boots === ARANEA_BOOTS && ctx.tick >= this.araneaWebReadyAt) {
         this.araneaWebReadyAt = ctx.tick + ARANEA_WEB_COOLDOWN;
         continue;

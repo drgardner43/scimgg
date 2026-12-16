@@ -7,7 +7,7 @@ import { createVerzikNpc } from './phaseThree';
 // Captures A–P place the flying form at the throne before it travels due south.
 // L and N show all six pillar collapses. In most runs the northwest pillar is already down.
 export const VERZIK_THRONE_DEPARTURE = { id: 'verzik-throne-departure', npcTypeId: 8371, pose: 8112 } as const;
-export const VERZIK_THRONE = { id: 'verzik-throne', npcTypeId: 8380 } as const;
+export const VERZIK_THRONE = { id: 'verzik-throne', npcTypeId: 8380, position: [31, 36], size: 3 } as const;
 export const VERZIK_FALLING_PILLAR = { npcTypeId: 8377, sequenceId: 8052 } as const;
 export const VERZIK_PILLAR_RUBBLE = { npcTypeId: 8378, sequenceId: 8104 } as const;
 export const VERZIK_PHASE_TWO_PLAYER_START: Coordinate = [
@@ -42,7 +42,7 @@ function scenery(id: string, npcTypeId: number, position: Coordinate, size: numb
 export function createPhaseTwoOpening() {
   return [
     scenery(VERZIK_THRONE_DEPARTURE.id, VERZIK_THRONE_DEPARTURE.npcTypeId, [30, 35], 5, 0),
-    scenery(VERZIK_THRONE.id, VERZIK_THRONE.npcTypeId, [31, 36], 3, 0),
+    scenery(VERZIK_THRONE.id, VERZIK_THRONE.npcTypeId, [...VERZIK_THRONE.position], VERZIK_THRONE.size, 0),
     ...PILLARS.map((tile, i) => scenery(pillarId(i), VERZIK_FALLING_PILLAR.npcTypeId, [...tile], 5, 0)),
   ];
 }
