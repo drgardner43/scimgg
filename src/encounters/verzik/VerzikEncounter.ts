@@ -383,7 +383,6 @@ export class VerzikEncounter implements Encounter {
         this.webStart !== null && tick < this.webStart + WEB_SPIN && world.getNpc(VERZIK_PHASE_THREE_ID)?.alive
           ? WEB_FOOTPRINT
           : undefined,
-      deferPlayerAttack: (targetId) => targetId === VERZIK_PHASE_THREE_ID && this.webWalk !== null,
       resolveTargetHitDamage: (hit, ctx) => {
         const { target, damage } = hit;
         if (this.usesPhaseTwoCombat && target.id !== VERZIK_PHASE_THREE_ID) {
@@ -585,13 +584,14 @@ export class VerzikEncounter implements Encounter {
 
     if (this.basics === 4) {
       const special = SPECIALS[this.nextSpecial];
-      if (
-        special === 'webs' &&
-        (this.webWalk?.tick === ctx.tick ||
-          tileDistance(npc.position, WEB_ANCHOR) > 0 ||
-          ctx.npcMovements?.get(npc.id)?.moved)
-      ) {
-        return NO_DAMAGE;
+      if (special === 'webs') {
+        const atCenter = tileDistance(npc.position, WEB_ANCHOR) === 0;
+        if (!atCenter || this.webWalk?.tick === ctx.tick || ctx.npcMovements?.get(npc.id)?.moved) {
+          // P:t250–251 and Wiki Sticky webs. Attack clicks drop on the walk. Once she reaches center,
+          // the attack gate expires before the next tick's input so a fresh click can hit at spin start.
+          npc.attackBlockedUntilTick = atCenter ? ctx.tick + 1 : Number.POSITIVE_INFINITY;
+          return NO_DAMAGE;
+        }
       }
       this.basics = 0;
       this.nextSpecial = (this.nextSpecial + 1) % SPECIALS.length;
@@ -601,6 +601,7 @@ export class VerzikEncounter implements Encounter {
           return this.basicAttack(npc, ctx);
         case 'webs':
           npc.facing = this.webWalk?.spinFacing ?? npc.facing;
+          npc.attackBlockedUntilTick = undefined;
           this.webWalk = null;
           this.webStart = ctx.tick;
           this.webSpins++;

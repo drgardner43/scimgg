@@ -85,6 +85,7 @@ import {
   SOLO_LIGHTNING_DAMAGE,
   SOLO_LONG_URN_DODGE,
   SOLO_POST_RED_LIGHTNING_ROTATION,
+  WEB_ATTACK_OPENING_CAPTURE,
   WEB_BREAK_RELEASE,
   WEB_DEATH_VOLLEY,
   WEB_LAST_TICK_ENTRY,
@@ -673,32 +674,37 @@ describe('Verzik Phase 3', () => {
     expect(boss.facing).toBe(trace.spinFacing);
   });
 
-  it('keeps an attack clicked during the web walk ready for the first spin tick', () => {
-    // P:t250–252: Attack click on the last step, first swing with 8127, then damage.
-    const engine = setup({ tile: [32, 20], mechanics: { infiniteHealth: true } });
+  it.each([false, true])('requires a fresh attack on the first spin tick (clicked=%s)', (clickedOnSpin) => {
+    const trace = WEB_ATTACK_OPENING_CAPTURE;
+    const engine = setup({ tile: [...trace.playerTile], mechanics: { infiniteHealth: true } });
     engine.setEquipment({ weapon: 22325 });
     const encounter = engine['encounter'] as VerzikEncounter;
     const boss = engine['worldState'].getNpc(BOSS)!;
-    boss.position = [35, 22];
+    boss.position = [...trace.from];
     encounter['basics'] = 4;
     encounter['nextSpecial'] = 1;
-    const lastStep = CAPTURES.opening.first + 5;
+    const walkStart = CAPTURES.opening.first;
+    const lastStep = walkStart + trace.lastStep - trace.walkStart;
+    const spin = walkStart + trace.spin - trace.walkStart;
     const playerAttacked = () =>
       engine.getLastTickEvents().some((event) => isCoreEvent(event, 'attack_started') && event.sourceId === 'player');
 
-    advance(engine, lastStep - 1);
-    engine.applyAction({ type: 'attackTarget', targetId: BOSS });
-    advance(engine, lastStep);
+    advance(engine, walkStart - 1);
+    for (let tick = walkStart; tick <= lastStep; tick++) {
+      engine.applyAction({ type: 'attackTarget', targetId: BOSS });
+      advance(engine, tick);
+      expect(playerAttacked()).toBe(false);
+      expect(engine.getAttackTarget()).toBeNull();
+    }
     expect(boss.position).toEqual([29, 21]);
-    expect(playerAttacked()).toBe(false);
-    expect(engine['worldState'].getPlayer()?.attackTarget).toBe(BOSS);
 
-    advance(engine, lastStep + 1);
+    if (clickedOnSpin) engine.applyAction({ type: 'attackTarget', targetId: BOSS });
+    advance(engine, spin);
     expect(cue(engine)[0]?.animations[0].clipId).toBe('web');
-    expect(playerAttacked()).toBe(true);
+    expect(playerAttacked()).toBe(clickedOnSpin);
 
     engine.applyAction({ type: 'attackTarget', targetId: null });
-    advance(engine, lastStep + 2, [30, 20]);
+    advance(engine, spin + 1, [30, 20]);
     expect(engine.getState().playerPosition).toEqual([30, 20]);
   });
 

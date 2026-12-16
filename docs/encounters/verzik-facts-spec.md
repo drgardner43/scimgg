@@ -657,17 +657,18 @@ launch from the center of the spin footprint (32.5,24.5), including A:t410 where
 to (28,22) on the same tick.
 
 Verzik drops her combat target during the walk and spin and reacquires it at +30 in all
-18 spins that reach that tick. P:t250–252 records an Attack click on the final walking tick,
-Scythe swings as 8127 starts and damage on the next tick. A:t378–382 and F:t513–515
-show the same click and swing order. The sim holds the player's queued attack through the
-walk and lets it fire on the first spin tick if the player is in reach and ready.
+18 spins that reach that tick. P:t250–252 records Attack clicks on the final walking tick
+and again on the spin tick, Scythe swings as 8127 starts, and damage on the following tick.
+The Wiki describes Verzik as invulnerable during the walk and advises repeated clicks to
+catch the opening. The sim discards Attack clicks processed while she walks. A fresh click
+can start an attack on the first spin tick if the player is in reach and ready.
+[Sticky webs](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Sticky_webs)
 
 Across all 20 spin openings, seven players start the windup under her footprint. All seven
 are moved to the center of the nearest outside edge and play player sequence 1114 on the
 windup tick, including C:t395 and F:t342. East wins both
 observed equal-distance exits. The model uses the horizontal edge on ties and the south
 edge at the exact center. No player occupies her footprint from windup through +29.
-[Sticky webs](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Sticky_webs)
 
 In 528 of 529 ordinary volleys across A–P, all three destinations lie within the same
 six-by-six square from one player's pre-move tile, spanning offsets -3 to +2 on each axis.

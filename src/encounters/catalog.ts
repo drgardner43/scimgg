@@ -147,7 +147,8 @@ export const ENCOUNTER_CATALOG: readonly EncounterCatalogEntry[] = [
   // 3: Phase 3 retains projectile style preference and uses a lower melee chance before enrage.
   // 4: Phase 2 urnbomb flight uses the full distance to the mark.
   // 5: Phase 3 holds the player's queued attack during Verzik's walk into webs.
-  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 5 },
+  // 6: Attacks clicked during the Phase 3 web walk drop until the spin starts.
+  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 6 },
 ];
 
 const ENTRY_BY_KIND: ReadonlyMap<string, EncounterCatalogEntry> = new Map(

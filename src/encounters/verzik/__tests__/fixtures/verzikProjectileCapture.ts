@@ -188,6 +188,15 @@ export const WEB_WALK_CAPTURE = {
   spinFacing: 1024,
 } as const;
 
+// P:t244–252. The player clicks during the final approach step and again on the tick of 8127 and the Scythe swing.
+export const WEB_ATTACK_OPENING_CAPTURE = {
+  from: [35, 22],
+  playerTile: [32, 20],
+  walkStart: 245,
+  lastStep: 250,
+  spin: 251,
+} as const;
+
 // B, 20261206-180327-Verzik-Vitur_1.jsonl. Two webs coexist on the tile
 // and both disappear fourteen ticks after the first arrived.
 export const WEB_OVERLAP_CAPTURE = { arrivals: [287, 288], expiry: 301, tile: [27, 24] } as const;

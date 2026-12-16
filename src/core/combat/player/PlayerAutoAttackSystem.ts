@@ -258,8 +258,6 @@ export function processPlayerAutoAttack(player: PlayerActor, deps: PlayerAutoAtt
     return;
   }
 
-  if (deps.encounterRules?.deferPlayerAttack?.(npc.id, { tick: deps.world.tick, player, world: deps.world })) return;
-
   const styleIndex = player.selectedAttackStyleIndex;
   const manualCastSpell = player.manualCastSpell;
   const {
