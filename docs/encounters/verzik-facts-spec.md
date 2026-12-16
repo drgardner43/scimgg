@@ -929,10 +929,15 @@ Magic active. The earlier urn at t654 is still due to land then. H5:t660 shows t
 same conflict with a five-point drain after the urn label at t656. Both cases
 support blood casts on the new slot. Reconstructing the uncertain cast labels using
 projectile duration, prayer drain and the existing four-urn rotation, then replaying
-the inferred blood decisions, gives 17 of 25 HP-loss ticks and two extra ticks.
+the inferred blood decisions, gives 17 of 25 HP-loss ticks and two extra ticks. S4 loses
+10 HP at t646 with all three melee stats already at 118. They stay boosted past the
+initial t276 dose's expiry and return to 99 together at t1146, exactly 500 ticks after
+the loss. This fits a divine super combat re-dose. Excluding that loss gives 17/24.
+[Divine super combat potion](https://oldschool.runescape.wiki/w/Divine_super_combat_potion)
+
 At H14:t729, Spellbook Swap also shifts the observed 11-HP loss to t732. Applying
-the same stall adjustment as before reds gives 18 of 25 matches and one extra tick.
-Six of the remaining losses are 10 HP. H11:t712 is the remaining 11-HP loss.
+the same stall adjustment as before reds gives 18 of 24 matches and one extra tick.
+Five of the remaining losses are 10 HP. H11:t712 is the remaining 11-HP loss.
 From the pre-move tile (31,32) at t708, lightning would arrive four ticks later
 at t712. A blood flight from the t704 turn could still be visible to the tracker at
 t708. The replay labels t708 as blood and t712 as lightning, and has no HP loss
@@ -1001,6 +1006,12 @@ other losses in green-ball windows fit the locator orb's ten-point drop or its o
 The timing and amount support these explanations. Individual hitsplat sources remain absent
 from the solo export. [Spellbook Swap](https://oldschool.runescape.wiki/w/Spellbook_Swap)
 
+All 47 still-unattributed 10-HP losses leave Attack, Strength and Defence unchanged at 118.
+P:t7 loses 10 HP as a divine super combat potion changes from two doses to one, with no
+recorded change to any of those stats. The solo exports omit inventory changes. A single
+stat snapshot at full boost leaves the cause of a 10-HP loss ambiguous.
+[Divine super combat potion](https://oldschool.runescape.wiki/w/Divine_super_combat_potion)
+
 Supplying the observed basic styles matches 272–327 of the 544 HP-loss ticks across four
 seeds. Damage rolls remain random in that check.
 
@@ -1056,7 +1067,8 @@ gives 219 of 220 matches and nine unexplained extra hits. H11:t499 remains the u
 The Phase 2 Nylocas movement check matches 389 of 392 decisions, including all 171 observed
 steps. The three differences are moves the sim starts one tick early. In the nine post-Reds
 traces with attack labels, all 52 red summon ticks match when the first summon is supplied.
-The reconstructed attack sequence matches 17 of 25 net HP-loss ticks there.
+The reconstructed attack sequence matches 17 of 24 net HP-loss ticks after excluding the
+S4 divine potion loss.
 
 ### Natural HP transitions
 
