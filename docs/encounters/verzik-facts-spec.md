@@ -1,7 +1,9 @@
 # Verzik Vitur — facts spec
 
-Capture evidence for the solo Normal Mode simulator. The [open questions](./verzik-open-questions.md)
-track uncertainties that affect solo play.
+Capture evidence for the solo Normal Mode simulator. The [recording backtest](#full-recording-backtest)
+uses the 16 full team captures to verify shared rules with the same positions, windups and targets
+as the game. The solo encounter applies those rules with one player. The
+[open questions](./verzik-open-questions.md) track the remaining uncertainties that affect solo play.
 
 ## Captures
 
@@ -34,10 +36,12 @@ coordinates in the capture. The instanced scene bases differ between runs. Playe
 true tile. NPC `tile` is the southwest footprint anchor. X increases east and Y increases north.
 One game tick is 30 client cycles.
 
-The Phase 2 solo comparisons also use eleven public Normal Mode replays from the
+The Phase 2 solo comparisons also use eleven public Normal Mode replay exports from the
 [Blert solo leaderboard](https://blert.io/leaderboards/tob/regular/1). S1–S11 refer to
-these runs. Blert records exact player HP, positions, equipment changes and NPC spawns.
-Its P2 attack labels come from the projectile seen by the plugin and can appear on the
+these runs. Blert records player HP, positions, equipment changes and NPC spawns. The public exports
+have attack labels and HP changes, while the full team captures include individual projectiles
+and hitsplats used to verify the shared combat rules.
+Blert's Phase 2 attack labels come from the projectile seen by the plugin and can appear on the
 next attack slot during a longer flight. NPC HP is scaled from the plugin's own table.
 [Blert plugin, MIT, aa1a94d6](https://github.com/blert-io/plugin/tree/aa1a94d624c4079e68379f56b57a67e1a2f0c8a1)
 
@@ -844,9 +848,10 @@ a player whose death was recorded at t416.
 
 ## Comparison with the Phase 2 preview
 
-A standalone run through the live engine constructor and replay rebuild used the recorded
-end-of-previous-tick positions as input, with sim tick 0 at the Phase 2 morph. This checks cue
-alignment and uses the captured position when a real-game move changes it.
+The original Phase 2 preview was compared through the live engine constructor and replay rebuild
+using recorded end-of-previous-tick positions, with sim tick 0 at the Phase 2 morph. The
+[current replay party checks](#replay-party-checks) also verify the playable encounter's damage and
+derive the volley timing from the recorded actors.
 
 | Check | Result |
 | --- | --- |
@@ -943,11 +948,12 @@ with corresponding HP losses, so this replay needs direct projectile evidence.
 
 ## Phase 3 replay comparison
 
-The movement-driven comparison starts at the recorded Phase 3 morph, feeds in the recorded tank's
-tile before movement each tick and applies the observed enrage tick. When the current sim follows
-that tile, it matches 393 of 681 movement steps, 964 of 2,246 boss positions, 164 of 215 basic
-slots and 26 of 45 special slots. The previous pursuit rule matched 157 moves, 727 positions,
-163 basic slots and 27 special slots using the same inputs before the final hazard changes.
+An earlier movement comparison starts at the recorded Phase 3 morph, feeds in the recorded tank's
+tile before movement each tick and applies the observed enrage tick. The later pursuit build
+matches 393 of 681 movement steps, 964 of 2,246 boss positions, 164 of 215 basic slots and 26 of 45
+special slots. The previous pursuit rule matched 157 moves, 727 positions, 163 basic slots and 27
+special slots using the same inputs. The [replay party checks](#replay-party-checks) supply each
+projectile recipient's tile separately from the tank's tile.
 
 Providing the recorded boss anchors as well matches all 215 basic slots and all 45 special slots.
 That comparison isolates rotation from pursuit, including the travel time to the web anchor. It
@@ -1030,19 +1036,66 @@ This check leaves the equipment sampling tick unresolved.
 
 ## Full recording backtest
 
-The 16 group captures A–P are the primary source for windups, projectile arrivals, splats and
-inventory changes. The backtest supplies the recorder's tiles, gear, Defence and Magic levels, overhead and boost
-prayers to the solo sim at the observed phase boundaries, then compares until the recorder dies
-or the phase ends. It removes one 10-damage splat for each divine super combat drink confirmed
-by a drink click and an inventory change on the damage cycle. Five splats in each phase were excluded.
-A damage match means a positive hitsplat on the same tick, irrespective of source or amount.
+The 16 full team captures A–P are the primary evidence for shared combat rules. For each rule,
+the backtest supplies its recorded inputs and compares the result with the observed outcome. A
+1:1 match applies to the measured result, such as a mark's tile or a projectile's arrival tick.
+The solo encounter uses the same range, flight and exposure rules with the solo player as the
+target. Mechanics that explicitly depend on player count, such as Phase 2 lightning chains,
+have their own solo behavior.
 
-| Group comparison | Phase 2 | Phase 3 |
+### Replay party checks
+
+The backtest registers each teammate as a replay-driven NPC and places them at their recorded
+pre-movement tile. In Phase 2, it supplies the recorded windup. For cabbages, it uses Verzik's
+recorded facing to identify the primary target, then derives the marks and their shared arrival
+tick from the actors' tiles. The recorder keeps their own tile and protection prayer. The
+engine's urn hazard resolver checks whether the recorder takes damage on a predicted mark.
+
+| Phase 2 check on the same recorded windups | Recorder only | Replay party |
+| --- | ---: | ---: |
+| Cabbage arrival ticks matched | 281 / 333 | 333 / 333 |
+| Cabbage marks matched across the party | 333 / 1,315 | 1,315 / 1,315 |
+| Recorder's cabbage damage ticks matched | 31 / 43 | 43 / 43 |
+| Extra cabbage damage ticks on the recorder | 9 | 0 |
+
+A:t136 gives a concrete example. Verzik faces a teammate three tiles away and the entire volley
+lands at +2, including the cabbage aimed at the recorder five tiles away. The same distance rule
+gives +3 when the recorder is the only target. The selected actor also gives the correct
+bounce-versus-projectile range check on all 645 windups with a resolvable target. The observed
+target's distance reproduces all 239 checked first-leg lightning, blood and purple arrival ticks.
+N:t136 has no resolved first lightning target.
+
+In Phase 3, the roster uses the recorded tank for the melee eligibility check and each
+recipient's tile for their projectile. All 19 recorded melee windups have an eligible tank
+after Verzik's step. The recorder would have qualified on nine. The flight rules reproduce all
+893 basic projectile durations in the recorder's active combat windows, including all 202
+aimed at the recorder. Across the wider capture windows, all 915 measured basic projectile
+geometries match when given their recorded origins and targets.
+
+Separate checks with recorded placements reproduce all eight web snap ticks and all 40 yellow
+cover and audiovisual outcomes. In H:t421–429 the recorder is the sole survivor. Verzik commits
+two overlapping ranged flights on the five-tick cadence, landing a zero at t427 and a 17 at
+t429. The regression supplies those windup tiles and controlled rolls to reproduce the miss
+and protected maximum hit.
+
+### Solo simulation driven by the recorder's inputs
+
+This diagnostic supplies the recorder's tiles, gear, Defence and Magic levels, overhead and
+boost prayers at the observed phase boundaries. The solo encounter chooses its attacks and
+rolls damage independently. The comparison runs until the recorder dies or the phase ends.
+It excludes one 10-damage splat per verified divine super combat sip. The drink click and the
+inventory change on the damage cycle confirm five exclusions in each phase. A damage match
+here means any positive hitsplat on the same tick.
+
+| Solo run compared with the team timeline | Phase 2 | Phase 3 |
 | --- | ---: | ---: |
 | Attack on the same tick | 682 / 682 | 239 / 316 |
 | Same attack on the same tick | 443 / 682 | 106 / 316 |
 | Positive hitsplat on the same tick | 46 / 97 | 31 / 135 |
 | Extra positive hitsplat ticks | 158 | 193 |
+
+These counts locate divergences caused by party movement, target selection and independent
+rolls. Accuracy of the shared rules is measured by the replay party checks above.
 
 ### Phase 2 differences
 
@@ -1050,68 +1103,39 @@ The 51 missed ticks include 18 cabbages, 15 lightning hits (10 first legs and fi
 10 Nylocas explosions, four bounces, three purple landings and one blood spell. On 11 of the
 18 missed cabbage ticks the sim chose a different attack at windup. The other seven cabbages
 were due one or two ticks later in the sim because the recorded volley used the distance to
-another player. The sim reproduces all 43 cabbage exposures and four purple exposures in
-the comparison window when given the recorded marks and arrival ticks.
+another player. Supplying the recorded marks and arrival ticks also reproduces all four purple
+exposures in the comparison window.
 
-Lightning accounts for 67 of the 158 extra damage ticks, blood spells for 31, cabbages for 21
-and bounces for 20. Nylocas account for 13 and purple landings for six. The solo sim sends
-the lightning and blood projectiles to its one player.
-The group recorder can take a later lightning leg, be outside a blood spell's splash, or have
-Verzik select a different person for a bounce. These differences affect the damage score even
-when the attack slots agree.
+Lightning accounts for 67 of the 158 extra ticks, blood spells for 31, cabbages for 21, bounces
+for 20, Nylocas for 13 and purple landings for six. In a team fight, the recorder can take a
+later lightning leg or avoid a blood spell aimed at a teammate. In solo, the recorder is
+Verzik's target for both casts.
 
 ### Phase 3 differences
 
 Of 104 missed damage ticks, 89 are isolated magic or ranged hits. The sim chose a different
-attack for 44 of those, calculated a different flight from its boss position for 23, had no
-windup on the recorded tick for 13 and rolled zero damage on the correct impact tick for nine.
-The remaining 15 missed ticks involve Nylocas, melee, tornadoes, web expiries or overlapping hits.
+attack for 44, used a different flight from its boss position for 23, had no windup on the
+recorded tick for 13 and rolled zero on the correct impact tick for nine. The other 15 include
+Nylocas, melee, tornadoes, web expiries and overlapping hits.
+
 Of the 193 extra ticks, 140 carry a basic projectile and 18 carry a melee hit, one alongside a
 Nylocas explosion. The others are 11 yellow blasts, 10 Nylocas explosions, seven tornado
 contacts, four green balls and three web snaps.
 
-Supplying the boss's recorded tiles before and after movement while retaining the recorder as
-the recipient matches all 316 attack ticks. On the review branch it matches 175 attack types
-and 63 damage ticks. Supplying the recorded styles as well reproduces all 194 isolated recorder
-projectile impacts, including zeros, across eight combat seeds. Between 84 and 95 of the 135
-positive damage ticks match across those seeds. All 915 measured basic projectile geometries also
-match when given their recorded origins and targets. In H:t421–429, the recorder is the sole
-survivor. The five-tick cadence commits two overlapping ranged flights that land on t427 and
-t429 for zero and 17. The regression uses those windup tiles and fixes the rolls to reproduce
-the observed miss and protected maximum hit.
-
-Separate checks with the recorded placements reproduce all eight web snap ticks and all 40
-yellow cover and audiovisual outcomes. The solo Redemption check reproduces final HP in all 24
-green-ball endings when given the recorded input assumption.
-
-### Replay party checks
-
-The backtest registers each recorded teammate as an NPC and places them at their pre-movement
-tile on each tick. In Phase 2 it supplies the recorded windup type. For cabbages it uses the
-recorded facing to identify the primary target and computes the volley from the actors' tiles.
-The recorder keeps their own tile and protection prayer. The engine's urn hazard resolver
-determines whether the recorder takes damage from the predicted marks.
-
-| Phase 2 check on the same recorded windups | Recorder only | Replay party |
-| --- | ---: | ---: |
-| Correct cabbage arrival ticks | 281 / 333 | 333 / 333 |
-| Correct cabbage marks across the party | 333 / 1,315 | 1,315 / 1,315 |
-| Recorder's cabbage damage on the same tick | 31 / 43 | 43 / 43 |
-| Extra cabbage damage ticks on the recorder | 9 | 0 |
-
-The selected actor gives the correct bounce-versus-projectile range check on all 645 windups
-with a resolvable target. The observed target's distance also gives all 239 checked first-leg
-lightning, blood and purple arrival ticks. N:t136 has no resolved first lightning target.
-These checks supply the game's target choices and isolate the subsequent timing and range rules.
-
-The same NPC roster lets the Phase 3 check use the recorded tank for melee eligibility while
-aiming projectiles at each recipient. All 19 melee windups have an eligible tank after Verzik's
-step. The recorder would have qualified on nine. The flight rules reproduce the durations of
-all 893 ranged and magic projectiles in the recorder's active combat windows, including all
-202 aimed at the recorder. The full-fight hitsplat comparison above still uses the solo
-encounter's own decisions and damage rolls.
+On the review branch, supplying the boss's before- and after-movement tiles while retaining
+the recorder as the recipient matches all 316 attack ticks, 175 attack types and 63 positive
+damage ticks. Also supplying the recorded styles makes all 194 isolated basic attacks resolve
+on their recorded impact ticks, including attacks that roll zero. The same-tick positive damage
+count is 84–95 out of 135 across eight seeds. The
+[isolated hit-rate check](#phase-3-replay-comparison) compares observed and expected damage
+frequency across those attacks.
 
 ### Solo comparisons
+
+Public solo exports provide a separate check of attack cadence, HP changes and the mechanics
+specific to solo. They have less detail about individual projectiles and hitsplats than A–P.
+The [green-ball check](#green-ball) reproduces final HP in all 24 observed Redemption endings
+when given the same-tick self-damage assumption.
 
 In solo Phase 2 before Reds, 16 seeds per recording give 2,778 of 3,520 HP-loss tick matches
 and 2,747 extra simulated damage ticks. Most extras come from lightning or Nylocas. Providing
@@ -1147,8 +1171,7 @@ then starts the flying form at 2,625 HP with four-tick
 slots and continues into Phase 3 six ticks after defeat. It includes urnbombs, bounce, lightning,
 purple casts, the red summon and blood spells. Urnbombs use a provisional 30–50 damage roll
 to cover the observed 15–25 under ranged protection. The red's absorption starts at +40 and
-removes it at +42. The cap on solo lightning is 14 in the model. Party chains need a party
-simulation. [Jagex update](https://secure.runescape.com/m=news/minigame-tweaks-skilling-adjustments--more?oldschool=1) · [Solo Normal Mode example](https://www.youtube.com/watch?v=hVds9i_o46g)
+removes it at +42. The model caps solo lightning at 14. [Jagex update](https://secure.runescape.com/m=news/minigame-tweaks-skilling-adjustments--more?oldschool=1) · [Solo Normal Mode example](https://www.youtube.com/watch?v=hVds9i_o46g)
 
 Practice has in-fight jumps to P2 at 2,625 HP, Reds at 918 HP, and Enrage at 525 HP.
 The P3 jump plays the Phase 2 exit for two ticks and the transition for four ticks, then
