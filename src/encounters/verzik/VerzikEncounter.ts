@@ -594,7 +594,6 @@ export class VerzikEncounter implements Encounter {
       }
       this.basics = 0;
       this.nextSpecial = (this.nextSpecial + 1) % SPECIALS.length;
-      if (special !== 'nylocas') this.previousProjectileStyle = null;
       switch (special) {
         case 'nylocas':
           this.summonNylo(ctx);
@@ -803,12 +802,14 @@ export class VerzikEncounter implements Encounter {
     const roll = ctx.rollCombat();
     // The windup uses Verzik's updated footprint and the player's tile before player movement.
     const inMeleeRange = footprintDistance(boss, ctx.playerPos) === 1;
-    // Consecutive projectile basics repeat their style in 117/151 A–J and
-    // 45/59 K–P samples. Use a three-in-four repeat rate for the solo model.
+    // Estimate from 12/85 eligible melee windups before enrage and 14/37 after it in A–P and solo replays.
+    const meleeChance = inMeleeRange ? (this.enraged ? 1 / 3 : 1 / 6) : 0;
+    // Solo repeats the previous projectile style in 461/602 adjacent slots and
+    // 60/83 after specials. A:t321–328 also carries the ranged preference across melee.
     const magicChance =
       this.previousProjectileStyle === 'magic' ? 0.75 : this.previousProjectileStyle === 'range' ? 0.25 : 0.5;
-    const projectileRoll = inMeleeRange ? (roll - 1 / 3) / (2 / 3) : roll;
-    const style = inMeleeRange && roll < 1 / 3 ? 'melee' : projectileRoll < magicChance ? 'magic' : 'range';
+    const projectileRoll = (roll - meleeChance) / (1 - meleeChance);
+    const style = roll < meleeChance ? 'melee' : projectileRoll < magicChance ? 'magic' : 'range';
     const flight = style === 'melee' ? null : projectileBasic(boss, style, ctx.playerPos);
     const flightTicks = flight ? Math.ceil(flight.endDelayCycles / 30) : 0;
     const attack = resolveAttackRequest({
@@ -836,7 +837,7 @@ export class VerzikEncounter implements Encounter {
     if (inMeleeRange && boss.combat.targetId === player.id) {
       emitVerzikMistake(ctx.tickEvents, style === 'melee' ? 'meleeTanked' : 'meleeChanced');
     }
-    this.previousProjectileStyle = style === 'melee' ? null : style;
+    if (style !== 'melee') this.previousProjectileStyle = style;
     faceTile(boss, ctx.playerPos);
     boss.combat.nextActionTick = ctx.tick + boss.combat.attackSpeed;
     boss.combat.lastAttackTick = ctx.tick;

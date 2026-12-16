@@ -550,10 +550,11 @@ magic or ranged damage on impact. [Wiki mechanics](https://oldschool.runescape.w
 | Basic attack cues | Sequence 8124 precedes the magic projectile by two ticks. Sequence 8125 precedes the ranged projectile by three ticks. Regular stretches show seven-tick spacing before tornadoes and five-tick spacing afterwards. | B:t211/t218 and t367/t372/t377 |
 | Basic projectile flight | Magic releases at +53 client cycles and flies for 15 cycles per tile of Chebyshev distance, capped at 126. Ranged releases at +62 with the same rate and a 117-cycle cap. Both use start height 400, end height 100, slope 20 and start offset 100. Measure from the boss center and target tile before their movement on the windup tick. | All 915 projectiles in A–P match. A:t474 and B:t211 distinguish the previous and current boss anchors |
 | Magic impact graphic | 425 of 426 magic flights in A–P schedule 1581 at height 0 on the recipient at the projectile's end cycle. | E:t473–476 |
-| Consecutive projectile styles | Ordinary magic and ranged attacks repeat the previous projectile style across adjacent attack slots in 117/151 baseline pairs and 45/59 new pairs, including both sides of enrage. The solo model uses a 75% repeat rate for consecutive projectile basics and a fresh even roll after melee, webs, yellows or green. | K:t187–215 starts with four magic casts. N:t301–350 starts with seven ranged casts |
+| Projectile style persistence | Across adjacent ordinary attack slots the style repeats in 162/210 group pairs and 461/602 solo pairs. Immediately after webs, yellows or green, it repeats in 21/31 group pairs and 60/83 solo pairs. After melee it repeats in 10/13 group pairs and 5/5 solo pairs. The solo model estimates a 75% repeat chance from the previous projectile style and uses an even roll for the first projectile basic. | A:t370–420 and t441–469 retain ranged across webs and yellows. A:t321–328 and E:t492–509 retain ranged across melee and green respectively |
 | Basic protection check | All 595 isolated pre-death splats with matching prayer one tick earlier stay within the protected cap for their phase. Five splats exceed that cap when the matching overhead appears on the same tick as the splat. | E:t364–369 and F:t315–319 show late Missiles. E:t473–476 shows late Magic. B:t325–330 shows a successful previous-tick switch |
 | Basic hits after death | Thirteen basic magic flights have a target splat on or after the death cue, including six strictly after it. Living recipients have splats through the morph tick. The only recorded flight due after the morph has no splat on its living target. | A:t484–490, B:t382–387, G:t422–428 and J:t361–366 |
 | Melee selection | At all 19 melee windups in A–P, Verzik's primary target is cardinally adjacent when comparing her footprint after her move with the target's tile before theirs. In two baseline windups, the player was diagonal to the previous footprint. | E:t487 and H:t318 |
+| Melee frequency | With that reach check satisfied, melee accounts for 10/49 group windups and 2/36 solo windups before enrage, compared with 9/28 group windups and 5/9 solo windups during enrage. The sim estimates one in six before enrage and one in three during it. | A–P, S1–S11 and H1–H14 |
 | Melee impact | In the baseline, ten splats at +2 land after a player moves away or steps underneath from a cardinally adjacent windup tile. Across A–P, 39 adjacent exposures have one splat and no recorded competing impact. Sixteen show zero, and the largest is 59. The published 63 remains the cap. | E:t357–359 takes 50 after stepping away. E:t424–426 shows 59. A:t321–323 shows 33 underneath, and J:t226–228 shows 0 |
 | Special rotation | Across the observed transitions the order is combat Nylocas, webs, yellow pools, then green ball. Four basic attacks precede the first special and separate consecutive specials. The add slot also fires a basic attack. The first add spawn is +34 from the active form in all 16 group attempts, with one to four 8381–8383 actors. | C, D, F and H reach a second add slot. D reaches a second green windup before the final hit |
 
@@ -976,24 +977,36 @@ and first tornado tick. It assumes attack intent when under the boss because the
 recordings omit clicks. Verzik's position evolves through the run. Yellow pool spawn records
 identify the yellow slots when attack labels disagree.
 
-| Measured | Previous | Current |
+| Measured | Before style selection updates | Current |
 | --- | ---: | ---: |
-| Boss positions | 7,863 / 8,155 | 7,929 / 8,155 |
-| Movement steps | 576 / 610 | 582 / 610 |
-| Basic attack slots | 705 / 747 | 747 / 747 |
-| Identifiable special slots | 153 / 159 | 159 / 159 |
-| Nylocas spawn tiles | 22 / 47 | 47 / 47 |
-| Net HP-loss ticks with a simultaneous sim hit | 261 / 544 | 257 / 544 |
-| Simulated ticks with incoming damage | 601 | 541 |
+| Boss positions | 7,929 / 8,155 | 7,929 / 8,155 |
+| Movement steps | 582 / 610 | 582 / 610 |
+| Basic attack slots | 747 / 747 | 747 / 747 |
+| Identifiable special slots | 159 / 159 | 159 / 159 |
+| Nylocas spawn tiles | 47 / 47 | 47 / 47 |
+| Net HP-loss ticks with a simultaneous sim hit | 257 / 544 | 267 / 544 |
+| Simulated ticks with incoming damage | 541 | 559 |
 
-The last two rows use one paired seed with random attack styles and hazards. The public runs
-record net HP changes, which can also include healing and self-damage. Supplying the observed
-basic styles in a diagnostic run matches 272–327 of the 544 HP-loss ticks across four seeds.
-The positions and slots therefore measure pursuit and rotation under the specified inputs.
+The last two rows use one paired seed with random attack styles and hazards. Across eight paired
+seeds, same-tick overlaps average 246.4 before the changes and 249.4 after them. Extra simulated
+hits average 282.1 and 278.5 respectively. Of the 277 unmatched HP-loss ticks on the original
+seed, 103 have a predicted basic impact for which the sim picked a different style at windup.
+Three have the same style and a different landing tick. Fifty-two have the same style and
+landing tick without a positive hit. The other 119 have no predicted recorded basic impact.
+
+The public replays record net HP changes, which can include healing and self-damage. Among
+losses outside predicted basic impacts, 12 fit a Spellbook Swap stall. S3:t789 shows a magic
+windup, Swap at t791 and the 11-HP loss at t795, two ticks after the normal impact. Forty-two
+other losses in green-ball windows fit the locator orb's ten-point drop or its one-HP floor.
+The timing and amount support these explanations. Individual hitsplat sources remain absent
+from the solo export. [Spellbook Swap](https://oldschool.runescape.wiki/w/Spellbook_Swap)
+
+Supplying the observed basic styles matches 272–327 of the 544 HP-loss ticks across four
+seeds. Damage rolls remain random in that check.
 
 All 43 observed yellow landings start with the solo player on the recorded pool. With
-that tile supplied and the same combat rolls, simulated damage ticks fall from 541 to 499.
-The 257 matches hold. The [H8 tornado contact](#tornadoes) accounts for the only positive
+that tile supplied and the same combat rolls, simulated damage ticks fall from 559 to 517.
+The 267 matches hold. The [H8 tornado contact](#tornadoes) accounts for the only positive
 HP loss on a yellow landing.
 
 A separate check uses the recorded styles and source tiles to identify possible basic impact
@@ -1022,12 +1035,12 @@ or amount. These runs supply the observed phase boundary ticks to isolate combat
 | Group comparison | Phase 2 | Phase 3 |
 | --- | ---: | ---: |
 | Attack on the same tick | 682 / 682 | 239 / 316 |
-| Same attack on the same tick | 443 / 682 | 95 / 316 |
-| Positive hitsplat on the same tick | 46 / 102 | 31 / 140 |
-| Extra positive hitsplat ticks | 161 | 207 |
+| Same attack on the same tick | 443 / 682 | 106 / 316 |
+| Positive hitsplat on the same tick | 46 / 102 | 32 / 140 |
+| Extra positive hitsplat ticks | 161 | 199 |
 
 Supplying the previous boss tile and inferred tank tile in Phase 3 increases slot matches to
-316 of 316 and exact type-and-tick matches to 167 of 316. The recorded origins and targets
+316 of 316 and exact type-and-tick matches to 171 of 316. The recorded origins and targets
 reproduce all 915 measured magic and ranged projectile geometries. The same inputs isolate flight
 and rotation from pursuit, random attack selection and the group mechanics missing from the solo
 simulator. Separate conditional checks reproduce the timing of all eight observed web snaps,

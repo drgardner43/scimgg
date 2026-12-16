@@ -419,6 +419,60 @@ describe('Verzik Phase 3', () => {
     }
   });
 
+  it('can repeat the previous projectile style after a special', () => {
+    // A:t370–420 and t441–469 repeat ranged across webs and yellows. E:t492–509 repeats it across green.
+    let roll = 0.9;
+    const engine = setup({ tile: [32, 17], mechanics: { infiniteHealth: true }, roll: () => roll });
+    const spin = approachWebSpin(engine);
+    const boss = engine['worldState'].getNpc(BOSS)!;
+    boss.debuffs = { boundUntilTick: spin + 200 };
+    const afterWebs = spin + CAPTURES.specials.webHold;
+    advance(engine, afterWebs - 1);
+    roll = 0.4;
+    advance(engine, afterWebs);
+    expect(cue(engine)[0]?.animations[0].clipId).toBe('range');
+
+    const yellows = afterWebs + 4 * 7;
+    advance(engine, yellows);
+    expect(cue(engine)[0]?.animations[0].clipId).toBe('yellow');
+    const afterYellows = yellows + CAPTURES.specials.yellowHold;
+    advance(engine, afterYellows);
+    expect(cue(engine)[0]?.animations[0].clipId).toBe('range');
+
+    const green = afterYellows + 4 * 7;
+    advance(engine, green);
+    expect(cue(engine)[0]?.projectiles[0].spotAnimId).toBe(1598);
+    advance(engine, green + 12);
+    expect(cue(engine)[0]?.animations[0].clipId).toBe('range');
+  });
+
+  it('can repeat the previous projectile style after melee', () => {
+    // A:t321 is melee between two ranged basics, ending at t328.
+    let roll = 0.9;
+    const engine = setup({ tile: [32, 20], mechanics: { infiniteHealth: true }, roll: () => roll });
+    engine['worldState'].getNpc(BOSS)!.debuffs = { boundUntilTick: 80 };
+    const windup = CAPTURES.opening.first;
+    advance(engine, windup);
+    expect(cue(engine)[0]?.animations[0].clipId).toBe('range');
+
+    advance(engine, windup + 6, [32, 22]);
+    roll = 0.1;
+    advance(engine, windup + 7, [32, 20]);
+    expect(cue(engine)[0]?.animations[0].clipId).toBe('melee');
+    roll = 0.4;
+    advance(engine, windup + 14);
+    expect(cue(engine)[0]?.animations[0].clipId).toBe('range');
+  });
+
+  it.each([
+    { start: 'phase-three', windup: 6, style: 'magic' },
+    { start: 'enrage', windup: 5, style: 'melee' },
+  ])('uses the $start melee chance on cardinally adjacent windups', ({ start, windup, style }) => {
+    const engine = setup({ start, tile: SIDE, roll: () => 0.25 });
+    advance(engine, windup);
+    expect(cue(engine)[0]?.animations[0].clipId).toBe(style);
+  });
+
   it('locks in melee before the player moves and deals damage two ticks later through melee prayer', () => {
     const rolls = [0, 0, 0.9999];
     const engine = setup({ roll: () => rolls.shift() ?? 0.4 });
