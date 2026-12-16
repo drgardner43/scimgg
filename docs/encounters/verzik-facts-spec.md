@@ -230,16 +230,18 @@ Scythe swing one tick after Phase 2 becomes active. The recordings leave the ear
 attack on the Phase 3 morph open.
 
 In A–P, Verzik speaks overhead one tick into the throne departure on NPC 8371, and again
-on the tick the active Phase 3 form 8374 spawns. The Phase 3 jump plays the same transition
-and its dialogue.
+on the tick the active Phase 3 form 8374 spawns. The Phase 2 setup also displays the opening
+line above 8371 while the sim waits to start. The Phase 3 jump plays the same transition and
+its dialogue.
 
 The 5×5 transition form starts at southwest tile (30,35), with its center on the throne. It
-uses pose `8112` throughout the flight due south. The throne actor leaves at +3. In L and N, all
-six pillars start `8052` at tick 0, change to rubble with `8104` at +4, and disappear at +6. A, I
-and O show rubble at +5 and removal at +7. The sim plays the six-pillar sequence from L and N and
-opens the player at (35,26), two tiles east of the Phase 2 footprint. The renderer keeps the cache
-chair as scenery on the dais after the throne actor leaves. The bridge tile at (32,37) is 96 height
-units above the arena floor in cache 2772.
+uses pose `8112` throughout the flight due south. At +3 the throne actor leaves and A records
+varbit 6400 switching to 1. Cache LOC `32736` resolves to throne `32686` in that state. It uses
+the same model `35190` at bridge level 1, anchored at (30,36). The bridge at (32,37) is 96 height
+units above the arena floor in cache 2772. In L and N, all six pillars start `8052` at tick 0,
+change to rubble with `8104` at +4, and disappear at +6. A, I and O show rubble at +5 and
+removal at +7. The sim plays the six-pillar sequence from L and N and opens the player at
+(35,26), two tiles east of the Phase 2 footprint.
 
 ## Phase 1
 
@@ -1166,6 +1168,16 @@ steps. The three differences are moves the sim starts one tick early. In the nin
 traces with attack labels, all 52 red summon ticks match when the first summon is supplied.
 The reconstructed attack sequence matches 17 of 24 net HP-loss ticks after excluding the
 S4 divine potion loss.
+
+H2R's recording shows the throne departure and pillar collapse, then the solo player
+stepping back between Scythe hits in early Phase 2. The first two Reds waves each produce
+one Matomenos. They start about 26 seconds apart, consistent with the 44-tick interval in the
+replay exports. In Phase 3, Verzik launches webs from the middle while the player attacks on the
+move. One tornado appears at the enrage transition alongside Verzik's overhead line.
+[Phase 2 opening](https://www.youtube.com/watch?v=ARld7EBuvjo&t=203s) ·
+[Reds](https://www.youtube.com/watch?v=ARld7EBuvjo&t=369s) ·
+[Webs](https://www.youtube.com/watch?v=ARld7EBuvjo&t=598s) ·
+[Enrage](https://www.youtube.com/watch?v=ARld7EBuvjo&t=744s)
 
 ### Natural HP transitions
 

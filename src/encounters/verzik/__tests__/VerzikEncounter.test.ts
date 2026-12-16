@@ -867,12 +867,14 @@ describe('Verzik Phase 3', () => {
     encounter['webFlights'] = trace.arrivals.map((tick) => ({ tile: [...trace.tile], landTick: tick + offset }));
     const sceneObjects = VERZIK_RENDER_CONFIG.createSceneObjectController?.();
     const draw = (state = engine.getState()) =>
-      sceneObjects?.update({
-        state,
-        currentTick: state.currentTick,
-        interpolatedTick: state.currentTick,
-        terrainHeights: null,
-      });
+      sceneObjects
+        ?.update({
+          state,
+          currentTick: state.currentTick,
+          interpolatedTick: state.currentTick,
+          terrainHeights: null,
+        })
+        .filter(({ classification }) => classification === 'groundDecal');
 
     advance(engine, 1);
     expect(draw()).toEqual([]);

@@ -273,26 +273,45 @@ export class UIOverlayRenderer {
     state: SimulationState,
     interpolatedTick: number,
     interpFraction = 0,
+    openingDialogue?: { readonly actorId: string; readonly text: string },
   ): void {
-    if (this.overheadTextState.size === 0) return;
-
+    if (openingDialogue) {
+      const anchor = { kind: 'actor', actorId: openingDialogue.actorId } as const;
+      const key = UIOverlayRenderer.overheadAnchorKey(anchor);
+      if (!this.overheadTextState.has(key)) {
+        this.appendOverheadText(queue, projection, state, interpFraction, key, {
+          anchor,
+          text: openingDialogue.text,
+          textColor: UIOverlayRenderer.OSRS_OVERHEAD_TEXT_COLOR,
+        });
+      }
+    }
     for (const [key, entry] of this.overheadTextState) {
       if (interpolatedTick >= entry.expiryTick) continue;
-
-      const screenPos = this.projectOverheadText(entry.anchor, projection, state, interpFraction);
-      if (!screenPos) continue;
-
-      if (!queue.overheadTexts) queue.overheadTexts = [];
-      queue.overheadTexts.push({
-        screenX: screenPos.screenX,
-        screenY: screenPos.screenY,
-        text: entry.text,
-        textColor: entry.textColor,
-        ...(entry.segments ? { segments: entry.segments } : {}),
-        fontSize: UIOverlayRenderer.OSRS_OVERHEAD_TEXT_FONT_SIZE,
-        key,
-      });
+      this.appendOverheadText(queue, projection, state, interpFraction, key, entry);
     }
+  }
+
+  private appendOverheadText(
+    queue: RenderQueue,
+    projection: Projection2D,
+    state: SimulationState,
+    interpFraction: number,
+    key: string,
+    { anchor, text, textColor, segments }: Pick<OverheadTextEntry, 'anchor' | 'text' | 'textColor' | 'segments'>,
+  ): void {
+    const screenPos = this.projectOverheadText(anchor, projection, state, interpFraction);
+    if (!screenPos) return;
+
+    if (!queue.overheadTexts) queue.overheadTexts = [];
+    queue.overheadTexts.push({
+      ...screenPos,
+      text,
+      textColor,
+      ...(segments ? { segments } : {}),
+      fontSize: UIOverlayRenderer.OSRS_OVERHEAD_TEXT_FONT_SIZE,
+      key,
+    });
   }
 
   buildPrayerOverheads(

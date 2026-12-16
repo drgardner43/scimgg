@@ -25,12 +25,20 @@ import {
   VERZIK_URNBOMB_SEQ_ID,
   VERZIK_WEB_NPC_ID,
 } from './constants';
-import { VERZIK_FALLING_PILLAR, VERZIK_PILLAR_RUBBLE, VERZIK_THRONE, VERZIK_THRONE_DEPARTURE } from './phaseTwoOpening';
+import {
+  VERZIK_FALLING_PILLAR,
+  VERZIK_P2_OPENING_LINE,
+  VERZIK_PILLAR_RUBBLE,
+  VERZIK_THRONE,
+  VERZIK_THRONE_BRIDGE_HEIGHT,
+  VERZIK_THRONE_DEPARTURE,
+} from './phaseTwoOpening';
 import { VerzikSceneObjectController } from './sceneObjects';
 
 export const VERZIK_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
   locRender: { bounds: { minX: 21, maxX: 43, minY: 12, maxY: 39 }, levels: [0] },
   createSceneObjectController: () => new VerzikSceneObjectController(),
+  openingNpcDialogue: { actorId: VERZIK_THRONE_DEPARTURE.id, text: VERZIK_P2_OPENING_LINE },
   primaryNpc: {
     actorId: VERZIK_PHASE_THREE_ID,
     npcTypeId: VERZIK_PHASE_THREE_NPC_ID,
@@ -45,8 +53,7 @@ export const VERZIK_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
       idleSeqId: VERZIK_THRONE_DEPARTURE.pose,
       walkSeqId: VERZIK_THRONE_DEPARTURE.pose,
     },
-    // The throne's bridge tile at (32,37) is 96 OSRS units above level 0 in cache 2772.
-    { npcTypeId: VERZIK_THRONE.npcTypeId, heightOffset: 96 },
+    { npcTypeId: VERZIK_THRONE.npcTypeId, heightOffset: VERZIK_THRONE_BRIDGE_HEIGHT },
     { npcTypeId: VERZIK_FALLING_PILLAR.npcTypeId, spawnSeqId: VERZIK_FALLING_PILLAR.sequenceId },
     { npcTypeId: VERZIK_PILLAR_RUBBLE.npcTypeId, spawnSeqId: VERZIK_PILLAR_RUBBLE.sequenceId },
     {

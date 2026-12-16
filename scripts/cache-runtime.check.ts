@@ -371,7 +371,7 @@ async function openEncounter(
     attackStylePerCategory: {},
   });
   const state = engine.getState();
-  const camera = encounterDefaultCamera(kind);
+  const camera = encounterDefaultCamera(kind, options.mechanics);
   const projection = createProjection3D(VIEWPORT, {
     pitch: camera.pitch,
     yaw: camera.yaw,
@@ -1455,11 +1455,23 @@ async function runVerzik(): Promise<void> {
         } as AudioEngine),
       );
 
+      const opening = drawFrame(session, 0);
+      const openingLine = opening.overheadTexts?.find((entry) => entry.key === `actor:${VERZIK_THRONE_DEPARTURE.id}`);
+      scenario.require(
+        openingLine?.text === 'You think you can defeat me?' && openingLine.screenY > openingLine.fontSize,
+        'Verzik’s opening dialogue appears inside the viewport before the fight advances',
+      );
       play(session, 1);
       scenario.require(npcSequences(VERZIK_THRONE_DEPARTURE.pose) === 1, 'Verzik renders the throne departure pose');
       scenario.require(npcSequences(VERZIK_FALLING_PILLAR.sequenceId) === 6, 'six pillars play the collapse sequence');
       play(session, 3);
       scenario.require(npcSequences(VERZIK_PILLAR_RUBBLE.sequenceId) === 6, 'six pillars play the rubble sequence');
+      scenario.require(
+        session.lastQueue?.commands.some(
+          (command) => command.kind === 'mesh3d' && command.meshId.startsWith('scene-object-loc:32686:'),
+        ),
+        'the cache throne replaces the NPC on the bridge after the departure',
+      );
       play(session, 9);
       scenario.require(livingBoss(engine)?.npcTypeId === VERZIK_PHASE_TWO_NPC_ID, 'opening creates Phase 2');
 

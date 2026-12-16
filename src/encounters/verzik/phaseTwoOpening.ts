@@ -9,6 +9,8 @@ import { createVerzikNpc } from './phaseThree';
 // L and N show all six pillar collapses. In most runs the northwest pillar is already down.
 export const VERZIK_THRONE_DEPARTURE = { id: 'verzik-throne-departure', npcTypeId: 8371, pose: 8112 } as const;
 export const VERZIK_THRONE = { id: 'verzik-throne', npcTypeId: 8380, position: [31, 36], size: 3 } as const;
+export const VERZIK_THRONE_BRIDGE_HEIGHT = 96;
+export const VERZIK_P2_OPENING_LINE = 'You think you can defeat me?';
 export const VERZIK_FALLING_PILLAR = { npcTypeId: 8377, sequenceId: 8052 } as const;
 export const VERZIK_PILLAR_RUBBLE = { npcTypeId: 8378, sequenceId: 8104 } as const;
 export const VERZIK_PHASE_TWO_PLAYER_START: Coordinate = [
@@ -52,7 +54,7 @@ export function advancePhaseTwoOpening(ctx: EncounterContext): void {
   switch (ctx.tick) {
     case 1:
       // A–P:t1 shows the line above the departing form, before the Phase 2 morph.
-      emitVerzikDialogue(ctx.tickEvents, VERZIK_THRONE_DEPARTURE.id, 'You think you can defeat me?');
+      emitVerzikDialogue(ctx.tickEvents, VERZIK_THRONE_DEPARTURE.id, VERZIK_P2_OPENING_LINE);
       break;
     case 3:
       ctx.despawnNpc(VERZIK_THRONE.id);
