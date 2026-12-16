@@ -150,7 +150,8 @@ export const ENCOUNTER_CATALOG: readonly EncounterCatalogEntry[] = [
   // 6: Attacks clicked during the Phase 3 web walk drop until the spin starts.
   // 7: Phase 3 yellows block new attacks until the blast lands.
   // 8: Phase 2 stomps knock a player off Verzik's exact center tile.
-  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 8 },
+  // 9: Phase 2 snapshots project the attack timer, including the interval before repeat Reds.
+  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 9 },
 ];
 
 const ENTRY_BY_KIND: ReadonlyMap<string, EncounterCatalogEntry> = new Map(

@@ -21,6 +21,7 @@ import { queuedDeathAnimationTick } from '../../core/npcDeath';
 import { canNpcTakeStep, isArenaFootprintWalkable } from '../../core/npcMovementCollision';
 import { createNpcStepOccupancyPredicate, npcFootprintsOverlap } from '../../core/npcOccupancy';
 import { findNpcTileRoute } from '../../core/npcRouteFinding';
+import { createNpcDefinition } from '../../core/npcs';
 import { getEquipmentCombatBaseId } from '../../data/equipmentCombatFamilies';
 import { actorVisualTarget, npcProjectileSource } from '../../npcs/projectileCue';
 import { type Coordinate, PrayerType } from '../../types/simulation';
@@ -126,7 +127,7 @@ function nyloTransfer(from: NpcActor, boss: NpcActor, kind: 'heal' | 'poisonTran
 }
 
 export function createPhaseTwoBoss(spawnTick?: number): NpcActor {
-  return {
+  const boss: NpcActor = {
     id: VERZIK_ACTOR_ID,
     archetypeId: 'Verzik Vitur',
     kind: 'npc',
@@ -153,7 +154,13 @@ export function createPhaseTwoBoss(spawnTick?: number): NpcActor {
       animations: { idle: null, walk: null, run: null, attack: null, death: VERZIK_PHASE_TWO_SEQS.death },
     },
   };
+  return phaseTwoBossDefinition.createActor(boss, {});
 }
+
+export const phaseTwoBossDefinition = createNpcDefinition<Record<string, never>, PhaseTwoCombat>({
+  id: VERZIK_ACTOR_ID,
+  attackTimer: ({ actor, config }) => config.attackTimer(actor),
+});
 
 function playUrnbombCue(boss: NpcActor, ctx: EncounterContext, impactTicks: number): void {
   const target = { kind: 'tile' as const, position: ctx.playerPos };
@@ -199,6 +206,14 @@ export class PhaseTwoCombat {
 
   get redsStarted(): boolean {
     return this.nextRed !== null;
+  }
+
+  attackTimer(boss: NpcActor) {
+    if (!boss.alive) return null;
+    const { nextActionTick, attackSpeed } = boss.combat;
+    // A:t192–196 reserves the slot before repeat Reds for absorption.
+    const nextAttackTick = this.nextRed === nextActionTick + ATTACK_INTERVAL ? this.nextRed : nextActionTick;
+    return { nextAttackTick, attackSpeed };
   }
 
   reset(): void {

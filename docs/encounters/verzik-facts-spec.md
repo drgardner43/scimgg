@@ -1206,7 +1206,8 @@ The direct `/verzik` route opens on solo Normal Mode Phase 3 at 2,625 HP. **Enra
 tornado and the first basic at +5. **P2** opens with the throne departure and pillar collapse,
 then starts the flying form at 2,625 HP with four-tick
 slots and continues into Phase 3 six ticks after defeat. It includes urnbombs, bounce, lightning,
-purple casts, the red summon and blood spells. Urnbombs use a provisional 30–50 damage roll
+purple casts, the red summon and blood spells. The NPC Attack Timer skips the quiet absorption slot
+before each repeat red summon. Urnbombs use a provisional 30–50 damage roll
 to cover the observed 15–25 under ranged protection. The red's absorption starts at +40 and
 removes it at +42. The model caps solo lightning at 14. [Jagex update](https://secure.runescape.com/m=news/minigame-tweaks-skilling-adjustments--more?oldschool=1) · [Solo Normal Mode example](https://www.youtube.com/watch?v=hVds9i_o46g)
 

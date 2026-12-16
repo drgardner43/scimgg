@@ -29,6 +29,7 @@ import { emitEncounterVisual, encounterVisual } from '../../core/events/encounte
 import { standardNpcCombatMove } from '../../core/npcCombatMovement';
 import { canNpcTakeStep, isArenaFootprintWalkable } from '../../core/npcMovementCollision';
 import { findNpcExactTileRoute, findNpcMeleeRoute, findNpcTileRoute } from '../../core/npcRouteFinding';
+import { NpcDefinitionCollection } from '../../core/npcs';
 import { actorVisualTarget, npcProjectileSource } from '../../npcs/projectileCue';
 import type { Coordinate, MechanicsConfig } from '../../types/simulation';
 import { refineVerzikArena } from './arena';
@@ -63,7 +64,7 @@ import {
 } from './constants';
 import { emitVerzikDialogue } from './dialogue';
 import { emitVerzikMistake } from './mistakes';
-import { createPhaseTwoBoss, PHASE_TWO_REDS_HP, PhaseTwoCombat } from './PhaseTwoCombat';
+import { createPhaseTwoBoss, PHASE_TWO_REDS_HP, PhaseTwoCombat, phaseTwoBossDefinition } from './PhaseTwoCombat';
 import {
   createPhaseThreeBoss,
   createVerzikNpc,
@@ -283,6 +284,10 @@ export class VerzikEncounter implements Encounter {
 
   getDefaultMechanicsConfig() {
     return VERZIK_CONTROLS.defaultMechanicsConfig;
+  }
+
+  getNpcDefinitions() {
+    return new NpcDefinitionCollection([phaseTwoBossDefinition.register(this.phaseTwo)]);
   }
 
   getArenaConfig() {

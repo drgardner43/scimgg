@@ -1751,6 +1751,26 @@ describe('Verzik Phase 2 combat', () => {
     expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8372, hp: 2625 })]);
   });
 
+  it('shows the Phase 2 attack timer from the first windup through repeat Reds', () => {
+    const engine = setup({ start: 'phase-two-entry', tile: [35, 26], mechanics: { infiniteHealth: true } });
+    const timers = () => engine.getState().npcs.flatMap(({ attackTimer }) => (attackTimer ? [attackTimer] : []));
+
+    advance(engine, 12);
+    expect(timers()).toEqual([]);
+    advance(engine, 13);
+    expect(timers()).toEqual([{ nextAttackTick: 16, attackSpeed: 4 }]);
+    advance(engine, 16);
+    expect(timers()).toEqual([{ nextAttackTick: 20, attackSpeed: 4 }]);
+
+    engine.setBossHp(918);
+    advance(engine, 20);
+    expect(timers()).toEqual([{ nextAttackTick: 32, attackSpeed: 4 }]);
+    advance(engine, 56);
+    expect(timers()).toEqual([{ nextAttackTick: 64, attackSpeed: 4 }]);
+    advance(engine, 64);
+    expect(timers()).toEqual([{ nextAttackTick: 76, attackSpeed: 4 }]);
+  });
+
   it('can summon on the first attack with a roll below one in five', () => {
     const engine = setup({ start: 'phase-two-entry', tile: [35, 26], roll: () => 0.19 });
     advance(engine, 16);
