@@ -61,6 +61,7 @@ import {
   VERZIK_WEB_NPC_ID,
   VERZIK_WEB_PUSH_SEQ_ID,
 } from './constants';
+import { emitVerzikDialogue } from './dialogue';
 import { emitVerzikMistake } from './mistakes';
 import { createPhaseTwoBoss, PHASE_TWO_REDS_HP, PhaseTwoCombat } from './PhaseTwoCombat';
 import {
@@ -694,6 +695,8 @@ export class VerzikEncounter implements Encounter {
     } else if (this.phaseTwoEndedAt !== null && ctx.tick === this.phaseTwoEndedAt + PHASE_THREE_TRANSITION_TICKS) {
       ctx.despawnNpc(VERZIK_TRANSITION_ID);
       ctx.spawnNpc(createPhaseThreeBoss(false, ctx.tick));
+      // A:t308 and B:t205 place the taunt on the active Phase 3 actor's spawn tick.
+      emitVerzikDialogue(ctx.tickEvents, VERZIK_PHASE_THREE_ID, 'Behold my true nature!');
       this.phaseTwoEndedAt = null;
       this.phaseTwo.reset();
     }
@@ -776,12 +779,8 @@ export class VerzikEncounter implements Encounter {
     if (enrageStarts) {
       this.enraged = true;
       boss.combat.attackSpeed = ENRAGE_INTERVAL;
-      ctx.tickEvents.emit({
-        type: 'overhead_text',
-        anchor: { kind: 'actor', actorId: boss.id },
-        overheadText: 'Enraged!',
-        durationCycles: 150,
-      });
+      // A:t469 and B:t336 show the taunt on the first tornado's spawn tick.
+      emitVerzikDialogue(ctx.tickEvents, boss.id, "I'm not finished with you just yet!");
       const webSpinActive = this.webStart !== null && ctx.tick < this.webStart + WEB_SPIN;
       // H:t313 and J:t310 keep the due attack when Enrage lands on the last tick of web recovery.
       const webRecoveryEnds = this.webStart !== null && ctx.tick === this.webStart + WEB_DURATION;

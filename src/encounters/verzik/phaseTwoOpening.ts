@@ -1,6 +1,7 @@
 import type { EncounterContext } from '../../core/encounters/types';
 import type { Coordinate } from '../../types/simulation';
 import { VERZIK_FOOTPRINT } from './constants';
+import { emitVerzikDialogue } from './dialogue';
 import { createPhaseTwoBoss } from './PhaseTwoCombat';
 import { createVerzikNpc } from './phaseThree';
 
@@ -49,6 +50,10 @@ export function createPhaseTwoOpening() {
 
 export function advancePhaseTwoOpening(ctx: EncounterContext): void {
   switch (ctx.tick) {
+    case 1:
+      // A–P:t1 shows the line above the departing form, before the Phase 2 morph.
+      emitVerzikDialogue(ctx.tickEvents, VERZIK_THRONE_DEPARTURE.id, 'You think you can defeat me?');
+      break;
     case 3:
       ctx.despawnNpc(VERZIK_THRONE.id);
       break;

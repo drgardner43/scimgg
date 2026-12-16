@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { NpcActor } from '../../../core/actors/NpcActor';
+import { isNpcTargetable, type NpcActor } from '../../../core/actors/NpcActor';
 import {
   clearResolvedArenaConfigs,
   getArenaAllowUnboundedFallback,
@@ -694,6 +694,7 @@ describe('Verzik Phase 3', () => {
     for (let tick = walkStart; tick <= lastStep; tick++) {
       engine.applyAction({ type: 'attackTarget', targetId: BOSS });
       advance(engine, tick);
+      expect(isNpcTargetable(boss, tick)).toBe(true);
       expect(playerAttacked()).toBe(false);
       expect(engine.getAttackTarget()).toBeNull();
     }
@@ -1287,6 +1288,7 @@ describe('Verzik Phase 3', () => {
     const engine = setup({ mechanics: { infiniteHealth: true } });
     engine.setEquipment({ weapon: 22325 });
     const encounter = engine['encounter'] as VerzikEncounter;
+    const boss = engine['worldState'].getNpc(BOSS)!;
     encounter['basics'] = 4;
     encounter['nextSpecial'] = 2;
 
@@ -1300,6 +1302,7 @@ describe('Verzik Phase 3', () => {
       advance(engine, tick - 1);
       engine.applyAction({ type: 'attackTarget', targetId: BOSS });
       advance(engine, tick);
+      expect(isNpcTargetable(boss, tick)).toBe(true);
       expect(playerAttacked()).toBe(false);
       expect(engine.getAttackTarget()).toBeNull();
     }
@@ -1550,7 +1553,7 @@ describe('Verzik Phase 3', () => {
     const yell = expect.objectContaining({
       type: 'overhead_text',
       anchor: { kind: 'actor', actorId: BOSS },
-      overheadText: 'Enraged!',
+      overheadText: "I'm not finished with you just yet!",
     });
     expect(engine.getLastTickEvents()).toContainEqual(yell);
     const tornado = () => engine.getState().npcs.find(({ id }) => id === VERZIK_TORNADO_ID);
@@ -1559,6 +1562,7 @@ describe('Verzik Phase 3', () => {
     expect(initialDistance).toBeGreaterThanOrEqual(2);
     expect(initialDistance).toBeLessThanOrEqual(8);
     advance(engine, 3);
+    expect(engine.getLastTickEvents()).not.toContainEqual(yell);
     expect(tornado()?.position).not.toEqual(firstPosition);
     advance(engine, 6);
     expect(cue(engine)).toEqual([]);
@@ -1708,6 +1712,13 @@ describe('Verzik Phase 2 combat', () => {
     expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8373 })]);
     advance(engine, 13);
     expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625, maxHp: 2625 })]);
+    expect(engine.getLastTickEvents()).toContainEqual(
+      expect.objectContaining({
+        type: 'overhead_text',
+        anchor: { kind: 'actor', actorId: BOSS },
+        overheadText: 'Behold my true nature!',
+      }),
+    );
     advance(engine, 18);
     expect(cue(engine)).toEqual([]);
     advance(engine, 19);
@@ -1768,6 +1779,15 @@ describe('Verzik Phase 2 combat', () => {
 
     const engine = new SimulationEngine({ encounter: new VerzikEncounter(), mechanics: oldStart, enableIntro: false });
     expect(engine.getState().playerPosition).toEqual([35, 26]);
+    advance(engine, 1);
+    const departure = expect.objectContaining({
+      type: 'overhead_text',
+      anchor: { kind: 'actor', actorId: 'verzik-throne-departure' },
+      overheadText: 'You think you can defeat me?',
+    });
+    expect(engine.getLastTickEvents()).toContainEqual(departure);
+    advance(engine, 2);
+    expect(engine.getLastTickEvents()).not.toContainEqual(departure);
     advance(engine, 13);
     expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8372, hp: 2625 })]);
   });
@@ -2027,11 +2047,20 @@ describe('Verzik Phase 2 combat', () => {
   });
 
   it.each([
-    { tile: [31, 26] as Coordinate, damage: 82 },
-    { tile: [30, 26] as Coordinate, damage: 0 },
-  ])('uses guaranteed accuracy only for the underneath stomp at $tile', ({ tile, damage }) => {
+    { tile: [31, 26] as Coordinate, damage: 82, underneath: true },
+    { tile: [30, 26] as Coordinate, damage: 0, underneath: false },
+  ])('announces the underneath stomp and guarantees its accuracy at $tile', ({ tile, damage, underneath }) => {
     const engine = setup({ start: 'phase-two-combat', tile, roll: () => 0.999 });
     engine.applyAction({ type: 'protectionPrayer', prayer: PrayerType.ProtectMelee });
+    advance(engine, 3);
+    const stomp = expect.objectContaining({
+      type: 'overhead_text',
+      anchor: { kind: 'actor', actorId: VERZIK_ACTOR_ID },
+      overheadText: "There's nothing for you there!",
+    });
+    expect(engine.getLastTickEvents().filter((event) => isCoreEvent(event, 'overhead_text'))).toEqual(
+      underneath ? [stomp] : [],
+    );
     advance(engine, 4);
     expect(engine.getDamageHistory()).toEqual([
       expect.objectContaining({ tick: 4, source: 'Verzik bounce', effectiveDamage: damage }),
@@ -2290,6 +2319,13 @@ describe('Verzik Phase 2 combat', () => {
     expect(engine.prayerState.points).toBe(trace.after);
     advance(engine, 25);
     expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625 })]);
+    expect(engine.getLastTickEvents()).toContainEqual(
+      expect.objectContaining({
+        type: 'overhead_text',
+        anchor: { kind: 'actor', actorId: BOSS },
+        overheadText: 'Behold my true nature!',
+      }),
+    );
     expect(engine.getState().specialAttack.energy).toBe(40);
     advance(engine, 30);
     expect(cue(engine)).toEqual([]);

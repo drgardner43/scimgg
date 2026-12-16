@@ -40,6 +40,7 @@ import {
   VERZIK_URNBOMB_IMPACT_ID,
   VERZIK_URNBOMB_PROJECTILE_ID,
 } from './constants';
+import { emitVerzikDialogue } from './dialogue';
 import { emitVerzikMistake } from './mistakes';
 import { createVerzikNpc, emitVerzikCue, faceTile, SOLO_HP, tileDistance, VERZIK_ADD_STATS } from './phaseThree';
 
@@ -357,6 +358,8 @@ export class PhaseTwoCombat {
     const impactTicks = phaseTwoProjectileImpactTicks(ctx.playerPos);
     const reach = chebyshevDistanceToRect(...ctx.playerPos, ...boss.position, boss.size);
     if (reach <= 1) {
+      // N:t132 shows an overhead on the underneath stomp windup.
+      if (reach === 0) emitVerzikDialogue(ctx.tickEvents, boss.id, "There's nothing for you there!");
       // The windup already discards a walk on A:t20 and E:t44. Impact extends the stun.
       this.stunUntil = ctx.tick + 1;
       this.recordAttack(boss, ctx.tick);

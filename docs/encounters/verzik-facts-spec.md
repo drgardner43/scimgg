@@ -229,6 +229,10 @@ attack is six ticks after the active actor spawns. In 12 of 16 group runs the re
 Scythe swing one tick after Phase 2 becomes active. The recordings leave the earliest legal
 attack on the Phase 3 morph open.
 
+In A–P, Verzik speaks overhead one tick into the throne departure on NPC 8371, and again
+on the tick the active Phase 3 form 8374 spawns. The Phase 3 jump plays the same transition
+and its dialogue.
+
 The 5×5 transition form starts at southwest tile (30,35), with its center on the throne. It
 uses pose `8112` throughout the flight due south. The throne actor leaves at +3. In L and N, all
 six pillars start `8052` at tick 0, change to rubble with `8104` at +4, and disappear at +6. A, I
@@ -326,7 +330,8 @@ crush defence roll for the bounce and no reduction from Protect from Melee for e
 sim uses the guide's guaranteed accuracy for the underneath stomp. The infobox gives 50 and
 about 80 respectively. The adjacent bounces in A–P reach 40. N:t132–133 shows an underneath
 stomp that hits 53 through Protect from Missiles and knocks the recorder five tiles east from
-(33,26) to (38,26). The captures still have no Protect from Melee sample.
+(33,26) to (38,26). Verzik speaks overhead on the stomp windup in N:t132. The adjacent
+bounce plays without this line. The captures still have no Protect from Melee sample.
 [Wiki guide](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Verzik_Vitur_-_phase_2)
 
 The bounce changes the true tile when player sequence 1157 begins. In all 26 recorder samples,
@@ -660,8 +665,8 @@ Verzik drops her combat target during the walk and spin and reacquires it at +30
 18 spins that reach that tick. P:t250–252 records Attack clicks on the final walking tick
 and again on the spin tick, Scythe swings as 8127 starts, and damage on the following tick.
 The Wiki describes Verzik as invulnerable during the walk and advises repeated clicks to
-catch the opening. The sim discards Attack clicks processed while she walks. A fresh click
-can start an attack on the first spin tick if the player is in reach and ready.
+catch the opening. She stays clickable throughout. The attack lock blocks weapon swings
+during the walk and accepts a fresh click on the first spin tick if the player is in reach and ready.
 [Sticky webs](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Sticky_webs)
 
 Across all 20 spin openings, seven players start the windup under her footprint. All seven
@@ -728,8 +733,8 @@ protection, attached graphic and sound in all 40 cases.
 Verzik resumes movement at +14 and winds up again at +21 in all 12 casts. In F:t409–410 the
 recorder's Scythe swing lands its three splats as the windup starts. In J:t332–334 an Attack
 click during the charge loses its target before the next walk click. In D:t520–521 a Scythe
-swing on the blast tick lands at +15. The sim drops new attack attempts during the charge
-and accepts fresh clicks on the blast tick. The existing hit queue allows prior hits on the
+swing on the blast tick lands at +15. Verzik stays clickable during the charge. The attack
+lock blocks weapon swings until a fresh click on the blast tick. The existing hit queue allows prior hits on the
 windup tick and blocks hits landing during the charge through +14. The strategy guide gives
 80 as the unprotected maximum.
 The eight recorded splats range from 34 to 75 and include lethal hits. G:t405
