@@ -399,10 +399,10 @@ the late eat and leaves the earliest successful eat in the current fight open.
 | Lightning launch | All 54 first legs of projectile 1585 launch from Verzik's center at +21 client cycles from an 8114 windup. The captures have 38 chains of two legs and 16 of three. The first legs fit the urnbomb arrival formula, and all 70 continuation legs fly for at least one tick with the same distance formula measured from their launch tile. First-leg hits are 3–7 in the team recordings. | A–J. D:t142 is a terminal player hit of 45 |
 | Lightning absorption | 53 chains end with a tile-directed leg into the 3×3 footprint. Several coincide with an isolated damage splat in the published 15–20 range. | A:t40–43 ends at (31,25) and Verzik takes 17 at t43. D:t136–142 instead ends at a player |
 | Common Nylocas and purple projectile | Across 22 group casts, the common Nylocas spawn on windup. Summons range from one up to the number of players present in that capture, with a maximum of five. In all 36 S1–S11 casts, one spawns at (31,32). Projectile 1586 marks the pre-movement tile. The Athanatos centers on that tile on arrival after three times the urnbomb delay. The formula fits all 36 S1–S11 flights, extending the observed range to ten tiles. | A:t28–37 is a +9 flight. S11:t586–604 is +18. G:t112–118 has a 55 splat on the marked tile |
-| Purple cast windows | All 31 repeat summons across A–P and S1–S11 follow at least 20 intervening offensive turns, including lightning and bounces. S1's first purple follows ten regular turns. A summon can occur on an eligible ranged attack slot, including the phase's opening attack. | C:t52–136 and S11:t418–502 show the minimum. The twenty turns in S11 include the missed urn mark at t498. S1:t291–331 shows the long opener |
-| Athanatos poison transfer | In all 22 cases in A–P, graphic 1590 appears on the Athanatos at height 64. Verzik takes the poison transfer on the first attack slot strictly after the aura, including when the slot is a bounce or lightning. Projectile 1588 starts within five client cycles of the poison splat. Sequence 8078 starts at +1 in 20 cases where the Athanatos has a higher NPC index than Verzik, and +2 in both cases where it has a lower index. Removal follows the sequence by two ticks in all 22. | K:t43–47 transfers on a bounce. M:t38–43 shows a blowpipe launch with the aura, a normal splat two ticks later and the transfer on that same attack slot. N:t75–80 and t148–156 distinguish the NPC order |
+| Purple cast windows | All 55 repeat summons across A–P and the 22 solo replays follow at least 20 intervening offensive turns, including lightning and bounces. S1's first purple follows ten regular turns. A summon can occur on an eligible ranged attack slot, including the phase's opening attack. | C:t52–136 and S11:t418–502 show the minimum. The twenty turns in S11 include the missed urn mark at t498. S1:t291–331 shows the long opener |
+| Athanatos poison transfer | In all 22 cases in A–P, graphic 1590 appears on the Athanatos at height 64. Verzik takes the poison transfer on the first attack slot strictly after the aura, including when the slot is a bounce or lightning. Projectile 1588 starts within five client cycles of the poison splat, which ranges from 68 to 75. Sequence 8078 starts at +1 in 20 cases where the Athanatos has a higher NPC index than Verzik, and +2 in both cases where it has a lower index. Removal follows the sequence by two ticks in all 22. | K:t43–47 transfers on a bounce. M:t38–43 shows a blowpipe launch with the aura, a normal splat two ticks later and the transfer on that same attack slot. N:t75–80 and t148–156 distinguish the NPC order |
 | Add spawn clips | Athanatos starts 8079 on landing. Its spawn packet faces the nearest octant toward Verzik in the 20 later-index cases, and it settles on her exact center one tick later. The two earlier-index cases spawn facing south and settle after two ticks. Matomenos starts 8098 on spawn. Both clips clear after two ticks. | A:t37–38, B:t34–36, N:t46–48 and A:t152–154 |
-| Athanatos healing | All 68 projectiles 1587 with slope 2 coincide with a Verzik attack slot and a 9–11 heal. The first eligible slot is at least two ticks after landing. Red summons and their recovery pause these heals. A poison transfer suppresses the heal on that tick. | A:t37–48 and t152–164. B:t34–44 shows two heals and then a poison transfer on the next attack slot |
+| Athanatos healing | All 91 projectiles 1587 with slope 2 coincide with a Verzik attack slot and a heal. There are 33 heals of 9, 32 of 10, and 26 of 11. The first eligible slot is at least two ticks after landing. Red summons and their recovery pause these heals. A poison transfer suppresses the heal on that tick. | A:t37–48 and t152–164. B:t34–44 shows two heals and then a poison transfer on the next attack slot |
 | Red absorption | A surviving Matomenos sends 1587 from the center of its southwest tile, with slope 8 and a 30-cycle flight. Verzik heals on launch. In A–P, all 34 adds with an NPC index above Verzik's transfer at +40. All 14 with a lower index transfer at +41. The solo sim registers its add after Verzik and transfers at +40. The add starts 8097 on the later of the launch tick and three ticks after its last step, then disappears two ticks after the animation starts. | All 48 transfers in A–P. A:t240–284 shows the t280 transfers and the animations at t281 and t282 |
 | Red defeat and dismissal | A Matomenos killed by the party retains 8097 through its two-tick death animation. The 12 zero-HP cases fit the shared queued death rule, including I:t143 when death processes on the kill tick. Surviving adds also animate and despawn at the Phase 2 kill without a transfer. | B:t179–184 last steps on the lethal tick. Both reds in G:t251–253 disappear two ticks after the defeat |
 
@@ -432,6 +432,15 @@ the bolts. [Solo Normal Mode footage, 50:39–51:50](https://www.youtube.com/wat
 
 At eligible purple slots before the first red summon, the group runs and S1–S11 have 27 first
 casts in 97 chances and 31 repeat casts in 88 chances. An active Athanatos suppresses the summon.
+All six team repeats in A–P follow the fourth lightning of the phase. Three occur after
+three lightning casts since the preceding purple, and three after four. Four repeats
+immediately follow a cabbage, and two follow lightning. All 49 repeat windows across the
+22 solo replays contain at least 20 intervening attack slots. S11:t418–502 contains exactly
+20 slots, with four lightning labels at t434, t454, t474 and t494. The strategy guide places
+a one-in-four repeat chance after every third lightning. The group sequence and the solo
+windows support the 20-slot minimum used by the sim. They leave the exact eligibility
+rule and random chance open. [Phase 2 strategy](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Nylocas)
+
 In S11 the player holds
 (21,32) for the urn turns at t378 and t382. A 12-HP loss at t392 agrees with a t386
 lightning windup from (23,32), six ticks away. The attack label at t386 is absent. The next
@@ -459,7 +468,10 @@ one tile from a purple impact on their pre-move tile took 8–12 damage. This in
 where the recipient runs out another two tiles on the impact tick. The simulator uses the
 observed adjacent range. Ordinary Nylocas chase
 players and can explode. The boss article gives 63 for those explosions and the strategy guide
-gives 46. Red absorption heals Verzik by the surviving adds' remaining HP.
+gives 46 and lists the common adds at 25 HP. G:t121 records a single direct hit of 21
+on an Ischyros with a full health bar and four players present. It reaches zero on that
+tick, starts ordinary death sequence 8005 at t123, and is removed at t125. The sim uses
+the guide's 25 HP for solo, with generic removal for direct kills. Red absorption heals Verzik by the surviving adds' remaining HP.
 [Verzik mechanics](https://oldschool.runescape.wiki/w/Verzik_Vitur#Mechanics) · [Phase 2 strategy](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Verzik_Vitur_-_phase_2)
 
 During the red summon, incoming hits can heal Verzik. C:t232 records three scythe splats
@@ -1159,8 +1171,8 @@ specific to solo. They have less detail about individual projectiles and hitspla
 The [green-ball check](#green-ball) reproduces final HP in all 24 observed Redemption endings
 when given the same-tick self-damage assumption.
 
-In solo Phase 2 before Reds, 16 seeds per recording give 2,778 of 3,520 HP-loss tick matches
-and 2,747 extra simulated damage ticks. Most extras come from lightning or Nylocas. Providing
+In solo Phase 2 before Reds, 16 seeds per recording give 2,779 of 3,520 HP-loss tick matches
+and 2,723 extra simulated damage ticks. Most extras come from lightning or Nylocas. Providing
 the observed purple summon decisions gives 211 of 220 direct tick matches and 57 extras,
 including 53 lightning ticks. Of those, 41 coincide with Redemption and eight align with the
 Spellbook Swap stalls described above. Treating those as recorded healing and delayed HP updates
