@@ -312,7 +312,7 @@ export class VerzikEncounter implements Encounter {
     if (command.phase === 'phase-three' && this.phaseTwoEndedAt !== null) return {};
 
     const phaseTwoFacing = ctx.world.getNpc(VERZIK_ACTOR_ID)?.facing ?? 0;
-    if (this.boundWeb !== null) ctx.releasePlayerMovementBind?.();
+    ctx.releasePlayerMovementBind?.();
     for (const npc of ctx.world.getNpcs()) {
       ctx.world.removePendingHitsBySource(npc.id);
       ctx.despawnNpc(npc.id);

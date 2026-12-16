@@ -1345,6 +1345,31 @@ const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
+    id: 'verzik/practice-enrage-after-bounce',
+    kind: 'verzik',
+    mechanics: { [VERZIK_START_KEY]: 'phase-two-combat', infiniteHealth: true },
+    seeds: {},
+    combatSeed: 1,
+    startPosition: [30, 25],
+    equipment: {},
+    ticks: 6,
+    script: {
+      5: {
+        actions: [
+          { type: 'encounterCommand', command: { encounter: 'verzik', type: 'jump-to-phase', phase: 'enrage' } },
+        ],
+      },
+      6: { walk: [27, 24] },
+    },
+    verify: ({ states, events }) => {
+      expect(events[4]).toContainEqual(
+        expect.objectContaining({ type: 'player_forced_move', from: [30, 25], to: [27, 25], sequenceId: 1157 }),
+      );
+      expect(states[5].npcs).toContainEqual(expect.objectContaining({ npcTypeId: 8374, hp: 525 }));
+      expect(states[6].playerPosition).toEqual([27, 24]);
+    },
+  },
+  {
     id: 'verzik/enrage',
     kind: 'verzik',
     mechanics: { [VERZIK_START_KEY]: 'enrage', infiniteHealth: true },

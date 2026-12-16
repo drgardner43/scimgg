@@ -1218,7 +1218,8 @@ Practice has in-fight jumps to P2 at 2,625 HP, Reds at 918 HP, and Enrage at 525
 The P3 jump plays the Phase 2 exit for two ticks and the transition for four ticks, then
 spawns Phase 3 at 2,625 HP. Its first attack is six ticks after that spawn.
 The jumps replace the encounter's actors and attack schedule while keeping the player's gear,
-remaining supplies, stats, position and special energy. P2 jumps straight to the flying form.
+remaining supplies, stats, position and special energy. Movement binds from bounces and webs
+clear for the tick after the jump. P2 jumps straight to the flying form.
 Reds begins with the normal Matomenos summon on the following boss turn.
 
 The Phase 3 scheduler uses the captured basic intervals, the special order and the fixed special
