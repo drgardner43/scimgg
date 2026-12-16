@@ -636,6 +636,9 @@ its target. The blast can still hit teammates. In A:t44, the target takes 8 dama
 distance of three, and a teammate at a distance of two takes 27. In Phase 3 at J:t242,
 Verzik's tank also takes 27 at two tiles from a Nylocas that was pursuing another player.
 The damage is dealt when the explosion sequence starts, and the actor despawns three ticks later.
+The three explosion sequences last 60 client cycles in cache 2772, with a one-frame loop tail.
+The renderer uses that tail to hold the final pose until despawn. The poison and absorption
+exits for Athanatos and Matomenos use the same one-frame tail.
 In A:t348–350 a player outruns the blast after the fuse starts. The solo model also detonates
 an add that has spent 25 ticks without reaching its target. The boss article describes an
 explosion on timeout and the strategy guide gives the approximate 15-second lifetime.

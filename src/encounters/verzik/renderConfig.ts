@@ -89,17 +89,25 @@ export const VERZIK_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
     { npcTypeId: VERZIK_WEB_NPC_ID },
     { npcTypeId: VERZIK_DEATH_FORM_NPC_ID, idleSeqId: VERZIK_DEATH_FORM_SEQ_ID },
     { npcTypeId: VERZIK_TRANSITION_NPC_ID, spawnSeqId: VERZIK_PHASE_TWO_SEQS.transition },
-    { npcTypeId: VERZIK_ATHANATOS_NPC_ID, spawnSeqId: VERZIK_ATHANATOS_SPAWN_SEQ_ID, attackClips: { poison: 8078 } },
+    // The Nylocas exit sequences have a one-frame loop tail in cache 2772. Keep that pose until despawn.
+    {
+      npcTypeId: VERZIK_ATHANATOS_NPC_ID,
+      spawnSeqId: VERZIK_ATHANATOS_SPAWN_SEQ_ID,
+      attackClips: { poison: 8078 },
+      loopingAttackClips: ['poison'],
+    },
     {
       npcTypeId: VERZIK_MATOMENOS_NPC_ID,
       spawnSeqId: VERZIK_MATOMENOS_SPAWN_SEQ_ID,
       attackClips: { absorb: VERZIK_MATOMENOS_ABSORB_SEQ_ID },
+      loopingAttackClips: ['absorb'],
       deathSeqId: VERZIK_MATOMENOS_ABSORB_SEQ_ID,
       deathDurationMs: 1200,
     },
     ...VERZIK_NYLOCAS.map(({ npcTypeId, explodeSeqId }) => ({
       npcTypeId,
       attackClips: { explode: explodeSeqId },
+      loopingAttackClips: ['explode'],
     })),
   ],
   spotAnimIds: [
