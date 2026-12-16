@@ -132,6 +132,10 @@ export const GREEN_BALL_LETHAL = { windup: 507, impact: 515, playerHp: 38, splat
 // the landing tick off the pool with 52 HP, takes 52, and plays graphic 140.
 export const YELLOW_BLAST_HIT = { windup: 391, impact: 405, hp: 52, splat: 52, tile: [41, 32] } as const;
 
+// J:t332–334 loses its Attack target before the next walk click. D:t506–521
+// shows the first Scythe swing on the blast tick, with its hits on the next tick.
+export const YELLOW_ATTACK_OPENING = { windup: 506, swing: 520, hit: 521 } as const;
+
 // F:t409–410, 20261207-191105-Verzik-Vitur_5.jsonl. All three Scythe splats
 // from the previous tick arrive on windup. D:t506–521 records damage again at +15.
 export const YELLOW_DAMAGE_WINDOW = { swing: 409, windup: 410, hits: [11, 23, 1], release: 15 } as const;

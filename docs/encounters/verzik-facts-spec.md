@@ -726,9 +726,12 @@ any of its occupants. None of the captured players share a pool at impact.
 Supplying the recorded pool and movement for each of these 40 landings reproduces the
 protection, attached graphic and sound in all 40 cases.
 Verzik resumes movement at +14 and winds up again at +21 in all 12 casts. In F:t409–410 the
-recorder's Scythe swing lands its three splats as the windup starts. In D:t521 players damage
-Verzik again at +15. The sim processes queued hits before Verzik starts charging and blocks
-hits during the charge through +14. The strategy guide gives 80 as the unprotected maximum.
+recorder's Scythe swing lands its three splats as the windup starts. In J:t332–334 an Attack
+click during the charge loses its target before the next walk click. In D:t520–521 a Scythe
+swing on the blast tick lands at +15. The sim drops new attack attempts during the charge
+and accepts fresh clicks on the blast tick. The existing hit queue allows prior hits on the
+windup tick and blocks hits landing during the charge through +14. The strategy guide gives
+80 as the unprotected maximum.
 The eight recorded splats range from 34 to 75 and include lethal hits. G:t405
 shows a 52 splat on the recorder with 52 HP remaining.
 

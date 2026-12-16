@@ -885,6 +885,8 @@ export class VerzikEncounter implements Encounter {
     }
     const tile = candidates[Math.floor((ctx.rollCombat?.() ?? 0) * candidates.length)] ?? ctx.playerPos;
     this.yellow = { tile, impactTick: ctx.tick + YELLOW_IMPACT, recoverTick: ctx.tick + YELLOW_RECOVERY };
+    // J:t332–333 drops an attack during the charge. D:t520–521 swings on the blast tick and hits at +1.
+    boss.attackBlockedUntilTick = this.yellow.impactTick;
     boss.combat.nextActionTick = this.yellow.recoverTick;
     emitVerzikCue(ctx, boss, 'yellow', {
       graphics: [0, 60, 150, 240, 330].map((delayCycles) => ({

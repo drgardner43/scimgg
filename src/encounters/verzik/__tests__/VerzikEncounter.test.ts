@@ -97,6 +97,7 @@ import {
   WEB_SPIN_FINAL_VOLLEY,
   WEB_STEP_OFF_ON_LANDING,
   WEB_WALK_CAPTURE,
+  YELLOW_ATTACK_OPENING,
   YELLOW_BLAST_HIT,
   YELLOW_DAMAGE_WINDOW,
   YELLOW_TORNADO_CONTACT,
@@ -1209,11 +1210,14 @@ describe('Verzik Phase 3', () => {
       if (t === web + CAPTURES.specials.webHold && web > 0) {
         expect(events.some((event) => event.animations.some(({ clipId }) => clipId === 'magic'))).toBe(true);
       }
-      if (events.some((event) => event.projectiles.some(({ spotAnimId }) => spotAnimId === 1596))) {
+      const blast = events.find((event) => event.projectiles.some(({ spotAnimId }) => spotAnimId === 1596));
+      if (blast) {
         yellow = t;
         specials.push('yellow');
-        const target = events.find((event) => event.graphics.length > 0)?.graphics[0]?.target;
+        const target = blast.graphics[0]?.target;
         expect(target?.kind).toBe('tile');
+        expect(blast.projectiles).toHaveLength(1);
+        expect(blast.graphics.map((graphic) => graphic.target)).toEqual([target, target, target, target, target]);
         if (target?.kind === 'tile') {
           safeTile = target.position;
           const boss = engine.getState().npcs.find(({ id }) => id === BOSS)!;
@@ -1277,6 +1281,41 @@ describe('Verzik Phase 3', () => {
     expect(boss.vitals.hp).toBe(hpAfterWindup);
     advance(engine, windup + trace.release);
     expect(boss.vitals.hp).toBe(hpAfterWindup - damage);
+  });
+
+  it.each([false, true])('requires a fresh attack as yellows land (clicked=%s)', (clickedOnImpact) => {
+    const engine = setup({ mechanics: { infiniteHealth: true } });
+    engine.setEquipment({ weapon: 22325 });
+    const encounter = engine['encounter'] as VerzikEncounter;
+    encounter['basics'] = 4;
+    encounter['nextSpecial'] = 2;
+
+    const trace = YELLOW_ATTACK_OPENING;
+    const windup = CAPTURES.opening.first;
+    const impact = windup + trace.swing - trace.windup;
+    const playerAttacked = () =>
+      engine.getLastTickEvents().some((event) => isCoreEvent(event, 'attack_started') && event.sourceId === 'player');
+
+    for (const tick of [windup, windup + 1, impact - 1]) {
+      advance(engine, tick - 1);
+      engine.applyAction({ type: 'attackTarget', targetId: BOSS });
+      advance(engine, tick);
+      expect(playerAttacked()).toBe(false);
+      expect(engine.getAttackTarget()).toBeNull();
+    }
+
+    if (clickedOnImpact) engine.applyAction({ type: 'attackTarget', targetId: BOSS });
+    advance(engine, impact);
+    expect(playerAttacked()).toBe(clickedOnImpact);
+    expect(engine.getDamageHistory()).toContainEqual(
+      expect.objectContaining({ tick: impact, source: 'Verzik power blast' }),
+    );
+
+    const hit = windup + trace.hit - trace.windup;
+    advance(engine, hit);
+    expect(engine.getDamageHistory().some(({ tick, targetId }) => tick === hit && targetId === BOSS)).toBe(
+      clickedOnImpact,
+    );
   });
 
   it('keeps the tornado dangerous on a yellow tile that protects against the blast', () => {

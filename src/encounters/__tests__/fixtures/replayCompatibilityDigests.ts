@@ -485,6 +485,7 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=4': '7e863f2d',
     'engine=32,verzik=5': '7e863f2d',
     'engine=32,verzik=6': '7e863f2d',
+    'engine=32,verzik=7': '7e863f2d',
   },
   'verzik/phase-two-entry': {
     'engine=32,verzik=1': '5487927a',
@@ -493,6 +494,7 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=4': '5487927a',
     'engine=32,verzik=5': '5487927a',
     'engine=32,verzik=6': '5487927a',
+    'engine=32,verzik=7': '5487927a',
   },
   'verzik/enrage': {
     'engine=32,verzik=1': 'a20617de',
@@ -501,6 +503,7 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=4': 'a20617de',
     'engine=32,verzik=5': 'a20617de',
     'engine=32,verzik=6': 'a20617de',
+    'engine=32,verzik=7': 'a20617de',
   },
   'verzik/practice-p3-jump': {
     'engine=32,verzik=1': 'ed8d4283',
@@ -509,6 +512,7 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=4': 'ed8d4283',
     'engine=32,verzik=5': 'ed8d4283',
     'engine=32,verzik=6': 'ed8d4283',
+    'engine=32,verzik=7': 'ed8d4283',
   },
   'verzik/practice-p3-from-full': {
     'engine=32,verzik=1': '68f896fc',
@@ -517,5 +521,6 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=4': '68f896fc',
     'engine=32,verzik=5': '68f896fc',
     'engine=32,verzik=6': '68f896fc',
+    'engine=32,verzik=7': '68f896fc',
   },
 };
