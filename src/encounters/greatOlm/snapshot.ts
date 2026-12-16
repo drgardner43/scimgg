@@ -43,6 +43,13 @@ export interface OlmCrystalBurstSnapshot {
   readonly erupted: boolean;
 }
 
+/** A landed Crystal Bomb (LOC `29766`), `ticksRemaining` until it detonates. */
+export interface OlmCrystalBombSnapshot {
+  readonly x: number;
+  readonly y: number;
+  readonly ticksRemaining: number;
+}
+
 export interface OlmLightningBoltSnapshot {
   readonly id: string;
   readonly x: number;
@@ -77,7 +84,9 @@ export interface OlmFlameWallSnapshot {
 }
 
 /**
- * Plain, `structuredClone`-safe snapshot published by {@link GreatOlmEncounter} every tick.
+ * Plain, `structuredClone`-safe snapshot published by {@link GreatOlmEncounter} every tick. A recording's
+ * frames can predate some of its fields (`RecordedOlmState`), so presentation reads it through
+ * `olmPresentationState`.
  */
 export interface GreatOlmPublicState {
   readonly phase: OlmPhase;
@@ -97,6 +106,8 @@ export interface GreatOlmPublicState {
   /** Absent in older recordings. */
   readonly acidPools?: readonly OlmAcidPoolSnapshot[];
   readonly crystalBursts: readonly OlmCrystalBurstSnapshot[];
+  /** Absent in older recordings. */
+  readonly crystalBombs?: readonly OlmCrystalBombSnapshot[];
   readonly lightningBolts: readonly OlmLightningBoltSnapshot[];
   readonly portals: readonly OlmPortalSnapshot[];
   readonly fallingCrystals: readonly OlmFallingCrystalSnapshot[];

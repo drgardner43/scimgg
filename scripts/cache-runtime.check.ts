@@ -78,7 +78,7 @@ import {
 import { VERZIK_START_KEY } from '../src/encounters/verzik/VerzikEncounter';
 import { COLOSSEUM_SPOTANIMS } from '../src/npcs/colosseum/constants';
 import { DUKE_NPC_ID, WARDEN_ID } from '../src/npcs/duke/duke';
-import { OLM_FIRE_WALL_NPC_ID } from '../src/npcs/olm/constants';
+import { OLM_CRYSTAL_BOMB_LOC_ID, OLM_FIRE_WALL_NPC_ID } from '../src/npcs/olm/constants';
 import type { AnimationSequence } from '../src/render/core/animation';
 import type { RenderQueue } from '../src/render/core/commands';
 import { sharedModelTextureIndex } from '../src/render/core/modelTextures';
@@ -1396,6 +1396,21 @@ const ENCOUNTER_COMMANDS: Readonly<Record<string, readonly CommandCase[]>> = {
       },
     },
     {
+      command: { encounter: 'great_olm', type: 'trigger-crystal-bomb' },
+      outcome: 'crystal bomb landed and its LOC drawn',
+      produced: (session) => {
+        const snap = session.engine.getEncounterSnapshot();
+        return (
+          isGreatOlmSnapshot(snap) &&
+          (snap.state.crystalBombs ?? []).length > 0 &&
+          (session.lastQueue?.commands ?? []).some(
+            (command) =>
+              command.kind === 'mesh3d' && command.meshId.startsWith(`scene-object-loc:${OLM_CRYSTAL_BOMB_LOC_ID}:`),
+          )
+        );
+      },
+    },
+    {
       command: { encounter: 'great_olm', type: 'trigger-life-siphon' },
       outcome: 'life siphon pools spawned',
       produced: (session) => {
@@ -1417,6 +1432,8 @@ const ENCOUNTER_COMMANDS: Readonly<Record<string, readonly CommandCase[]>> = {
 /** Natural mechanics switched off while commands run, so each outcome is the command's own. */
 const QUIET_FOR_COMMANDS: Readonly<Record<string, Partial<MechanicsConfig>>> = {
   yama_p3: { fireballs: false, voidFlares: false },
+  // The debug triggers ignore it; Olm's own specials and elemental casts (a Crystal Bomb among them) stop.
+  great_olm: { olmSpecials: false },
 };
 
 /** The retired kind whose entry an encounter's dynamics start from: the Inferno's boss is on Zuk's wave. */

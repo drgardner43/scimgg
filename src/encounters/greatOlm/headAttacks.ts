@@ -8,7 +8,13 @@ import type { OlmElement, OlmElementState, OlmPhase, PrayerSphereType } from './
  */
 
 /** Elemental attack ids. A new element adds its ids here, rules below and a case to the encounter's dispatch. */
-export type ElementalAttackId = 'acidDrip' | 'acidSpray' | 'flameWall' | 'deepBurn';
+export type ElementalAttackId =
+  | 'acidDrip'
+  | 'acidSpray'
+  | 'flameWall'
+  | 'deepBurn'
+  | 'targetedCrystals'
+  | 'crystalBomb';
 
 export interface ElementalAttackRule {
   readonly id: ElementalAttackId;
@@ -38,6 +44,8 @@ export const OLM_ELEMENTAL_ATTACKS: readonly ElementalAttackRule[] = [
   { id: 'acidSpray', element: 'acid', cooldownAttacks: OLM_SHORT_ELEMENTAL_COOLDOWN_ATTACKS },
   { id: 'flameWall', element: 'flame', cooldownAttacks: OLM_LONG_ELEMENTAL_COOLDOWN_ATTACKS },
   { id: 'deepBurn', element: 'flame', cooldownAttacks: OLM_LONG_ELEMENTAL_COOLDOWN_ATTACKS },
+  { id: 'targetedCrystals', element: 'crystal', cooldownAttacks: OLM_LONG_ELEMENTAL_COOLDOWN_ATTACKS },
+  { id: 'crystalBomb', element: 'crystal', cooldownAttacks: OLM_SHORT_ELEMENTAL_COOLDOWN_ATTACKS },
 ];
 
 const PRAYER_SPHERES: readonly PrayerSphereType[] = ['magic', 'range', 'melee'];
@@ -45,7 +53,16 @@ const PRAYER_SPHERES: readonly PrayerSphereType[] = ['magic', 'range', 'melee'];
 export type HeadAttackReadyAt = Record<ElementalAttackId | 'sharedElemental' | 'lifeSiphon', number>;
 
 export function initialHeadAttackReadyAt(): HeadAttackReadyAt {
-  return { sharedElemental: 0, lifeSiphon: 0, acidDrip: 0, acidSpray: 0, flameWall: 0, deepBurn: 0 };
+  return {
+    sharedElemental: 0,
+    lifeSiphon: 0,
+    acidDrip: 0,
+    acidSpray: 0,
+    flameWall: 0,
+    deepBurn: 0,
+    targetedCrystals: 0,
+    crystalBomb: 0,
+  };
 }
 
 export type HeadAttackChoice =

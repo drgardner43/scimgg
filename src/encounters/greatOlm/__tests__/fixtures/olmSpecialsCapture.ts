@@ -39,9 +39,6 @@
  *   Both timings come within one Head Phase on an unchanged heartbeat (`NnQw7JNV`: `+ 3` from 3997,
  *   `+ 4` from 4025, `+ 3` from 4095), and nothing recorded shows what selects one, so the
  *   simulator keeps the late one throughout (great-olm-policy.md).
- * - On-tile falling-crystal splats of 15 (`gUS5-fHs@5321`, `KTDPcgC9@4184`, both duos), below the
- *   simulator's 16–25. All 29 attributable on-tile splats span 15–25 and the 82 adjacent ones
- *   10–16, in raids of 2–5 (great-olm-open-questions.md 14).
  */
 import type { Coordinate } from '../../../../types/simulation';
 
@@ -122,9 +119,10 @@ export const SOLO_LIGHTNING_WAVES: readonly CapturedLightningWave[] = [
 /**
  * The one solo hit (`cEhyuva1@3051`, wave `@3041`): the column-36 northbound bolt reached row 45
  * on `T + 10`, the player's start-of-tick (and end-of-tick) tile. Protect from Magic was on through
- * `T + 9` and off from the hit tick. The two lines came in this order, the first untagged and the
- * second `@mes_hl_red@`, in all 12 recorded hits (each with a protection prayer on; none recorded
- * without one).
+ * `T + 9` and off from the hit tick. The two lines came in this order in all 12 recorded hits (each
+ * with a protection prayer on; none recorded without one), the second as `@mes_hl_red@` (41/41 in the
+ * live kills). The recordings strip `<col>` tags, so the first line's `<col=ff0000>` is the RSProx
+ * captures' (19/19).
  */
 export const SOLO_LIGHTNING_HIT = {
   source: 'cEhyuva1@3051',
@@ -134,10 +132,27 @@ export const SOLO_LIGHTNING_HIT = {
   startTile: [36, 45] as Coordinate,
   amount: 5,
   messages: [
-    "You've been electrocuted to the spot!",
+    "<col=ff0000>You've been electrocuted to the spot!",
     "@mes_hl_red@You've been injured and can't use protection prayers!",
   ],
 } as const;
+
+/**
+ * Lightning by phase, from the live kills: every cast (Left Claw seq `7358`/`7368`) sends its `1356`
+ * graphics on the cast tick in distinct columns, 4 in P1 (118/118 casts) and P2 (109/109) and 5 in P3
+ * (140/140), each on its column's start row (650/650 bolts in the casts sent once). The scale-1 solo
+ * `OeNrkmq8` below: each bolt as its column, direction and first row.
+ */
+export const LIGHTNING_BOLTS_BY_PHASE = { p1p2: 4, p3: 5 } as const;
+
+// biome-ignore format: one extracted record per line keeps the fixture reviewable
+export const SOLO_LIGHTNING_WAVE_STARTS: readonly { readonly source: string; readonly phase: 2 | 3; readonly bolts: readonly (readonly [x: number, dy: 1 | -1, firstY: number])[] }[] = [
+  {"source":"OeNrkmq8@3671","phase":2,"bolts":[[28,-1,52],[29,1,35],[35,-1,52],[36,1,35]]},
+  {"source":"OeNrkmq8@3751","phase":3,"bolts":[[30,1,35],[31,-1,52],[32,-1,52],[33,-1,52],[34,-1,52]]},
+  {"source":"OeNrkmq8@3815","phase":3,"bolts":[[29,1,35],[30,-1,52],[34,-1,52],[35,-1,52],[37,-1,51]]},
+  {"source":"OeNrkmq8@3879","phase":3,"bolts":[[29,1,35],[31,-1,52],[33,1,34],[34,-1,52],[35,1,35]]},
+  {"source":"OeNrkmq8@4007","phase":3,"bolts":[[28,1,35],[33,1,34],[34,-1,52],[36,1,35],[37,-1,51]]},
+];
 
 // ---------------------------------------------------------------------------------------------
 // Crystal Burst (solo): every cast in `cEhyuva1`. The player had left the tile by the eruption
@@ -280,6 +295,13 @@ export const FALLING_CRYSTAL_HIT = {
   offset: 4,
   amount: 17,
 } as const;
+
+/**
+ * A falling crystal's splat on its own tile: the 62 on-tile hits with no other crystal near span 15–25
+ * at raid scales 1 to 23, with no trend by scale; the 15s are `KTDPcgC9@4188` (scale 3), `gUS5-fHs@5324`
+ * (2) and `wrMmy1fb@10225` (23).
+ */
+export const FALLING_CRYSTAL_ON_TILE_DAMAGE = { min: 15, max: 25 } as const;
 
 // ---------------------------------------------------------------------------------------------
 // Life Siphon: one Head Phase cast seen by two members of the same trio. `LkQFdwRQ@4017` and
@@ -447,3 +469,150 @@ export const SOLO_MAGE_HAND_DEATH = {
   skippedSpecial: 3001,
   nextSpecial: 3009,
 } as const;
+
+// ---------------------------------------------------------------------------------------------
+// Clenches the Mage Hand's death cuts short: `WyrlE3Pn` (solo) and `TD_ZTlJc` (raid scale 6). The
+// Left Claw clenches (`7360` and the clench line) on a SPECIAL step and stays clenched until the
+// grip `7364`, which comes on the first heartbeat at least 3 ticks after the Mage Hand's fall seq
+// `7352` (on its death tick in both). No claw step alternates while the claw is clenched, nor on
+// the grip itself, so the first special after the grip falls on a SPECIAL step counted from the
+// clench, on the step the claw would have reached: `WyrlE3Pn` grips on a half-beat and casts on
+// clench + 40, `TD_ZTlJc` grips on the clench + 24 claw step and casts on clench + 32. The head
+// autos keep their 8-tick cadence throughout. `WyrlE3Pn`'s last special before the clench was
+// Lightning (`7358`) at 7229, so the clench paused Portals; `TD_ZTlJc`'s head turned on every
+// SPECIAL step from its 3075 unclench to the clench, so its rotation there is not recorded.
+// ---------------------------------------------------------------------------------------------
+
+export interface CapturedCutShortClench {
+  readonly source: string;
+  readonly clench: number;
+  /** The Mage Hand's fall seq `7352`. */
+  readonly mageHandFall: number;
+  /** The Left Claw's grip `7364`. */
+  readonly grip: number;
+  /** Ticks of the head's attack seqs from the grip on. */
+  readonly headAttacks: readonly number[];
+  /** The Left Claw's solo special seqs from the clench on, through `throughTick`. */
+  readonly specials: readonly (readonly [tick: number, seqId: number])[];
+  readonly throughTick: number;
+}
+
+// biome-ignore format: one extracted record per line keeps the fixture reviewable
+export const CUT_SHORT_CLENCHES: readonly CapturedCutShortClench[] = [
+  {"source":"WyrlE3Pn@7245","clench":7245,"mageHandFall":7275,"grip":7279,"headAttacks":[7281,7289,7297,7305,7313],"specials":[[7285,7369],[7301,7366],[7317,7368]],"throughTick":7320},
+  {"source":"TD_ZTlJc@3119","clench":3119,"mageHandFall":3139,"grip":3143,"headAttacks":[3147,3155,3163,3171,3179,3187,3195],"specials":[[3151,7369],[3167,7366],[3183,7368],[3199,7369]],"throughTick":3199},
+];
+
+// ---------------------------------------------------------------------------------------------
+// Flame Wall leaps: every "You leap away from the flame, getting slightly scorched in the process."
+// in the live kills, each with a type-16 splat on the recorder that tick, the tick the wall's
+// blocking LOCs came (cast + 2 in the late timing, + 1 in the early one). A recorder standing on the
+// wall tile through that tick plays seq `1114` the next tick (5 of 6; `mMv5E4-0` shows none) and is
+// one tile further from the corridor (6 of 6); one stepping off the wall that tick (2 tiles at a
+// run, or 1) carries on along its own path with no `1114` and no forced move.
+// ---------------------------------------------------------------------------------------------
+
+export interface CapturedFlameWallLeap {
+  readonly source: string;
+  readonly wallRows: readonly [south: number, north: number];
+  /** The recorder's tile at the end of the tick before the hit, its start-of-tick tile. */
+  readonly startTile: Coordinate;
+  /** The recorder's tile at the end of the hit's tick. */
+  readonly endTile: Coordinate;
+  /** The recorder's tile at the end of the next tick, after the forced move; null without one. */
+  readonly leapTile: Coordinate | null;
+}
+
+export const FLAME_WALL_LEAP_LINE = 'You leap away from the flame, getting slightly scorched in the process.';
+
+// biome-ignore format: one extracted record per line keeps the fixture reviewable
+export const FLAME_WALL_LEAPS: readonly CapturedFlameWallLeap[] = [
+  {"source":"KTDPcgC9@4845","wallRows":[44,46],"startTile":[36,44],"endTile":[36,44],"leapTile":[36,43]},
+  {"source":"9dFJU_M2@5131","wallRows":[46,48],"startTile":[31,46],"endTile":[31,46],"leapTile":[31,45]},
+  {"source":"ZyQwoX6m@2675","wallRows":[48,50],"startTile":[28,50],"endTile":[28,50],"leapTile":[28,51]},
+  {"source":"d3mGPAE2@4803","wallRows":[38,40],"startTile":[37,40],"endTile":[37,40],"leapTile":[37,41]},
+  {"source":"d3mGPAE2@5398","wallRows":[39,41],"startTile":[37,41],"endTile":[37,41],"leapTile":[37,42]},
+  {"source":"mMv5E4-0@5473","wallRows":[49,51],"startTile":[28,51],"endTile":[28,51],"leapTile":[28,52]},
+  {"source":"Hk6dQthj@6173","wallRows":[45,47],"startTile":[28,45],"endTile":[28,43],"leapTile":null},
+  {"source":"kyaBh0bd@7513","wallRows":[46,48],"startTile":[28,48],"endTile":[28,50],"leapTile":null},
+  {"source":"bjNXGuNO@3094","wallRows":[40,42],"startTile":[29,40],"endTile":[30,39],"leapTile":null},
+];
+
+/**
+ * The head's auto style across a P1/P2 rise, with no head attack between the last auto before the fall
+ * and the first after the rise: live kills switch 30 of 50 times (magic to ranged 15, ranged to magic
+ * 15, magic kept 9, ranged kept 11), against 500 of 2,363 consecutive autos within a phase (21.2%, the
+ * 1-in-5 switch); RSProx 4 of 7 (`sub-3282@7160`→`7208` ranged to magic, `@7304`→`7352` magic to ranged,
+ * `sub-3285@16478`→`16526` magic to ranged, `sub-843@1516`→`1562` ranged to magic), and the solo
+ * `OeNrkmq8@3445`→`3595` ranged to magic. The fresh head draws its style anew.
+ */
+export const AUTO_STYLE_ACROSS_RISES = {
+  switches: 30,
+  pairs: 50,
+  withinPhase: { switches: 500, pairs: 2363 },
+} as const;
+
+// ---------------------------------------------------------------------------------------------
+// The head's top-ups before the Head Phase: every heal splat on the head outside the Head Phase in the
+// live kills (4) and RSProx `sub-820` (5). `appear` is the tick its phase's parts appeared (the claws'
+// NPCs added and the wall's hidden LOCs placed; the rise seqs follow 1 or 2 ticks later). Each heal
+// lands on `appear + 6 (mod 10)` and restores the whole deficit then: `f-Q3pySF@6596` heals 17 of 18
+// because natural regeneration had already restored 1. Group raids (raid scale 2 to 54).
+// ---------------------------------------------------------------------------------------------
+
+export interface CapturedHeadTopUp {
+  readonly source: string;
+  readonly appear: number;
+  /** The head's damage splats since the previous top-up. */
+  readonly hits: readonly (readonly [tick: number, amount: number])[];
+  readonly heal: readonly [tick: number, amount: number];
+}
+
+// biome-ignore format: one extracted record per line keeps the fixture reviewable
+export const HEAD_TOP_UPS: readonly CapturedHeadTopUp[] = [
+  {"source":"Hk6dQthj@5993","appear":5777,"hits":[[5992,21],[5992,14]],"heal":[5993,35]},
+  {"source":"EoxO6hOl@12471","appear":12215,"hits":[[12467,1]],"heal":[12471,1]},
+  {"source":"f-Q3pySF@6596","appear":6290,"hits":[[6587,18]],"heal":[6596,17]},
+  {"source":"f-Q3pySF@6606","appear":6290,"hits":[[6603,2],[6603,7]],"heal":[6606,9]},
+  {"source":"sub-820@5588","appear":5292,"hits":[[5582,19],[5584,6]],"heal":[5588,25]},
+  {"source":"sub-820@6364","appear":6258,"hits":[[6361,3]],"heal":[6364,3]},
+  {"source":"sub-820@6504","appear":6258,"hits":[[6503,33]],"heal":[6504,33]},
+  {"source":"sub-820@8432","appear":8186,"hits":[[8426,6]],"heal":[8432,6]},
+  {"source":"sub-820@8988","appear":8652,"hits":[[8980,3]],"heal":[8988,3]},
+];
+
+// ---------------------------------------------------------------------------------------------
+// How long a fallen part's NPC stays: ticks from its fall seq (claws `7370`/`7352`, head `7348`) to
+// the NPC's removal, over every fall in the live kills. Claws 275/275 on + 3 (3 more falls have no
+// removal recorded: `GyeFCvdb@3613`, `@3787`, `@4130`), a head that rises again 93/93 on + 2, the
+// dead head 44/45 on + 3 (`grXcuVYT@3745` on + 1). No hit lands on a part after its fall tick (0 of
+// every recorded fall).
+// ---------------------------------------------------------------------------------------------
+
+export const PART_REMOVAL_AFTER_FALL = { claw: 3, risingHead: 2, deadHead: 3 } as const;
+
+// biome-ignore format: one extracted record per line keeps the fixture reviewable
+export const PART_REMOVAL_EXAMPLES: readonly { readonly source: string; readonly part: keyof typeof PART_REMOVAL_AFTER_FALL; readonly fall: number; readonly removed: number }[] = [
+  {"source":"-25VcTB5@1978","part":"claw","fall":1978,"removed":1981},
+  {"source":"-25VcTB5@2056","part":"claw","fall":2056,"removed":2059},
+  {"source":"-25VcTB5@2059","part":"risingHead","fall":2059,"removed":2061},
+  {"source":"-25VcTB5@2293","part":"risingHead","fall":2293,"removed":2295},
+  {"source":"-25VcTB5@2833","part":"deadHead","fall":2833,"removed":2836},
+  {"source":"0ImMZv2P@3498","part":"deadHead","fall":3498,"removed":3501},
+];
+
+// ---------------------------------------------------------------------------------------------
+// A P3 regen bar already standing when the other claw dies: every such bar in the live kills goes on
+// that claw's fall seq tick (37/37), the final stand following 3 or 4 ticks later. `falls` are both
+// claws' fall seq ticks. Not modelled: in 4 kills the second claw fell before the first one's bar was
+// due (`-25VcTB5@2648`, `d3mGPAE2@5588`, `WyrlE3Pn@7656`, `bKN4j7E8@4588`); the bar still came up on
+// the first fall + 3 and went with the second claw's NPC, on its fall + 3.
+// ---------------------------------------------------------------------------------------------
+
+// biome-ignore format: one extracted record per line keeps the fixture reviewable
+export const STANDING_REGEN_BAR_REMOVALS: readonly { readonly source: string; readonly falls: readonly [number, number]; readonly barGone: number; readonly stand: number }[] = [
+  {"source":"0cnnUfM1@7146","falls":[7142,7146],"barGone":7146,"stand":7149},
+  {"source":"Hk6dQthj@6053","falls":[6049,6053],"barGone":6053,"stand":6057},
+  {"source":"2Eo4pehT@4714","falls":[4709,4714],"barGone":4714,"stand":4718},
+  {"source":"gVKmEa8e@3547","falls":[3543,3547],"barGone":3547,"stand":3550},
+];

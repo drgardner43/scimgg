@@ -14,8 +14,11 @@ import {
   startHeadAttackCooldowns,
 } from '../headAttacks';
 import {
+  castsTargetedCrystals,
   createOlmTestEngine,
   headAttackedThisTick,
+  headLaunchesOf,
+  isCrystalBombLob,
   projectilesOf,
   restoreArenaGlobalsAfterEach,
   withArenaGlobalsRestored,
@@ -57,6 +60,19 @@ const ELEMENTAL_ATTACKS: readonly {
     element: 'flame',
     cooldownAttacks: 10,
     castIn: (events) => projectilesOf(events, OLM_SPOTANIMS.burnProjectile).length > 0,
+  },
+  {
+    name: 'Crystal Bomb',
+    element: 'crystal',
+    cooldownAttacks: 6,
+    // Told from the ambient falling crystals that share its spotanim.
+    castIn: (events) => headLaunchesOf(events).some(isCrystalBombLob),
+  },
+  {
+    name: 'Targeted Falling Crystals',
+    element: 'crystal',
+    cooldownAttacks: 10,
+    castIn: castsTargetedCrystals,
   },
 ];
 const SHARED_COOLDOWN_ATTACKS = 3;
@@ -194,7 +210,7 @@ describe('Great Olm head specials', () => {
     });
   });
 
-  describe('with Specials & Elements off', () => {
+  describe('with Special Attacks off', () => {
     it.each([
       ['an elemental attack', 1, [0.5, 0.05, 0], 'fireAcidDrip', { sharedElemental: 6, acidDrip: 13 }],
       ['Life Siphon', 'head', [0.5, 0.9, 0.05], 'fireLifeSiphon', { sharedElemental: 6, lifeSiphon: 13 }],
@@ -205,6 +221,16 @@ describe('Great Olm head specials', () => {
         expect(fired).toEqual([specials ? fire : 'fireStandardAutoAttack']);
         expect(draws).toBe(rolls.length);
         expect(internals.headAttackReadyAt).toMatchObject(readyAt);
+      }
+    });
+
+    it('still chooses Targeted Falling Crystals, starting its cooldowns, and fires a standard auto instead', () => {
+      // Style roll, special roll, pick (the first Crystal candidate); the auto starts no drop stream.
+      for (const specials of [true, false]) {
+        const { fired, draws, internals } = encounterHeadAttack(specials, 1, [0.5, 0.05, 0], { element: 'crystal' });
+        expect(fired).toEqual([specials ? 'fireTargetedFallingCrystals' : 'fireStandardAutoAttack']);
+        expect(draws).toBe(3);
+        expect(internals.headAttackReadyAt).toMatchObject({ sharedElemental: 6, targetedCrystals: 13 });
       }
     });
 
@@ -236,7 +262,7 @@ describe('Great Olm head specials', () => {
           element: 'flame',
           playerPos: [33, 35],
         });
-        // With Specials & Elements off the stand-in auto still fires, as for any chosen special.
+        // With Special Attacks off the stand-in auto still fires, as for any chosen special.
         expect(fired).toEqual(specials ? [] : ['fireStandardAutoAttack']);
         expect(draws).toBe(3);
         expect(internals.phaseHeadAttackCount).toBe(OPENING_LOCKOUT_ATTACKS + 1);
@@ -299,7 +325,7 @@ describe('Great Olm head specials', () => {
 
     it('never falls back to Life Siphon in the Head Phase', () => {
       // The Life Siphon roll (0.01) would succeed if it were drawn.
-      const { fired, draws } = encounterHeadAttack(true, 'head', [0.5, 0.05, 0.5, 0.01], {
+      const { fired, draws } = encounterHeadAttack(true, 'head', [0.5, 0.05, 0.34, 0.01], {
         element: 'empowered',
         playerPos: [33, 35],
       });
@@ -334,12 +360,19 @@ describe('Great Olm head specials', () => {
         choice: { kind: 'elemental', id: 'acidSpray' },
         draws: 2,
       });
-      // Candidate order (replayed): Acid Drip, Acid Spray, Flame Wall, Deep Burn.
-      expect(choose({ phase: 3, element: 'empowered' }, [0.49, 0.5]).choice).toEqual({
-        kind: 'elemental',
-        id: 'flameWall',
-      });
+      // Candidate order (replayed): Acid Drip, Acid Spray, Flame Wall, Deep Burn, Targeted Falling
+      // Crystals, Crystal Bomb.
+      for (const [pick, id] of [
+        [0.34, 'flameWall'],
+        [0.5, 'deepBurn'],
+        [0.67, 'targetedCrystals'],
+        [0.84, 'crystalBomb'],
+      ] as const) {
+        expect(choose({ phase: 3, element: 'empowered' }, [0.49, pick]).choice).toEqual({ kind: 'elemental', id });
+      }
       expect(choose({ element: 'flame' }, [0, 0.5]).choice).toEqual({ kind: 'elemental', id: 'deepBurn' });
+      expect(choose({ element: 'crystal' }, [0, 0]).choice).toEqual({ kind: 'elemental', id: 'targetedCrystals' });
+      expect(choose({ element: 'crystal' }, [0, 0.5]).choice).toEqual({ kind: 'elemental', id: 'crystalBomb' });
     });
 
     it('draws the pick even with one elemental attack eligible', () => {
@@ -419,6 +452,8 @@ describe('Great Olm head specials', () => {
         acidSpray: 11,
         flameWall: 14,
         deepBurn: 16,
+        targetedCrystals: 13,
+        crystalBomb: 10,
       } satisfies HeadAttackReadyAt;
       internals.phaseHeadAttackCount = 7;
       internals.headAttackReadyAt = { ...readyAt };
@@ -471,6 +506,8 @@ function encounterHeadAttack(
     'fireAcidSpray',
     'startFlameWall',
     'fireDeepBurn',
+    'fireTargetedFallingCrystals',
+    'startCrystalBombs',
     'fireLifeSiphon',
     'firePrayerSphere',
     'fireStandardAutoAttack',

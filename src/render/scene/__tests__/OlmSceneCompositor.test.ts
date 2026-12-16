@@ -8,12 +8,24 @@ import {
   createOlmHazardEngine,
   createOlmTestObjTypeLoader,
   ICE_BLITZ_RUNES,
+  LANCE_GEAR,
+  olmState,
+  projectilesOf,
   restoreArenaGlobalsAfterEach,
   WATER_STRIKE_RUNES,
 } from '../../../encounters/greatOlm/__tests__/olmTestHelpers';
-import { OLM_NPC_SPAWNS, OLM_WALL_LOC_PLACEMENTS } from '../../../encounters/greatOlm/constants';
-import { OLM_SIDE_KEY, OLM_START_PHASE_KEY } from '../../../encounters/greatOlm/controls';
+import { asReplayVersion1Frame } from '../../../encounters/greatOlm/__tests__/recordedOlmFrames';
+import { olmCameraShake } from '../../../encounters/greatOlm/cameraShake';
+import {
+  buildOlmArenaConfig,
+  isInOlmFov,
+  OLM_NPC_SPAWNS,
+  OLM_PHASE_ANIM_EVENT,
+  OLM_WALL_LOC_PLACEMENTS,
+} from '../../../encounters/greatOlm/constants';
+import { buildGreatOlmControls, OLM_SIDE_KEY, OLM_START_PHASE_KEY } from '../../../encounters/greatOlm/controls';
 import { GreatOlmEncounter } from '../../../encounters/greatOlm/GreatOlmEncounter';
+import { olmPresentationState } from '../../../encounters/greatOlm/presentationState';
 import {
   OLM_FIRE_WALL_NPC_ID,
   OLM_HEAD_ACTIVE_LOC_ID,
@@ -62,6 +74,12 @@ import { getEncounterRenderConfig } from '../encounterRenderConfig';
 import { type NpcActorResolver, pickNpcsAtScreen } from '../npcPick';
 import { OlmSceneCompositor } from '../OlmSceneCompositor';
 import type { NpcHitTestData, RenderContext, SceneOptions } from '../types';
+
+// Counted, not changed: the overlays must not build the arena (and its collision map) every frame.
+vi.mock('../../../encounters/greatOlm/constants', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../encounters/greatOlm/constants')>();
+  return { ...actual, buildOlmArenaConfig: vi.fn(actual.buildOlmArenaConfig) };
+});
 
 restoreArenaGlobalsAfterEach();
 
@@ -990,6 +1008,56 @@ describe('OlmSceneCompositor stale cues', () => {
     compositor.dispose();
   });
 
+  it('paints the 2D hazard overlay of a recording made before the Crystal phase, which lacks its fields', () => {
+    const engine = new SimulationEngine({
+      encounter: new GreatOlmEncounter(456),
+      startPos: [32, 44],
+      mechanics: { infiniteHealth: true, olmAttacks: false, olmSide: 'west', olmStartPhase: '1' },
+    });
+    engine.executeEncounterCommand({ encounter: 'great_olm', type: 'trigger-crystal-bomb' });
+    for (let t = 0; t < 5; t++) engine.advanceTick([32, 44]);
+    const state = engine.getState();
+    if (!isGreatOlmSnapshot(state.encounter)) throw new Error('not a Great Olm snapshot');
+    const { crystalBombs, ...older } = state.encounter.state;
+    expect(crystalBombs).toHaveLength(1);
+    const [bomb] = crystalBombs ?? [];
+    const compositor = new OlmSceneCompositor();
+    // The landed bomb's tile, painted as a 2D polygon from its south-west corner.
+    const bombPolygons = (frame: typeof state) => {
+      const queue = createQueue();
+      compositor['renderEncounterDebugOverlays'](queue, DUMMY_PROJECTION, frame, 0, true, {});
+      return queue.commands.filter(
+        (cmd) => cmd.kind === 'poly2d' && cmd.points[0]?.x === bomb.x * 10 && cmd.points[0]?.y === bomb.y * 10,
+      );
+    };
+    expect(bombPolygons(state)).toHaveLength(1);
+    expect(bombPolygons({ ...state, encounter: { ...state.encounter, state: older } })).toEqual([]);
+    compositor.dispose();
+  });
+
+  it('reads a frame from a replayVersion 1 or 2 recording, before the specials, as one without hazards', () => {
+    const engine = new SimulationEngine({
+      encounter: new GreatOlmEncounter(456),
+      startPos: [32, 44],
+      mechanics: { infiniteHealth: true, olmAttacks: false, olmSide: 'west', olmStartPhase: '1', olmShowFov: true },
+    });
+    engine.advanceTick([32, 44]);
+    const current = engine.getState();
+    const recorded = asReplayVersion1Frame(current);
+    const compositor = new OlmSceneCompositor();
+    // No cue cut: every cue plays.
+    expect(compositor['encounterEffectFilter'](recorded)).toBeUndefined();
+    const overlays = (frame: typeof current) => {
+      const queue = createQueue();
+      compositor['renderEncounterDebugOverlays'](queue, DUMMY_PROJECTION, frame, 0, true, {});
+      return queue.commands;
+    };
+    // The Head's FOV, which the frame still carries.
+    expect(overlays(current).length).toBeGreaterThan(0);
+    expect(overlays(recorded)).toEqual(overlays(current));
+    compositor.dispose();
+  });
+
   it.each([
     ['east', [28, 40], [27, 40], 1],
     ['west', [37, 48], [38, 48], 1],
@@ -1018,6 +1086,43 @@ describe('OlmSceneCompositor stale cues', () => {
     compositor.dispose();
   });
 
+  it("paints the Flame corridor and the Head's FOV from the arena's floor without rebuilding the arena", () => {
+    const engine = new SimulationEngine({
+      encounter: new GreatOlmEncounter(456),
+      startPos: [32, 44],
+      mechanics: { infiniteHealth: true, olmAttacks: false, olmSide: 'east', olmStartPhase: '1', olmShowFov: true },
+    });
+    engine.executeEncounterCommand({ encounter: 'great_olm', type: 'trigger-flame-wall' });
+    engine.advanceTick([32, 44]);
+    const state = engine.getState();
+    if (!isGreatOlmSnapshot(state.encounter)) throw new Error('not a Great Olm snapshot');
+    expect(state.encounter.state.flameWalls).toEqual([{ corridorY: 44 }]);
+    const compositor = new OlmSceneCompositor();
+    const tilesOf = (meshKeyFill: { readonly a: number }) => {
+      const queue = createQueue();
+      compositor['renderEncounterDebugOverlays'](queue, DUMMY_PROJECTION, state, 0, true, {});
+      return queue.commands.flatMap((cmd) =>
+        cmd.kind === 'poly2d' && cmd.fill && 'a' in cmd.fill && cmd.fill.a === meshKeyFill.a
+          ? [`${cmd.points[0]!.x / 10},${cmd.points[0]!.y / 10}`]
+          : [],
+      );
+    };
+    vi.mocked(buildOlmArenaConfig).mockClear();
+    const floor = new Set(buildOlmArenaConfig('east').walkableTiles);
+    // The corridor (alpha 0.24) is every floor tile of its row; the FOV (alpha 0.11) every floor tile in it.
+    expect(new Set(tilesOf({ a: 0.24 }))).toEqual(new Set([...floor].filter((key) => key.endsWith(',44'))));
+    const { headDirection } = state.encounter.state;
+    const inFov = [...floor].filter((key) => {
+      const [x, y] = key.split(',').map(Number);
+      return isInOlmFov(headDirection, 'east', [x!, y!]);
+    });
+    expect(inFov.length).toBeGreaterThan(0);
+    expect(new Set(tilesOf({ a: 0.11 }))).toEqual(new Set(inFov));
+    // Once above, for the expectation; never by the overlays.
+    expect(buildOlmArenaConfig).toHaveBeenCalledTimes(1);
+    compositor.dispose();
+  });
+
   it('paints the 2D Flame corridor under a crystal burst on the same tile', () => {
     const engine = new SimulationEngine({
       encounter: new GreatOlmEncounter(456),
@@ -1037,6 +1142,148 @@ describe('OlmSceneCompositor stale cues', () => {
     expect(onTile.map((cmd) => (cmd.kind === 'poly2d' && cmd.fill && 'a' in cmd.fill ? cmd.fill.a : null))).toEqual([
       0.24, 0.28,
     ]);
+    compositor.dispose();
+  });
+
+  it('paints a Crystal Bomb over the 2D Flame corridor on the same tile', () => {
+    const engine = new SimulationEngine({
+      encounter: new GreatOlmEncounter(456),
+      startPos: [32, 44],
+      mechanics: { infiniteHealth: true, olmAttacks: false, olmSide: 'west', olmStartPhase: '1' },
+    });
+    engine.executeEncounterCommand({ encounter: 'great_olm', type: 'trigger-flame-wall' });
+    engine.advanceTick([32, 44]);
+    const state = engine.getState();
+    if (!isGreatOlmSnapshot(state.encounter)) throw new Error('not a Great Olm snapshot');
+    // A landed bomb on the corridor tile [32, 44] (where a cast's tile falls is the encounter's business).
+    const withBomb = {
+      ...state,
+      encounter: {
+        ...state.encounter,
+        state: { ...state.encounter.state, crystalBombs: [{ x: 32, y: 44, ticksRemaining: 5 }] },
+      },
+    };
+    const compositor = new OlmSceneCompositor();
+    const queue = createQueue();
+    compositor['renderEncounterDebugOverlays'](queue, DUMMY_PROJECTION, withBomb, 0, true, {});
+    const onTile = queue.commands.filter(
+      (cmd) => cmd.kind === 'poly2d' && cmd.points[0]?.x === 320 && cmd.points[0]?.y === 440,
+    );
+    // Same z, so queue order decides: the corridor tint (alpha 0.24) first, the bomb (0.34) over it.
+    expect(onTile.map((cmd) => (cmd.kind === 'poly2d' && cmd.fill && 'a' in cmd.fill ? cmd.fill.a : null))).toEqual([
+      0.24, 0.34,
+    ]);
+    compositor.dispose();
+  });
+});
+
+describe('OlmSceneCompositor falling-crystal shake', () => {
+  /** The ticks whose middle the camera shakes on, and the waves' ticks, while `step` runs `ticks` ticks. */
+  const recordShakes = (engine: SimulationEngine, ticks: number, step: () => void) => {
+    const compositor = new OlmSceneCompositor();
+    const shakes: number[] = [];
+    const waves: number[] = [];
+    for (let i = 0; i < ticks; i++) {
+      step();
+      const state = engine.getState();
+      if (compositor.getCutsceneFrame(state, state.currentTick + 0.5)?.orbitShake) shakes.push(state.currentTick);
+      const ambient = projectilesOf(engine.getLastTickEvents(), OLM_SPOTANIMS.fallingCrystal).filter(
+        (proj) => proj.startDelayCycles === 0,
+      );
+      if (ambient.length > 0) waves.push(state.currentTick);
+    }
+    compositor.dispose();
+    return { shakes, waves };
+  };
+  const range = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i);
+
+  it("shakes from a transition's first wave to its rise, on the last wave's tick, as cam_reset ends it", () => {
+    const mechanics = { olmAttacks: true, olmSpecials: false, olmMageHandDead: true };
+    const engine = createOlmHazardEngine(mechanics, [37, 40], 86);
+    engine.setEquipment(LANCE_GEAR);
+    engine.setSelectedAttackStyleIndex(0);
+    engine.setAttackTarget(OLM_LEFT_CLAW_ACTOR_ID);
+    for (let i = 0; i < 400 && olmState(engine).transitionTicks === 0; i++) engine.advanceTick([37, 40]);
+    expect(olmState(engine).transitionTicks).toBeGreaterThan(0);
+    engine.setAttackTarget(null);
+    // The waves need Special Attacks on.
+    engine.setMechanicsConfig({
+      infiniteHealth: true,
+      infiniteStamina: true,
+      olmSide: 'east',
+      olmStartPhase: '1',
+      ...mechanics,
+      olmSpecials: true,
+    });
+    let fall = -1;
+    const { shakes, waves } = recordShakes(engine, 50, () => {
+      engine.advanceTick([37, 40]);
+      const events = engine.getLastTickEvents();
+      if (events.some((ev) => ev.type === OLM_PHASE_ANIM_EVENT && ev.kind === 'fall')) fall = engine.currentTick;
+    });
+    expect(fall).toBeGreaterThan(0);
+    // RSProx: a cam_shake on each wave, fall + 6 through the rise at fall + 34, and cam_reset on the rise.
+    expect(waves).toEqual(Array.from({ length: 15 }, (_, i) => fall + 6 + 2 * i));
+    expect(shakes).toEqual(range(fall + 6, fall + 34));
+  });
+
+  it("shakes through the Head Phase's waves and stops at the head's death", () => {
+    const preset = buildGreatOlmControls().bossHpPresets?.find((candidate) => candidate.label === 'Head');
+    if (!preset) throw new Error('No Head chip');
+    const engine = createOlmHazardEngine({ olmAttacks: true }, [33, 44], 7);
+    for (let t = 1; t <= 6; t++) engine.advanceTick([33, 44]);
+    engine.applyAction({ type: 'applyBossHpPreset', hp: preset.hp, phase: preset.phase });
+    const before = recordShakes(engine, 16, () => engine.advanceTick([33, 44]));
+    expect(before.waves.length).toBeGreaterThan(4);
+    const end = engine.currentTick + 1;
+    expect(before.shakes).toEqual(range(before.waves[0]!, end));
+    engine.setBossHp(0);
+    const after = recordShakes(engine, 6, () => engine.advanceTick([33, 44]));
+    expect(olmState(engine).isComplete).toBe(true);
+    expect(after).toEqual({ shakes: [], waves: [] });
+  });
+
+  it("offsets the eye by the wave's shake, in world units, without a fade or a scripted view", () => {
+    const engine = createOlmHazardEngine({ olmSide: 'west' }, [32, 44]);
+    const state = engine.getState();
+    const olm = state.encounter;
+    if (!isGreatOlmSnapshot(olm)) throw new Error('not a Great Olm snapshot');
+    const withCrystals = (transitionTicks: number, ticksRemaining: readonly number[]) => ({
+      ...state,
+      encounter: {
+        ...olm,
+        state: {
+          ...olm.state,
+          transitionTicks,
+          fallingCrystals: ticksRemaining.map((left, i) => ({ id: `fall-${i}`, x: 32, y: 44, ticksRemaining: left })),
+        },
+      },
+    });
+    const compositor = new OlmSceneCompositor();
+    // A targeted crystal (2 ticks to go at most) shakes nothing, nor a wave's crystal outside a transition.
+    expect(compositor.getCutsceneFrame(withCrystals(20, [2, 1]), state.currentTick + 0.5)).toBeNull();
+    expect(compositor.getCutsceneFrame(withCrystals(0, [4]), state.currentTick + 0.5)).toBeNull();
+    // Nor a recording's frame from before the hazards.
+    expect(compositor.getCutsceneFrame(asReplayVersion1Frame(withCrystals(20, [4])), state.currentTick)).toBeNull();
+
+    const frame = withCrystals(20, [4, 2]);
+    const offsets = Array.from({ length: 30 }, (_, cycle) => {
+      const presentationTick = state.currentTick + cycle / 30;
+      const shake = olmCameraShake(olmPresentationState(frame.encounter.state), state.currentTick, presentationTick);
+      if (!shake) throw new Error('no shake');
+      expect(compositor.getCutsceneFrame(frame, presentationTick)).toEqual({
+        fadeOpacity: 0,
+        camera: null,
+        orbitShake: { x: shake[0] / 128, y: shake[2] / 128, z: -shake[1] / 128 },
+      });
+      return shake;
+    });
+    // Within the largest random, 5, on each axis; a fresh offset each client cycle, the same on a replay.
+    expect(offsets.flat().every((unit) => Math.abs(unit) <= 5)).toBe(true);
+    expect(new Set(offsets.map((offset) => offset.join())).size).toBeGreaterThan(1);
+    expect(compositor.getCutsceneFrame(frame, state.currentTick + 0.5)).toEqual(
+      compositor.getCutsceneFrame(frame, state.currentTick + 0.5),
+    );
     compositor.dispose();
   });
 });

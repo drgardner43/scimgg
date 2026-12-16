@@ -1,9 +1,8 @@
-import { isEncounterVisualEvent } from '../core/events/encounterVisual';
+import { isEncounterVisualEvent, type NpcProjectileCue } from '../core/events/encounterVisual';
 import {
   OLM_ACID_SPLASH_EVENT,
   OLM_AUTO_HEAL_END_EVENT,
   OLM_CLAW_SPECIAL_EVENT,
-  OLM_CRYSTAL_BURST_EVENT,
   OLM_DOUSE_ITEM_METHOD,
   OLM_EXIT_CRYSTAL_EVENT,
   OLM_FIRE_DOUSED_EVENT,
@@ -11,9 +10,11 @@ import {
   OLM_MAGIC_SPLASH_EVENT,
   OLM_PHASE_ANIM_EVENT,
   OLM_PORTAL_WARP_EVENT,
+  OLM_TARGETED_CRYSTALS_CAST_EVENT,
   OLM_TRANSITION_WAVE_EVENT,
 } from '../encounters/greatOlm/constants';
 import { OLM_SPOTANIMS } from '../npcs/olm/constants';
+import type { Coordinate } from '../types/simulation';
 import { coordinateFrom, play, type SoundRule, silent, type TimedSound } from './EventAudioPlayer';
 
 const OLM_SPHERE_PROJECTILES = new Set<number>([
@@ -42,6 +43,15 @@ const DOUSE_SOUNDS: Readonly<
   'Ice Barrage': { cast: 171, impact: 168 },
   [OLM_DOUSE_ITEM_METHOD]: { cast: 2401, castDelayCycles: 10 },
 };
+
+/**
+ * Where a head projectile's launch sound plays from: the mouth tile. The projectile leaves from over the
+ * tile's center (`mouth + 0.5`), but the game plays the sound from the tile itself, as it plays `324` from
+ * the same mouth; distance is counted in whole tiles, so the center would cut a tile off the range.
+ */
+function mouthTileOf(proj: NpcProjectileCue): Coordinate {
+  return [Math.floor(proj.sourcePosition[0]), Math.floor(proj.sourcePosition[1])];
+}
 
 /** Sound `id` from the event's `position`, heard within `range` tiles (unplaced without a position). */
 function areaSoundRule(type: string, id: number, range: number): SoundRule {
@@ -80,7 +90,7 @@ export const olmAudioRules: Record<string, SoundRule> = {
           pushLaunchOnce({
             id: 3749,
             delayCycles: 12,
-            position: proj.sourcePosition,
+            position: mouthTileOf(proj),
             range: 13,
             channel: 'area',
           });
@@ -88,7 +98,7 @@ export const olmAudioRules: Record<string, SoundRule> = {
           pushLaunchOnce({
             id: 1784,
             delayCycles: 12,
-            position: proj.sourcePosition,
+            position: mouthTileOf(proj),
             range: 15,
             channel: 'area',
           });
@@ -96,7 +106,7 @@ export const olmAudioRules: Record<string, SoundRule> = {
           pushLaunchOnce({
             id: 1784,
             delayCycles: 10,
-            position: proj.sourcePosition,
+            position: mouthTileOf(proj),
             range: 15,
             channel: 'area',
           });
@@ -105,7 +115,7 @@ export const olmAudioRules: Record<string, SoundRule> = {
           pushLaunchOnce({
             id: 1784,
             delayCycles: 12,
-            position: proj.sourcePosition,
+            position: mouthTileOf(proj),
             range: proj.target.kind === 'tile' ? 15 : 13,
             channel: 'area',
           });
@@ -113,24 +123,47 @@ export const olmAudioRules: Record<string, SoundRule> = {
           pushLaunchOnce({
             id: 1784,
             delayCycles: 12,
-            position: proj.sourcePosition,
+            position: mouthTileOf(proj),
             range: 15,
             channel: 'area',
           });
         } else if (proj.spotAnimId === OLM_SPOTANIMS.burnProjectile) {
           pushLaunchOnce({
             id: 585,
-            position: proj.sourcePosition,
+            position: mouthTileOf(proj),
             range: 13,
             channel: 'area',
           });
+        } else if (proj.spotAnimId === OLM_SPOTANIMS.crystalBombProjectile && proj.startDelayCycles > 0) {
+          // A Crystal Bomb, not an ambient falling crystal (the same spotanim, launched undelayed from
+          // the ceiling): the head's launch sound once, and each bomb's own sound on its tile, timed to
+          // its landing (RSProx `sub-820`, `sub-843`, `sub-3282`, `sub-3285`: every cast and bomb; the
+          // game loops the bomb's sound 5 times, played here once). Scheduled at the cast as the game
+          // sends it, so a phase jump or victory that clears the bomb in flight does not cancel it,
+          // like the other delayed sounds here.
+          pushLaunchOnce({
+            id: 1784,
+            delayCycles: 12,
+            position: mouthTileOf(proj),
+            range: 15,
+            channel: 'area',
+          });
+          if (proj.target.kind === 'tile') {
+            sounds.push({
+              id: 3120,
+              delayCycles: proj.endDelayCycles,
+              position: proj.target.position,
+              range: 10,
+              channel: 'area',
+            });
+          }
         } else if (proj.spotAnimId === OLM_SPOTANIMS.fireWallTravel1) {
           // Once a cast for its two lead projectiles, from the mouth; nothing sounds at the walls' expiry
           // (RSProx `sub-3282`, `sub-3285`, Challenge Mode `sub-3389`).
           pushLaunchOnce({
             id: 3750,
             delayCycles: 12,
-            position: proj.sourcePosition,
+            position: mouthTileOf(proj),
             range: 13,
             channel: 'area',
           });
@@ -139,7 +172,23 @@ export const olmAudioRules: Record<string, SoundRule> = {
 
       for (const graphic of event.graphics) {
         const position = graphic.target.kind === 'tile' ? graphic.target.position : undefined;
-        if (graphic.spotAnimId === OLM_SPOTANIMS.fallingCrystalShatter) {
+        if (graphic.spotAnimId === OLM_SPOTANIMS.crystalBurstShatter) {
+          // On the shatter, not the eruption, so a burst cleared in between is silent (RSProx: every
+          // 1338 sends 3821 undelayed on its tile, 291/291).
+          sounds.push({
+            id: 3821,
+            ...(graphic.delayCycles > 0 ? { delayCycles: graphic.delayCycles } : {}),
+            ...(position ? { position, range: 2, channel: 'area' as const } : {}),
+          });
+        } else if (graphic.spotAnimId === OLM_SPOTANIMS.targetedCrystalShatter) {
+          sounds.push({
+            id: 3821,
+            ...(graphic.delayCycles > 0 ? { delayCycles: graphic.delayCycles } : {}),
+            ...(position ? { position, range: 3, channel: 'area' as const } : {}),
+          });
+        } else if (graphic.spotAnimId === OLM_SPOTANIMS.crystalBombExplode) {
+          sounds.push({ id: 1021, ...(position ? { position, range: 10, channel: 'area' as const } : {}) });
+        } else if (graphic.spotAnimId === OLM_SPOTANIMS.fallingCrystalShatter) {
           sounds.push({
             id: 1021,
             ...(graphic.delayCycles > 0 ? { delayCycles: graphic.delayCycles } : {}),
@@ -159,20 +208,7 @@ export const olmAudioRules: Record<string, SoundRule> = {
 
       return sounds.length > 0 ? play(sounds) : silent;
     },
-    preloadIds: [585, 740, 1021, 1784, 3749, 3750, 3887],
-  },
-  [OLM_CRYSTAL_BURST_EVENT]: {
-    resolve: (event) => {
-      if (event.type !== OLM_CRYSTAL_BURST_EVENT) return silent;
-      const position = coordinateFrom(event.position);
-      // A tick after the eruption, as its large crystals go.
-      return play({
-        id: 3821,
-        delayCycles: 30,
-        ...(position ? { position, range: 2, channel: 'area' as const } : {}),
-      });
-    },
-    preloadIds: [3821],
+    preloadIds: [585, 740, 1021, 1784, 3120, 3749, 3750, 3821, 3887],
   },
   [OLM_CLAW_SPECIAL_EVENT]: areaSoundRule(OLM_CLAW_SPECIAL_EVENT, 1551, 15),
   [OLM_MAGIC_SPLASH_EVENT]: {
@@ -189,6 +225,15 @@ export const olmAudioRules: Record<string, SoundRule> = {
     preloadIds: [227],
   },
   [OLM_TRANSITION_WAVE_EVENT]: areaSoundRule(OLM_TRANSITION_WAVE_EVENT, 3834, 15),
+  // RSProx `sub-820`, `sub-3282`, `sub-3285`: every cast, from the mouth tile.
+  [OLM_TARGETED_CRYSTALS_CAST_EVENT]: {
+    resolve: (event) => {
+      if (event.type !== OLM_TARGETED_CRYSTALS_CAST_EVENT) return silent;
+      const position = coordinateFrom(event.position);
+      return play({ id: 324, delayCycles: 12, ...(position ? { position, range: 15, channel: 'area' as const } : {}) });
+    },
+    preloadIds: [324],
+  },
   [OLM_PORTAL_WARP_EVENT]: areaSoundRule(OLM_PORTAL_WARP_EVENT, 200, 3),
   // Every Acid Spray pool as it lands; a drip's pools are silent (RSProx).
   [OLM_ACID_SPLASH_EVENT]: areaSoundRule(OLM_ACID_SPLASH_EVENT, 3308, 3),

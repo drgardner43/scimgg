@@ -22,12 +22,18 @@ import {
   type OlmSide,
 } from '../constants';
 import type { GreatOlmEncounter } from '../GreatOlmEncounter';
+import { FLAME_WALL_LEAP_LINE, FLAME_WALL_LEAPS } from './fixtures/olmSpecialsCapture';
 import {
   carryItems,
+  castsTargetedCrystals,
   chatLinesOf,
   createOlmHazardEngine,
   graphicsOf,
   headAttackedThisTick,
+  headLaunchesOf,
+  isAmbientFallingCrystal,
+  isBlankHeadAttack,
+  isCrystalBombLob,
   LANCE_GEAR,
   olmState,
   projectilesOf,
@@ -42,14 +48,6 @@ const hasGameMessage = (engine: SimulationEngine, needle: string): boolean =>
 const flameWallsOf = (engine: SimulationEngine) => olmState(engine).flameWalls ?? [];
 const fireCount = (engine: SimulationEngine): number =>
   engine.getState().npcs.filter((n) => n.id.startsWith(OLM_FIRE_WALL_ACTOR_PREFIX)).length;
-/** The projectiles the head launched this tick: every one but the Head Phase's falling crystals. */
-const headProjectilesOf = (events: readonly GameEvent[]): number[] =>
-  events
-    .flatMap((ev) => (isEncounterVisualEvent(ev) ? ev.projectiles.map((p) => p.spotAnimId) : []))
-    .filter((id) => id !== OLM_SPOTANIMS.fallingCrystal);
-/** A head attack that launched nothing and sent no line: a failed Flame Wall. */
-const isBlankHeadAttack = (engine: SimulationEngine, events: readonly GameEvent[]): boolean =>
-  headAttackedThisTick(engine) && headProjectilesOf(events).length === 0 && chatLinesOf(events).length === 0;
 /** Whether the installed arena lets the player onto the tile (a standing wall's tiles block). */
 const isWalkable = (x: number, y: number): boolean => getArenaConfig().walkableTiles?.has(`${x},${y}`) === true;
 
@@ -351,7 +349,7 @@ describe('Great Olm Flame phase', () => {
     outerEngine.advanceTick([33, 45]);
     expect(outerEngine.getState().playerPosition).toEqual([33, 45]);
 
-    outerEngine.advanceTick([33, 44]);
+    outerEngine.advanceTick([33, 45]);
     expect(outerEngine.getState().playerPosition).toEqual([33, 46]);
     expect(outerEngine.didLastTickDiscardWalkTarget()).toBe(true);
     // A forced move with the knockback seq 1114 (RSProx `sub-820`).
@@ -375,6 +373,32 @@ describe('Great Olm Flame phase', () => {
     neRockEngine.advanceTick([37, 51]);
     expect(neRockEngine.getState().playerPosition).toEqual([37, 50]);
     expect(neRockEngine.didLastTickDiscardWalkTarget()).toBe(true);
+  });
+
+  it.each(
+    FLAME_WALL_LEAPS,
+  )('scorches a player on the wall as it blocks and leaps them only if they stay on it ($source)', (rec) => {
+    // Cast from the corridor on tick 0; the player is on the recorded tile by the end of tick 1 and
+    // on tick 2, as the wall blocks, walks to the recorded end tile (standing still for a leap).
+    const corridor: Coordinate = [rec.startTile[0], (rec.wallRows[0] + rec.wallRows[1]) / 2];
+    const engine = createOlmHazardEngine({ olmAttacks: false, olmSpecials: false }, corridor, 93);
+    engine.executeEncounterCommand({ encounter: 'great_olm', type: 'trigger-flame-wall' });
+    engine.advanceTick([...rec.startTile]);
+    expect(engine.getState().playerPosition).toEqual(rec.startTile);
+    engine.advanceTick([...rec.endTile]);
+    const events = engine.getLastTickEvents();
+    expect(engine.getState().damageHistory.filter((h) => h.source === 'OlmFlameWall')).toHaveLength(1);
+    expect(chatLinesOf(events)).toEqual([{ text: FLAME_WALL_LEAP_LINE }]);
+    const forcedMoves = events.filter((ev) => ev.type === 'player_forced_move');
+    if (rec.leapTile === null) {
+      expect(engine.getState().playerPosition).toEqual(rec.endTile);
+      expect(forcedMoves).toEqual([]);
+      expect(engine.didLastTickDiscardWalkTarget()).toBe(false);
+    } else {
+      expect(engine.getState().playerPosition).toEqual(rec.leapTile);
+      expect(forcedMoves).toMatchObject([{ from: rec.endTile, to: rec.leapTile, sequenceId: OLM_KNOCKBACK_SEQ }]);
+      expect(engine.didLastTickDiscardWalkTarget()).toBe(true);
+    }
   });
 
   it('never leaps the player onto another wall that still blocks, as two debug walls can overlap', () => {
@@ -496,9 +520,9 @@ describe('Great Olm Flame phase', () => {
       const [p1, p2] = elementsAcrossTheFall('random', seed);
       firsts.add(p1);
       expect(p2, `seed ${seed}`).not.toBe(p1);
-      expect(['acid', 'flame']).toContain(p2);
+      expect(['acid', 'flame', 'crystal']).toContain(p2);
     }
-    expect(firsts).toEqual(new Set(['acid', 'flame']));
+    expect(firsts).toEqual(new Set(['acid', 'flame', 'crystal']));
     expect(elementsAcrossTheFall('flame', 3)).toEqual(['flame', 'flame']);
   });
 
@@ -564,7 +588,8 @@ describe('Great Olm Flame phase', () => {
         if (t === nextSlotTick) {
           // No catch-up on the NULL or SPECIAL slot after a blank attack: no head seq, no projectile.
           expect(snap.head.seqStartTick).not.toBe(t);
-          expect(headProjectilesOf(events)).toEqual([]);
+          expect(headLaunchesOf(events)).toEqual([]);
+          expect(castsTargetedCrystals(events)).toBe(false);
           nextSlotChecks++;
         }
         if (isBlankHeadAttack(liveSkipEngine, events)) {
@@ -579,6 +604,26 @@ describe('Great Olm Flame phase', () => {
     }
   });
 
+  it('tells a silent Crystal Bomb from the ambient crystals falling with it, so it is no failed Flame Wall', () => {
+    // Head Phase waves fall on every head attack's tick, sharing the bomb lob's spotanim `1357`.
+    const engine = createOlmHazardEngine({ olmAttacks: true, olmSpecials: true, olmStartPhase: 'head' }, [33, 44], 7);
+    for (let t = 1; t <= 600; t++) {
+      engine.advanceTick([33, 44]);
+      const events = engine.getLastTickEvents();
+      const sent = projectilesOf(events, OLM_SPOTANIMS.crystalBombProjectile);
+      if (!sent.some(isCrystalBombLob)) continue;
+      expect(headAttackedThisTick(engine)).toBe(true);
+      expect(chatLinesOf(events)).toEqual([]);
+      expect(sent.filter(isAmbientFallingCrystal).length).toBeGreaterThan(0);
+      // Two lobs in the empowered Head Phase, and nothing else the head launched.
+      expect(headLaunchesOf(events)).toEqual(sent.filter(isCrystalBombLob));
+      expect(headLaunchesOf(events)).toHaveLength(2);
+      expect(isBlankHeadAttack(engine, events)).toBe(false);
+      return;
+    }
+    throw new Error('No Crystal Bomb in 600 ticks');
+  });
+
   it('starts no cooldown with a failed Flame Wall, so another special can follow inside the shared 3 head attacks', () => {
     // Live kills: the blank attack with a player on row 51 was followed by a Deep Burn 16 ticks later.
     // On [35, 35] every Flame Wall fails. Life Siphon is left out: the shared cooldown does not hold it.
@@ -587,6 +632,9 @@ describe('Great Olm Flame phase', () => {
       OLM_SPOTANIMS.acidSpit,
       OLM_SPOTANIMS.fireWallTravel1,
     ]);
+    const castsElemental = (events: readonly GameEvent[]) =>
+      castsTargetedCrystals(events) ||
+      headLaunchesOf(events).some((p) => elementalSpots.has(p.spotAnimId) || isCrystalBombLob(p));
     const engine = createOlmHazardEngine({ olmAttacks: true, olmSpecials: true, olmStartPhase: 'head' }, [35, 35], 101);
     const attacks: { tick: number; blank: boolean; elemental: boolean }[] = [];
     for (let t = 1; t <= 600; t++) {
@@ -594,7 +642,7 @@ describe('Great Olm Flame phase', () => {
       if (!headAttackedThisTick(engine)) continue;
       const events = engine.getLastTickEvents();
       const blank = isBlankHeadAttack(engine, events);
-      attacks.push({ tick: t, blank, elemental: headProjectilesOf(events).some((id) => elementalSpots.has(id)) });
+      attacks.push({ tick: t, blank, elemental: castsElemental(events) });
     }
     const followUps = attacks.flatMap((attack, i) => {
       if (!attack.blank) return [];
@@ -881,6 +929,39 @@ describe('Great Olm Flame phase', () => {
       expect(chatLinesOf(events)).toEqual([
         { text: 'As you had no pairing... you are taken to a random spot.' },
         { text: 'You leap away from the flame, getting slightly scorched in the process.' },
+      ]);
+    });
+
+    it('leaps off the wall that blocks a shared row tile, not an overlapping one whose Fire there was doused', () => {
+      // Debug walls: A around row 44 (rows 43 and 45), cast on tick 0; B around row 46 (rows 45 and 47),
+      // cast on tick 1 once the player has run into its corridor. A's Fire on [33, 45] is doused, so
+      // only B closes that tile; a warp onto it leaps away from B's corridor, to [33, 44].
+      const engine = createOlmHazardEngine({ olmAttacks: false, olmSpecials: false }, [33, 44], 97);
+      carryItems(engine, WATER_STRIKE_RUNES);
+      const encounter = Reflect.get(engine, 'encounter') as GreatOlmEncounter;
+      engine.executeEncounterCommand({ encounter: 'great_olm', type: 'trigger-flame-wall' });
+      engine.advanceTick([33, 46]);
+      expect(engine.getState().playerPosition).toEqual([33, 46]);
+      engine.executeEncounterCommand({ encounter: 'great_olm', type: 'trigger-flame-wall' });
+      engine.advanceTick([33, 46]);
+      engine.executeEncounterCommand({ encounter: 'great_olm', type: 'trigger-portal' });
+      const portals = Reflect.get(encounter, 'portals') as { x: number; y: number; castTick: number }[];
+      portals[0] = { ...portals[0], x: 33, y: 45 };
+      while (engine.currentTick < 4) engine.advanceTick([33, 46]);
+      const walls = Reflect.get(encounter, 'flameWalls') as {
+        corridorY: number;
+        fires: { actorId: string; tile: Coordinate }[];
+      }[];
+      expect(walls.map((fw) => fw.corridorY)).toEqual([44, 46]);
+      const doused = walls[0].fires.find((fire) => fire.tile[0] === 33 && fire.tile[1] === 45);
+      if (!doused) throw new Error('No Fire of wall A on [33, 45]');
+      engine.applyAction({ type: 'npcInteraction', targetId: doused.actorId });
+      engine.advanceTick([33, 46]);
+      expect(hasGameMessage(engine, 'You douse the flame.')).toBe(true);
+      while (engine.currentTick < portals[0].castTick + 8) engine.advanceTick([33, 46]);
+      expect(isWalkable(33, 45)).toBe(false);
+      expect(engine.getLastTickEvents().filter((ev) => ev.type === 'player_forced_move')).toMatchObject([
+        { from: [33, 45], to: [33, 44], sequenceId: OLM_KNOCKBACK_SEQ },
       ]);
     });
 

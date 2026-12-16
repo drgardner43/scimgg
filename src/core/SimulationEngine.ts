@@ -215,7 +215,7 @@ import { canNpcTakeStep } from './npcMovementCollision';
 import { npcFootprintsOverlap } from './npcOccupancy';
 import { NpcDefinitionCollection, type NpcDefinitionContext } from './npcs';
 import { findPathToAnyTile } from './pathfinder';
-import { applyPlayerPoison, VENOM_THRESHOLD } from './poison';
+import { applyPlayerPoison, newlyPoisonedMessage, VENOM_THRESHOLD } from './poison';
 import {
   type PrayerInputOutcome,
   prayerSetLogChanges,
@@ -979,6 +979,7 @@ export class SimulationEngine {
       specDamageMultiplier: resolveDynamic(rules?.specialAttacks?.damageMultiplier, ctx),
       redemptionDamageCap: this.redemptionDamageCap,
       resolveTargetHitDamage: this.targetHitResolver(),
+      resolveCreditedTargetHits: rules?.resolveCreditedTargetHits === true,
       npcHitProtectionOverride: this.npcHitProtectionRule(),
       onDamageApplied: (info) => this.onCombatDamageApplied(info),
       onSourceSelfDamageApplied: () => this.tryRedemption(this.worldState.tick),
@@ -4791,6 +4792,7 @@ export class SimulationEngine {
    * HP actually applied.
    */
   public setBossHp(hp: number): number {
+    if (this.encounter.acceptsBossHpChange?.() === false) return 0;
     const npcs = this.worldState.getNpcs();
     const boss = npcs.find((npc) => npc.role === 'boss') ?? npcs[0];
     if (!boss) return 0;
@@ -5057,7 +5059,12 @@ export class SimulationEngine {
 
   private applyPoisonToPlayer(severity: number): void {
     const player = this.player();
-    player.poisonState = applyPlayerPoison(player.poisonState, severity, player.equipment.head, this.worldState.tick);
+    const before = player.poisonState;
+    player.poisonState = applyPlayerPoison(before, severity, player.equipment.head, this.worldState.tick);
+    const message = newlyPoisonedMessage(before, player.poisonState);
+    if (message !== undefined) {
+      this.tickEvents.emit({ type: 'game_message', kind: 'game', segments: [{ text: message }] });
+    }
   }
 
   public getFailedCondition(): FailCondition | null {

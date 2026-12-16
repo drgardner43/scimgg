@@ -29,27 +29,41 @@ import {
 import { olmFacedFloorIndexRange, pickStratifiedFloorTiles } from '../floorTargeting';
 import { GreatOlmEncounter } from '../GreatOlmEncounter';
 import {
+  OLM_CRYSTAL_BOMB_CASTS,
+  OLM_TARGETED_CRYSTAL_AURA_ALONGSIDE,
+  OLM_TARGETED_CRYSTAL_AURAS_DISPLACED,
+  OLM_TARGETED_CRYSTALS_CASTS,
+} from './fixtures/olmCrystalPhaseCapture';
+import {
+  AUTO_STYLE_ACROSS_RISES,
   type CapturedBolt,
   CLAW_SPECIAL_SEQ_TICKS,
   CRYSTAL_BURST_SHATTER_GRAPHIC,
+  CUT_SHORT_CLENCHES,
   FACED_FLOOR_INDEX_RANGES,
   FALLING_CRYSTAL_HIT,
+  FALLING_CRYSTAL_ON_TILE_DAMAGE,
   FALLING_CRYSTAL_PROJECTILE,
   FALLING_CRYSTAL_SHATTER_HEIGHT,
   HEAD_ACTION_SEQ_TICKS,
   HEAD_PHASE_CRYSTAL_WAVES,
   HEAD_PHASE_MESSAGE,
   HEAD_PHASE_OPENINGS,
+  HEAD_TOP_UPS,
   LIFE_SIPHON_CAST,
   LIFE_SIPHON_CAST_MESSAGE,
   LIFE_SIPHON_HIT_MESSAGE,
   LIFE_SIPHON_OTHER_PATTERN,
+  LIGHTNING_BOLTS_BY_PHASE,
+  PART_REMOVAL_AFTER_FALL,
+  PART_REMOVAL_EXAMPLES,
   PORTAL_CAST_MESSAGE,
   SOLO_CRYSTAL_BURSTS,
   SOLO_HEAD_TRACE,
   SOLO_HEAD_TRACE_START,
   SOLO_HEAD_TRACE_TICK_OFFSET,
   SOLO_LIGHTNING_HIT,
+  SOLO_LIGHTNING_WAVE_STARTS,
   SOLO_LIGHTNING_WAVES,
   SOLO_MAGE_HAND_DEATH,
   SOLO_PORTAL_CASTS,
@@ -65,6 +79,7 @@ import {
   graphicsOf,
   headAttackedThisTick,
   isInFloorIndexStrata,
+  LANCE_GEAR,
   olmState,
   projectilesOf,
   restoreArenaGlobalsAfterEach,
@@ -92,10 +107,15 @@ function messagesOf(events: readonly GameEvent[]): string[] {
   return chatLinesOf(events).map((line) => line.text);
 }
 
-/** A recorded chat line as the simulator sends it: the colour tag becomes the segment's colour. */
+/**
+ * A recorded chat line as the simulator sends it: the colour tag (`@mes_hl_red@` or `<col=rrggbb>`)
+ * becomes the segment's colour.
+ */
 function fromRecordedChat(line: string): ChatLine {
   const tag = '@mes_hl_red@';
-  return line.startsWith(tag) ? { text: line.slice(tag.length), color: CHAT_HIGHLIGHT_COLORS.red } : { text: line };
+  if (line.startsWith(tag)) return { text: line.slice(tag.length), color: CHAT_HIGHLIGHT_COLORS.red };
+  const col = /^<col=([0-9a-f]{6})>/.exec(line);
+  return col ? { text: line.slice(col[0].length), color: `#${col[1]}` } : { text: line };
 }
 
 const sourceTileOf = (projectile: NpcProjectileCue): Coordinate => [
@@ -186,6 +206,81 @@ describe('Great Olm specials against the recordings', () => {
       // From the 3217 turn on; before it the simulated head has its own history.
       const from = SOLO_HEAD_TRACE.findIndex((s) => s.tick === 3217);
       expect(heads.slice(from)).toEqual(SOLO_HEAD_TRACE.slice(from).map((s) => s.head));
+    });
+
+    /**
+     * The head's auto style just before its last claw dies and once the next phase is up, for `seeds`
+     * runs from `startPhase` with the head still (so only a rise can change the style).
+     */
+    function stylesAcrossPhaseEnd(startPhase: '1' | '3', seeds: number) {
+      return Array.from({ length: seeds }, (_, i) => {
+        const engine = makeEngine(i + 1, {
+          olmAttacks: false,
+          olmStartPhase: startPhase,
+          olmMageHandDead: startPhase === '1',
+        });
+        const world = Reflect.get(engine, 'worldState') as WorldState;
+        const before = olmState(engine).head.lastAutoStyle;
+        if (startPhase === '3') {
+          // P3 needs both claws down: the Mage Hand first, to a trident cast from the stand.
+          engine.setEquipment({ weapon: 12899 });
+          engine.setSelectedAttackStyleIndex(0);
+          world.getNpc(OLM_RIGHT_CLAW_ACTOR_ID)!.vitals.hp = 1;
+          engine.setAttackTarget(OLM_RIGHT_CLAW_ACTOR_ID);
+          for (let t = 0; t < 20 && olmState(engine).rightClaw.state === 'active'; t++) engine.advanceTick([...STAND]);
+          expect(olmState(engine).rightClaw.state).toBe('crippled');
+        }
+        engine.setEquipment(LANCE_GEAR);
+        engine.setSelectedAttackStyleIndex(0);
+        world.getNpc(OLM_LEFT_CLAW_ACTOR_ID)!.vitals.hp = 1;
+        engine.setAttackTarget(OLM_LEFT_CLAW_ACTOR_ID);
+        const next = startPhase === '1' ? 2 : 'head';
+        for (let t = 0; t < 120 && olmState(engine).phase !== next; t++) engine.advanceTick([37, 40]);
+        expect(olmState(engine).phase).toBe(next);
+        return { before, after: olmState(engine).head.lastAutoStyle };
+      });
+    }
+
+    it(`draws a fresh head's auto style at a P1/P2 rise (live kills: ${AUTO_STYLE_ACROSS_RISES.switches}/${AUTO_STYLE_ACROSS_RISES.pairs} switch)`, () => {
+      const runs = stylesAcrossPhaseEnd('1', 40);
+      const switches = runs.filter(({ before, after }) => before !== after).length;
+      // Even odds, far from the 1-in-5 switch of an auto within a phase (and none without a draw).
+      expect(switches).toBeGreaterThanOrEqual(12);
+      expect(switches).toBeLessThanOrEqual(28);
+    });
+
+    it('keeps the P3 head and its auto style into the Head Phase', () => {
+      for (const { before, after } of stylesAcrossPhaseEnd('3', 6)) expect(after).toBe(before);
+    });
+
+    it.each(PART_REMOVAL_EXAMPLES)('records $source removing its $part on the counted tick', ({
+      part,
+      fall,
+      removed,
+    }) => {
+      expect(removed - fall).toBe(PART_REMOVAL_AFTER_FALL[part]);
+    });
+
+    it.each(HEAD_TOP_UPS)('tops the head up on the recorded tick after its hits ($source)', ({
+      appear,
+      hits,
+      heal,
+    }) => {
+      // A run started on P1 counts from tick 0 as a rise counts from its parts appearing.
+      const engine = makeEngine(1, { olmAttacks: false, olmSpecials: false });
+      const head = (Reflect.get(engine, 'worldState') as WorldState).getNpc(OLM_HEAD_ACTOR_ID)!;
+      const healTicks: number[] = [];
+      while (tick(engine) < heal[0] - appear) {
+        // Each hit as the engine's hit pass at the start of its tick gives it.
+        for (const [at, amount] of hits) if (at - appear === tick(engine) + 1) head.vitals.hp -= amount;
+        engine.advanceTick([...STAND]);
+        const heals = engine
+          .getLastTickEvents()
+          .filter((ev) => isCoreEvent(ev, 'hitsplat_spawned') && ev.targetId === OLM_HEAD_ACTOR_ID);
+        if (heals.some((ev) => (ev as { hitsplatType?: string }).hitsplatType === 'heal')) healTicks.push(tick(engine));
+      }
+      expect(healTicks.map((t) => t + appear)).toEqual([heal[0]]);
+      expect(head.vitals.hp).toBe(head.vitals.maxHp);
     });
 
     it(`returns the head to its idle seq ${HEAD_ACTION_SEQ_TICKS} ticks after each attack or turn (133/133)`, () => {
@@ -347,6 +442,84 @@ describe('Great Olm specials against the recordings', () => {
       const [previous] = at(rec.previousSpecial).specials;
       expect(at(rec.nextSpecial).specials).toEqual([(previous + 1) % 4]);
     });
+
+    it.each(CUT_SHORT_CLENCHES)('holds the claw step a clench started on until the grip ends it ($source)', (rec) => {
+      // The clench lands on sim tick 51, P1's third SPECIAL step (Burst 19, Lightning 35), which pauses
+      // Portals as `WyrlE3Pn`'s did.
+      const offset = rec.clench - 51;
+      const run = (castTick: number) => {
+        const encounter = new GreatOlmEncounter(1);
+        const engine = new SimulationEngine({
+          encounter,
+          startPos: [...STAND],
+          objTypeLoader: createOlmTestObjTypeLoader(),
+          combatRandom: () => 0.1,
+          mechanics: {
+            olmStartPhase: '1',
+            olmSide: 'east',
+            olmAttacks: true,
+            olmSpecials: true,
+            infiniteHealth: true,
+            infiniteStamina: true,
+            infinitePrayer: true,
+          },
+        });
+        const world = Reflect.get(engine, 'worldState') as WorldState;
+        engine.setEquipment({ weapon: 12899 });
+        engine.setSelectedAttackStyleIndex(0);
+        world.getNpc(OLM_RIGHT_CLAW_ACTOR_ID)!.vitals.hp = 1;
+        let fall = -1;
+        let clench = -1;
+        let grip = -1;
+        const headAttacks: number[] = [];
+        const specials: [number, number][] = [];
+        const soloSpecials = new Set<number>([
+          OLM_SEQS.leftClaw.crystalBurstSoloSpec,
+          OLM_SEQS.leftClaw.lightningSoloSpec,
+          OLM_SEQS.leftClaw.portalsSoloSpec,
+        ]);
+        for (let t = 1; t <= rec.throughTick - offset; t++) {
+          if (t === 51) {
+            // A 30 melee hitsplat on the claw that tick (the clench check's threshold).
+            encounter.onPlayerAttackResolved(
+              {
+                tick: t,
+                sourceId: 'player',
+                targetId: OLM_LEFT_CLAW_ACTOR_ID,
+                attackType: 'melee',
+                baseDamage: 30,
+                effectiveDamage: 30,
+                hpBefore: 600,
+                hpAfter: 570,
+              },
+              {} as never,
+            );
+          }
+          engine.setAttackTarget(t === castTick ? OLM_RIGHT_CLAW_ACTOR_ID : null);
+          engine.advanceTick([...STAND]);
+          const snap = olmState(engine);
+          const now = tick(engine);
+          if (snap.rightClaw.seqStartTick === now && snap.rightClaw.seqId === OLM_SEQS.rightClaw.fall) fall = now;
+          if (snap.leftClaw.seqStartTick === now) {
+            if (snap.leftClaw.seqId === OLM_SEQS.leftClaw.clench) clench = now;
+            if (snap.leftClaw.seqId === OLM_SEQS.leftClaw.crippleFromClench) grip = now;
+            if (soloSpecials.has(snap.leftClaw.seqId)) specials.push([now + offset, snap.leftClaw.seqId]);
+          }
+          if (now + offset >= rec.grip && headAttackedThisTick(engine)) headAttacks.push(now + offset);
+        }
+        return { fall, clench, grip, headAttacks, specials };
+      };
+      let found: ReturnType<typeof run> | null = null;
+      for (let castTick = 40; castTick <= 80 && !found; castTick++) {
+        const r = run(castTick);
+        if (r.fall === rec.mageHandFall - offset) found = r;
+      }
+      if (!found) throw new Error(`No cast tick in 40..80 starts the Mage Hand's fall at ${rec.mageHandFall - offset}`);
+      expect(found.clench + offset).toBe(rec.clench);
+      expect(found.grip + offset).toBe(rec.grip);
+      expect(found.specials).toEqual(rec.specials);
+      expect(found.headAttacks).toEqual(rec.headAttacks);
+    });
   });
 
   describe('Lightning (solo)', () => {
@@ -405,6 +578,30 @@ describe('Great Olm specials against the recordings', () => {
       expectRecordedBolts(isBarrierColumn);
     });
 
+    it.each(
+      SOLO_LIGHTNING_WAVE_STARTS,
+    )('sends P$phase waves of the recorded size from the recorded start rows ($source)', ({
+      phase,
+      bolts: recorded,
+    }) => {
+      const count = phase === 3 ? LIGHTNING_BOLTS_BY_PHASE.p3 : LIGHTNING_BOLTS_BY_PHASE.p1p2;
+      expect(recorded).toHaveLength(count);
+      const recordedStarts = new Map(recorded.map(([x, dy, firstY]) => [`${x},${dy}`, firstY]));
+      const seen = new Set<string>();
+      for (let seed = 1; seed <= 12; seed++) {
+        const { bolts } = castWave(makeEngine(seed, { olmStartPhase: String(phase) as '2' | '3' }));
+        expect(bolts).toHaveLength(count);
+        expect(new Set(bolts.map(([x]) => x)).size).toBe(count);
+        for (const [x, dy, firstY] of bolts) {
+          const start = recordedStarts.get(`${x},${dy}`);
+          if (start === undefined) continue;
+          expect(firstY, `${x},${dy}`).toBe(start);
+          seen.add(`${x},${dy}`);
+        }
+      }
+      expect(seen.size).toBeGreaterThan(0);
+    });
+
     it.each([false, true])('plays the recorded claw seq for 3 ticks (mage hand down: %s)', (mageHandDown) => {
       const seqs = new Set(SOLO_LIGHTNING_WAVES.filter((w) => w.mageHandDown === mageHandDown).map((w) => w.clawSeq));
       expect(seqs.size).toBe(1);
@@ -458,7 +655,7 @@ describe('Great Olm specials against the recordings', () => {
       expect(engine.getState().activePrayer).toBeNull();
     });
 
-    it('sends the recorded lines in order with the hit, the injury line in red (12/12 hits, each with a protection prayer on)', () => {
+    it('sends the recorded lines in order with the hit, both red (12/12 hits, each with a protection prayer on)', () => {
       const { events } = lightningHit();
       expect(chatLinesOf(events)).toEqual(SOLO_LIGHTNING_HIT.messages.map(fromRecordedChat));
     });
@@ -545,7 +742,7 @@ describe('Great Olm specials against the recordings', () => {
         engine.advanceTick([...pace[Math.floor(t / 2) % pace.length]]);
         const events = engine.getLastTickEvents();
         shatters.set(tick(engine), graphicsOf(events, OLM_SPOTANIMS.fallingCrystalShatter));
-        const projectiles = projectilesOf(events, OLM_SPOTANIMS.fallingCrystal);
+        const projectiles = projectilesOf(events, OLM_SPOTANIMS.fallingCrystal).filter((p) => p.startHeight === 1000);
         if (projectiles.length > 0) {
           waves.push({
             tick: tick(engine),
@@ -623,6 +820,25 @@ describe('Great Olm specials against the recordings', () => {
           (h) => h.source === 'OlmFallingCrystal' && h.tick <= single.tick + FALLING_CRYSTAL_HIT.offset,
         );
       expect(crystalHits.map((h) => h.tick - single.tick)).toEqual([FALLING_CRYSTAL_HIT.offset]);
+    });
+
+    it('hits its own tile for every value of the recorded 15–25 range, and nothing outside it', () => {
+      const engine = makeEngine(5, { olmAttacks: false, olmSpecials: false });
+      const encounter = Reflect.get(engine, 'encounter') as GreatOlmEncounter;
+      const amounts = new Set<number>();
+      for (let i = 0; i < 300; i++) {
+        // An ambient crystal on the player's tile landing on the next tick.
+        const crystals = Reflect.get(encounter, 'fallingCrystals') as unknown[];
+        crystals.push({ id: `test-${i}`, x: STAND[0], y: STAND[1], landTick: tick(engine) + 1 });
+        engine.advanceTick([...STAND]);
+        const hits = engine
+          .getState()
+          .damageHistory.filter((h) => h.source === 'OlmFallingCrystal' && h.tick === tick(engine));
+        expect(hits).toHaveLength(1);
+        amounts.add(hits[0].baseDamage);
+      }
+      const { min, max } = FALLING_CRYSTAL_ON_TILE_DAMAGE;
+      expect([...amounts].sort((a, b) => a - b)).toEqual(Array.from({ length: max - min + 1 }, (_, k) => min + k));
     });
 
     it.todo('lands crystals at + 3 in the stretches where the recordings do (3,288 of 5,438 crystals)');
@@ -858,7 +1074,7 @@ describe('Great Olm specials against the recordings', () => {
         const [events] = k === 0 ? [engine.getLastTickEvents()] : walk(engine, at, 1);
         byOffset.push({
           message: messagesOf(events).includes(HEAD_PHASE_MESSAGE),
-          crystals: projectilesOf(events, OLM_SPOTANIMS.fallingCrystal).length,
+          crystals: projectilesOf(events, OLM_SPOTANIMS.fallingCrystal).filter((p) => p.startHeight === 1000).length,
           headPhase: olmState(engine).phase === 'head',
           lifeSiphon: messagesOf(events).includes(LIFE_SIPHON_CAST_MESSAGE),
         });
@@ -905,5 +1121,115 @@ describe('Great Olm specials against the recordings', () => {
       expect(opening.onActionBeat).toBe(true);
       expect(opening.byOffset[opening.delay]).toMatchObject({ message: true, crystals: 1, headPhase: true });
     });
+  });
+});
+
+/**
+ * The Crystal phase's timing and geometry in the RSProx captures (`fixtures/olmCrystalPhaseCapture.ts`),
+ * and the simulator's casts against the later delayed-action timing it keeps.
+ */
+describe('Great Olm Crystal phase against the RSProx captures', () => {
+  const lateDropOffsets = Array.from({ length: 11 }, (_, i) => 2 + 2 * i);
+
+  it('lobs each Crystal Bomb 46 + 10 cycles per tile from the mouth; a cast detonates together, at cast + 11 in the later timing', () => {
+    for (const cast of OLM_CRYSTAL_BOMB_CASTS) {
+      const tiles = new Set(cast.bombs.map(({ target }) => String(target)));
+      expect(tiles.size).toBe(cast.bombs.length);
+      // Stratified over the floor the head faces, sent in index order, as Acid Spray's spits are.
+      const [lo, hi] = FACED_FLOOR_INDEX_RANGES[cast.bombs[0].mouth[1] as keyof typeof FACED_FLOOR_INDEX_RANGES];
+      expect(
+        isInFloorIndexStrata(
+          cast.bombs.map(({ target }) => target),
+          lo,
+          hi,
+        ),
+        `${cast.capture}@${cast.tick}`,
+      ).toBe(true);
+      for (const bomb of cast.bombs) {
+        expect(bomb.endDelayCycles).toBe(46 + 10 * chebyshev(bomb.mouth, bomb.target));
+        if (cast.idle === null) continue;
+        const later = cast.idle === 3;
+        expect(bomb.detonateOffset).toBe(later ? 11 : 10);
+        expect(bomb.landOffset).toBe(Math.ceil(bomb.endDelayCycles / 30) - (later ? 0 : 1));
+      }
+    }
+    // One more bomb with the P3/Head Phase seqs: solo 1 and 2, the group raid 4 and 5.
+    const counts = (capture: string, empowered: boolean) =>
+      new Set(
+        OLM_CRYSTAL_BOMB_CASTS.filter((c) => c.capture === capture && c.empowered === empowered).map(
+          (c) => c.bombs.length,
+        ),
+      );
+    for (const capture of ['sub-3282', 'sub-3285']) expect(counts(capture, false)).toEqual(new Set([1]));
+    expect(counts('sub-843', true)).toEqual(new Set([2]));
+    expect(counts('sub-820', false)).toEqual(new Set([4]));
+    expect(counts('sub-820', true)).toEqual(new Set([5]));
+
+    // The simulator, in its later timing: shown from ceil(flight / 30), detonating at cast + 11.
+    const engine = makeEngine(3, { olmElement: 'crystal' });
+    let cast = -1;
+    let lobs: NpcProjectileCue[] = [];
+    while (cast < 0) {
+      engine.advanceTick([...STAND]);
+      lobs = projectilesOf(engine.getLastTickEvents(), OLM_SPOTANIMS.crystalBombProjectile).filter(
+        (p) => p.startDelayCycles > 0,
+      );
+      if (lobs.length > 0) cast = tick(engine);
+      if (tick(engine) > 200) throw new Error('No Crystal Bomb within 200 ticks');
+    }
+    expect(lobs).toHaveLength(1);
+    const [lob] = lobs;
+    let landOffset: number | null = null;
+    let detonateOffset: number | null = null;
+    while (tick(engine) < cast + 12) {
+      engine.advanceTick([...STAND]);
+      if (landOffset === null && (olmState(engine).crystalBombs ?? []).length > 0) landOffset = tick(engine) - cast;
+      if (graphicsOf(engine.getLastTickEvents(), OLM_SPOTANIMS.crystalBombExplode).length > 0) {
+        detonateOffset = tick(engine) - cast;
+      }
+    }
+    expect(landOffset).toBe(Math.ceil(lob.endDelayCycles / 30));
+    expect(detonateOffset).toBe(11);
+  });
+
+  it('drops 11 targeted crystals a cast, 2 ticks apart, from cast + 2 in the later timing (+ 1 in the other)', () => {
+    const mouths = new Set(['38,42', '38,44', '38,46', '27,42', '27,44', '27,46']);
+    for (const cast of OLM_TARGETED_CRYSTALS_CASTS) {
+      expect(mouths.has(String(cast.mouth))).toBe(true);
+      expect(cast.dropOffsets).toHaveLength(11);
+      if (cast.idle === null) continue;
+      expect(cast.dropOffsets).toEqual(lateDropOffsets.map((o) => o - (cast.idle === 3 ? 0 : 1)));
+    }
+    // The red aura's nominal pulses, with another graphic on the player taking a pulse's place; the
+    // simulator sends all 12 (great-olm-policy.md).
+    const pulses = Array.from({ length: 12 }, (_, i) => 2 * i);
+    for (const { capture, tick: castTick, auraOffsets, displacedBy } of OLM_TARGETED_CRYSTAL_AURAS_DISPLACED) {
+      expect(OLM_TARGETED_CRYSTALS_CASTS.some((c) => c.capture === capture && c.tick === castTick)).toBe(true);
+      expect([...auraOffsets, ...displacedBy.offsets].sort((a, b) => a - b)).toEqual(pulses);
+      expect(displacedBy.spotAnimId).not.toBe(OLM_SPOTANIMS.targetedCrystalAura);
+    }
+    // But a live cast kept every pulse with another graphic starting alongside the aura.
+    const alongside = OLM_TARGETED_CRYSTAL_AURA_ALONGSIDE;
+    expect(alongside.auraOffsets).toEqual(pulses);
+    for (const offset of [...alongside.startedTogether, ...alongside.startedWhileRunning]) {
+      expect(alongside.auraOffsets).toContain(offset);
+    }
+
+    const engine = makeEngine(17, { olmElement: 'crystal' });
+    let cast = -1;
+    while (cast < 0) {
+      engine.advanceTick([...STAND]);
+      if (chatLinesOf(engine.getLastTickEvents()).some((l) => l.text === 'The Great Olm sounds a cry...')) {
+        cast = tick(engine);
+      }
+      if (tick(engine) > 200) throw new Error('No Targeted Falling Crystals within 200 ticks');
+    }
+    const dropOffsets: number[] = [];
+    while (tick(engine) < cast + 24) {
+      engine.advanceTick([...STAND]);
+      const drops = projectilesOf(engine.getLastTickEvents(), OLM_SPOTANIMS.targetedCrystal);
+      dropOffsets.push(...drops.map(() => tick(engine) - cast));
+    }
+    expect(dropOffsets).toEqual(lateDropOffsets);
   });
 });

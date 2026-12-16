@@ -8,7 +8,7 @@ export const OLM_START_PHASE_KEY = 'olmStartPhase';
 export const OLM_SIDE_KEY = 'olmSide';
 export const OLM_ELEMENT_KEY = 'olmElement';
 
-const OLM_ELEMENT_LABELS: Readonly<Record<OlmElement, string>> = { acid: 'Acid', flame: 'Flame' };
+const OLM_ELEMENT_LABELS: Readonly<Record<OlmElement, string>> = { acid: 'Acid', flame: 'Flame', crystal: 'Crystal' };
 
 /** Olm's phases, as the `Start Phase` setup choice and the phase chips name them. */
 const OLM_PHASE_CHOICES = [

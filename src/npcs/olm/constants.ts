@@ -4,7 +4,7 @@
  * Citations:
  * - OSRS Wiki: /w/Great_Olm, /w/Chambers_of_Xeric/Strategies#Great_Olm
  * - OpenRS2 cache 2772 (build 242): Map square 50,89 (region 12889), NPCs 7520/7553-7558,
- *   LOCs 29880-29888 and 30032-30034, Sequences 7334-7383, SpotAnims 1338-1351/1354-1359/1363/1447.
+ *   LOCs 29766, 29880-29888 and 30032-30034, Sequences 7334-7383, SpotAnims 40/246/1338-1359/1363/1447.
  */
 
 export const OLM_RIGHT_CLAW_NPC_ID = 7553;
@@ -44,6 +44,7 @@ export const OLM_RIGHT_CLAW_ACTIVE_LOC_ID = 29887;
 export const OLM_RIGHT_CLAW_EMPTY_LOC_ID = 29888;
 
 /** Floor hazard LOCs placed dynamically during the encounter. */
+export const OLM_CRYSTAL_BOMB_LOC_ID = 29766;
 export const OLM_ACID_POOL_LOC_ID = 30032;
 export const OLM_SMALL_CRYSTALS_LOC_ID = 30033;
 /** The crystal blocking the exit north of the room, which shatters at the Great Olm's death. */
@@ -138,11 +139,15 @@ export const OLM_SEQS = {
 export const OLM_KNOCKBACK_SEQ = 1114;
 
 export const OLM_SPOTANIMS = {
+  /** `olm_crystal_bomb_explode` (seq 5422): a Crystal Bomb detonating on its tile. */
+  crystalBombExplode: 40,
   /**
    * `raids_olm_central_shattercrystal`: a Crystal Burst tile's shatter as its large crystal goes
    * (cache 2772: model 27229, seq 7502).
    */
   crystalBurstShatter: 1338,
+  /** `sp_attackglow_red`: the red aura on the player Targeted Falling Crystals target. */
+  targetedCrystalAura: 246,
   magicAuto: 1339,
   rangeAuto: 1340,
   magicSphere: 1341,
@@ -156,10 +161,21 @@ export const OLM_SPOTANIMS = {
   burnProjectile: 1349,
   /** On the burning player at each Deep Burn pulse (RSProx `sub-843`: height 110). */
   burnSpot: 1351,
+  /**
+   * A Targeted Falling Crystal's 2-tick drop onto the target's tile. The cache names it
+   * `olm_crystal_bomb_travel`, but every capture uses it for these crystals (RSProx `sub-820`, `sub-3282`).
+   */
+  targetedCrystal: 1352,
+  /** `olm_crystalwave_shatter` (seq 7502): a Targeted Falling Crystal landing on its tile. */
+  targetedCrystalShatter: 1353,
   acidSpit: 1354,
   healSpit: 1355,
   lightning: 1356,
-  /** Projectile spotanim for ambient/transition ceiling crystals. */
+  /**
+   * `olm_crystalrock_falling`, shared by the ambient falling crystals and the Crystal Bomb the head lobs
+   * (its model `32690` is the bomb LOC `29766`'s).
+   */
+  crystalBombProjectile: 1357,
   fallingCrystal: 1357,
   fallingCrystalShatter: 1358,
   portalWhite: 1359,
@@ -173,4 +189,4 @@ export const OLM_SPOTANIMS = {
   exitCrystalShatter: 1337,
 } as const;
 
-export const OLM_SPOT_ANIM_IDS: readonly number[] = Object.values(OLM_SPOTANIMS);
+export const OLM_SPOT_ANIM_IDS: readonly number[] = [...new Set(Object.values(OLM_SPOTANIMS))];

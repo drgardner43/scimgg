@@ -14,7 +14,10 @@ import type { Coordinate } from '../../types/simulation';
 export const GREAT_OLM_KIND = 'great_olm';
 
 export const OLM_CLAW_SPECIAL_EVENT = 'olm_claw_special';
-/** A Crystal Burst erupting at `position` (its sound cue; the eruption has no graphic). */
+/**
+ * A Crystal Burst erupting at `position` (no graphic or sound of its own; its `3821` plays with the
+ * shatter's `1338` a tick later).
+ */
 export const OLM_CRYSTAL_BURST_EVENT = 'olm_crystal_burst';
 export const OLM_PHASE_ANIM_EVENT = 'olm_phase_anim';
 /** The Left Claw's Auto-Heal running its course (its end sound). */
@@ -36,6 +39,8 @@ export const OLM_TRANSITION_WAVE_EVENT = 'olm_transition_wave';
  * for a water vessel (the splash sound on that tile and the method's own sounds).
  */
 export const OLM_FIRE_DOUSED_EVENT = 'olm_fire_doused';
+/** Targeted Falling Crystals being cast (its launch sound, from the mouth tile `position`). */
+export const OLM_TARGETED_CRYSTALS_CAST_EVENT = 'olm_targeted_crystals_cast';
 /** `OLM_FIRE_DOUSED_EVENT.method` for a douse with a water vessel rather than a spell. */
 export const OLM_DOUSE_ITEM_METHOD = 'item';
 /** Where a transition wave's launch sound plays from (recordings: every one of 600). */
@@ -87,7 +92,7 @@ export type OlmSide = 'east' | 'west';
 export type OlmSidePreference = 'east' | 'west' | 'random';
 export type OlmHeadDirection = 'LEFT' | 'MIDDLE' | 'RIGHT';
 /** Olm's elements, in setup and draw order (the Random draw is replayed); each later one is appended. */
-export const OLM_ELEMENTS = ['acid', 'flame'] as const;
+export const OLM_ELEMENTS = ['acid', 'flame', 'crystal'] as const;
 export type OlmElement = (typeof OLM_ELEMENTS)[number];
 export function isOlmElement(value: unknown): value is OlmElement {
   return OLM_ELEMENTS.some((element) => element === value);
@@ -95,9 +100,14 @@ export function isOlmElement(value: unknown): value is OlmElement {
 export type OlmElementState = OlmElement | 'empowered';
 /**
  * The element's name in the rise's chat line is sent in this color (RSProx `<col=00ff00>acid</col>`;
- * `<col=ff0000>flame</col>` in `sub-843`, `sub-3282` and `sub-820`).
+ * `<col=ff0000>flame</col>` in `sub-843`, `sub-3282` and `sub-820`; `<col=ff00ff>crystal</col>` in
+ * `sub-820`, `sub-843`, `sub-3282`, `sub-3285` and the Challenge Mode `sub-3389`).
  */
-export const OLM_ELEMENT_CHAT_COLORS: Record<OlmElement, string> = { acid: '#00ff00', flame: '#ff0000' };
+export const OLM_ELEMENT_CHAT_COLORS: Record<OlmElement, string> = {
+  acid: '#00ff00',
+  flame: '#ff0000',
+  crystal: '#ff00ff',
+};
 export type OlmPhase = 1 | 2 | 3 | 'head';
 export type PrayerSphereType = 'magic' | 'range' | 'melee';
 
