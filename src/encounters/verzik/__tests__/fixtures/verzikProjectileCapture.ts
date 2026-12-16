@@ -19,6 +19,17 @@ export const PHASE_THREE_TIMELY_PRAYERS = [
 // tile from the source center. Ranged releases at +62 and arrives at +77 cycles.
 export const PHASE_THREE_CLOSE_RANGED = { windup: 294, release: 62, arrival: 77, splat: 297 } as const;
 
+// H:t420–429. The recorder is the sole survivor. The first enraged ranged
+// attack is still in flight when the second winds up.
+export const PHASE_THREE_SOLE_SURVIVOR_RANGED = {
+  hp: 32,
+  protectRange: 425,
+  shots: [
+    { windup: 421, bossBefore: [40, 18], playerBefore: [43, 27], arrival: 152, splat: 427, damage: 0 },
+    { windup: 426, bossBefore: [40, 20], playerBefore: [43, 24], arrival: 77, splat: 429, damage: 17 },
+  ],
+} as const;
+
 // C, 20261207-172737-Verzik-Vitur_2.jsonl, t318–324. The restore takes
 // effect one tick before the active Phase 3 form appears.
 export const PHASE_THREE_TRANSITION_RESTORE = {
@@ -149,7 +160,14 @@ export const WEB_OVERLAP_CAPTURE = { arrivals: [287, 288], expiry: 301, tile: [2
 
 // O, 20261213-130908-Verzik-Vitur_14.jsonl: the player is bound at (28,22)
 // before Verzik dies and takes 37 as the web expires during the death form.
-export const WEB_SNAP_AFTER_DEFEAT = { land: 287, defeat: 298, morph: 300, snap: 301, tile: [28, 22], damage: 37 } as const;
+export const WEB_SNAP_AFTER_DEFEAT = {
+  land: 287,
+  defeat: 298,
+  morph: 300,
+  snap: 301,
+  tile: [28, 22],
+  damage: 37,
+} as const;
 
 // C, 20261207-172737-Verzik-Vitur_2.jsonl, t409–410. Two runners leave
 // (36,26) on the landing tick and finish their run at (36,24).

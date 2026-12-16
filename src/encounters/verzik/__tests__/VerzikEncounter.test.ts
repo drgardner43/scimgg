@@ -73,6 +73,7 @@ import {
   PHASE_THREE_IMPACT_GRAPHICS,
   PHASE_THREE_LATE_PRAYER,
   PHASE_THREE_PROJECTILE_STREAKS,
+  PHASE_THREE_SOLE_SURVIVOR_RANGED,
   PHASE_THREE_TIMELY_PRAYERS,
   PHASE_THREE_TRANSITION_RESTORE,
   PHASE_THREE_WEB_ANCHOR_MORPH,
@@ -367,6 +368,49 @@ describe('Verzik Phase 3', () => {
     expect(engine.getDamageHistory()).toEqual([
       expect.objectContaining({ tick: impact, attackType: 'range', effectiveDamage: 33, prayedCorrectly: false }),
     ]);
+  });
+
+  it('resolves both recorded enrage barbs when the next attack starts before the first impact', () => {
+    const trace = PHASE_THREE_SOLE_SURVIVOR_RANGED;
+    const [first, second] = trace.shots;
+    const offset = 5 - first.windup;
+    let rolls = [0.99, 0.9999, 0.9999];
+    const engine = setup({
+      start: 'enrage',
+      tile: [...first.playerBefore],
+      mechanics: { zealPrayer: true },
+      roll: () => rolls.shift() ?? 0.99,
+    });
+    const world = engine['worldState'];
+    const boss = world.getNpc(BOSS)!;
+    const player = world.getPlayer()!;
+    // Supply the captured windup tiles and isolate the two projectile queues.
+    boss.debuffs = { boundUntilTick: 20 };
+    world.removeActor(VERZIK_TORNADO_ID);
+    boss.position = [...first.bossBefore];
+    player.vitals.hp = player.stats.hitpoints.current = trace.hp;
+    engine.queueBoostPrayer(PrayerType.Zeal);
+    engine.applyAction({ type: 'protectionPrayer', prayer: PrayerType.ProtectMagic });
+    advance(engine, first.windup + offset);
+    expect(cue(engine)[0]?.projectiles[0]).toMatchObject({ spotAnimId: 1593, endDelayCycles: first.arrival });
+
+    advance(engine, trace.protectRange + offset - 1);
+    engine.applyAction({ type: 'protectionPrayer', prayer: PrayerType.ProtectRange });
+    advance(engine, trace.protectRange + offset);
+    boss.position = [...second.bossBefore];
+    player.position = [...second.playerBefore];
+    rolls = [0.99, 0, 0.9999];
+    advance(engine, second.windup + offset);
+    expect(cue(engine)[0]?.projectiles[0]).toMatchObject({ spotAnimId: 1593, endDelayCycles: second.arrival });
+    expect(engine.getDamageHistory()).toEqual([]);
+
+    advance(engine, second.splat + offset);
+    expect(engine.getDamageHistory()).toEqual(
+      trace.shots.map(({ splat, damage }) =>
+        expect.objectContaining({ tick: splat + offset, attackType: 'range', effectiveDamage: damage }),
+      ),
+    );
+    expect(player.vitals.hp).toBe(trace.hp - second.damage);
   });
 
   it.each(PHASE_THREE_LATE_PRAYER)('lands full $style damage if the player prays on the splat tick', (capture) => {

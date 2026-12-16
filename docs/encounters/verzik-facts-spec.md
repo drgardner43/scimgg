@@ -854,21 +854,8 @@ Feeding the recorded marks and landing ticks into the playable Phase 2 damage re
 all 59 urn exposures, including 35 step-offs. It avoids urn damage on all 20 same-tick entries.
 One of those entries has a separate splat on a recorded Nylocas impact tick.
 
-With the recorder's tiles and overheads as the solo inputs and the 35% cutoff applied at the
-recorded red summon, the playable Phase 2 matches the type and tick of 313 of 477 casts, with
-498 casts in the sim. It matches the ticks of 33 of 73 damaging splats on the recorder, with
-177 in the sim. The driver changes overheads only when the captured overhead changes. Of 144
-extra damage events, 43 are bounces and 44 are lightning. The solo boss chooses all casts and
-has one possible recipient for these attacks.
-
-A later comparison across A–P ran the before and after builds with the same per-run combat
-seed, recorder positions and overheads. It stopped when the recorder died or left the room.
-The after build matches the type and tick of 453 of 682 casts, up from 447, and gives 683
-casts, down from 708. It matches 49 of 102 positive hitsplat ticks on the recorder, up from
-48, and produces 252 ticks with damage, down from 257. This measures when damage occurs,
-regardless of attack source. Feeding the recorded facing tile into each windup raises the
-cast match to 550 of 682. Hits from party lightning legs and blood splash still require
-the other players' turns and targeting.
+The [full recording backtest](#full-recording-backtest) follows the recorder's current gear and
+prayers and excludes confirmed divine super combat hits from the damage score.
 
 A separate comparison uses only the pre-red periods of S1–S11, with 16 paired seeds each.
 Each trace feeds in the recorded player's tiles and overheads. The driver clears a surviving
@@ -1028,35 +1015,70 @@ impact instead of at windup changes those estimates to about 137 and 308. The HP
 include self-damage and can hide hits when healing overlaps, so the comparison does not settle
 the accuracy roll or the equipment check tick.
 
-The recorder's equipment snapshots in A–P give 194 additional isolated basic
-impacts with direct hitsplats. Ranged shows 43 positive hits in 109 opportunities
-and magic shows 68 in 85. The model predicts about 52 and 71 positives respectively
-using either windup or pre-impact gear. Only two ranged attacks and no magic attacks
-change expected hit chance by over two percentage points between those snapshots.
+The recorder's equipment and prayer snapshots in A–P give 194 isolated basic impacts with
+direct hitsplats. Ranged shows 43 positive hits in 109 opportunities and magic shows 68 in 85.
+Including Zeal and the other defensive boosts, the model expects 42.6 ranged and 70.2 magic
+positives at windup, or 42.7 and 70.2 from the pre-impact snapshot. Only one ranged attack
+changes expected hit chance by more than two percentage points between those snapshots.
 This check leaves the equipment sampling tick unresolved.
 
 ## Full recording backtest
 
-The implemented encounter was exercised against 22 public solo replays. The group comparison
-was rerun on the review branch against all 16 group captures. The group runs supply the recorder's tiles, worn gear and overheads, and compare until that
-player dies or the phase ends. The table compares the single-player simulator to the group
-recorder. A damage match means a positive hitsplat on the same tick, irrespective of source
-or amount. These runs supply the observed phase boundary ticks to isolate combat within each phase.
+The 16 group captures A–P are the primary source for windups, projectile arrivals, splats and
+inventory changes. The backtest supplies the recorder's tiles, gear, Defence and Magic levels, overhead and boost
+prayers to the solo sim at the observed phase boundaries, then compares until the recorder dies
+or the phase ends. It removes one 10-damage splat for each divine super combat drink confirmed
+by a drink click and an inventory change on the damage cycle. Five splats in each phase were excluded.
+A damage match means a positive hitsplat on the same tick, irrespective of source or amount.
 
 | Group comparison | Phase 2 | Phase 3 |
 | --- | ---: | ---: |
 | Attack on the same tick | 682 / 682 | 239 / 316 |
 | Same attack on the same tick | 443 / 682 | 106 / 316 |
-| Positive hitsplat on the same tick | 46 / 102 | 32 / 140 |
-| Extra positive hitsplat ticks | 161 | 199 |
+| Positive hitsplat on the same tick | 46 / 97 | 31 / 135 |
+| Extra positive hitsplat ticks | 158 | 193 |
 
-Supplying the previous boss tile and inferred tank tile in Phase 3 increases slot matches to
-316 of 316 and exact type-and-tick matches to 171 of 316. The recorded origins and targets
-reproduce all 915 measured magic and ranged projectile geometries. The same inputs isolate flight
-and rotation from pursuit, random attack selection and the group mechanics missing from the solo
-simulator. Separate conditional checks reproduce the timing of all eight observed web snaps,
-all 40 yellow cover and audiovisual outcomes, and the final player HP in all 24 green-ball
-endings in the Redemption check.
+### Phase 2 differences
+
+The 51 missed ticks include 18 cabbages, 15 lightning hits (10 first legs and five jumps),
+10 Nylocas explosions, four bounces, three purple landings and one blood spell. On 11 of the
+18 missed cabbage ticks the sim chose a different attack at windup. The other seven cabbages
+were due one or two ticks later in the sim because the recorded volley used the distance to
+another player. The sim reproduces all 43 cabbage exposures and four purple exposures in
+the comparison window when given the recorded marks and arrival ticks.
+
+Lightning accounts for 67 of the 158 extra damage ticks, blood spells for 31, cabbages for 21
+and bounces for 20. Nylocas account for 13 and purple landings for six. The solo sim sends
+the lightning and blood projectiles to its one player.
+The group recorder can take a later lightning leg, be outside a blood spell's splash, or have
+Verzik select a different person for a bounce. These differences affect the damage score even
+when the attack slots agree.
+
+### Phase 3 differences
+
+Of 104 missed damage ticks, 89 are isolated magic or ranged hits. The sim chose a different
+attack for 44 of those, calculated a different flight from its boss position for 23, had no
+windup on the recorded tick for 13 and rolled zero damage on the correct impact tick for nine.
+The remaining 15 missed ticks involve Nylocas, melee, tornadoes, web expiries or overlapping hits.
+Of the 193 extra ticks, 140 carry a basic projectile and 18 carry a melee hit, one alongside a
+Nylocas explosion. The others are 11 yellow blasts, 10 Nylocas explosions, seven tornado
+contacts, four green balls and three web snaps.
+
+Supplying the boss's recorded tiles before and after movement while retaining the recorder as
+the recipient matches all 316 attack ticks. On the review branch it matches 175 attack types
+and 63 damage ticks. Supplying the recorded styles as well reproduces all 194 isolated recorder
+projectile impacts, including zeros, across eight combat seeds. Between 84 and 95 of the 135
+positive damage ticks match across those seeds. All 915 measured basic projectile geometries also
+match when given their recorded origins and targets. In H:t421–429, the recorder is the sole
+survivor. The five-tick cadence commits two overlapping ranged flights that land on t427 and
+t429 for zero and 17. The regression uses those windup tiles and fixes the rolls to reproduce
+the observed miss and protected maximum hit.
+
+Separate checks with the recorded placements reproduce all eight web snap ticks and all 40
+yellow cover and audiovisual outcomes. The solo Redemption check reproduces final HP in all 24
+green-ball endings when given the recorded input assumption.
+
+### Solo comparisons
 
 In solo Phase 2 before Reds, 16 seeds per recording give 2,778 of 3,520 HP-loss tick matches
 and 2,747 extra simulated damage ticks. Most extras come from lightning or Nylocas. Providing
