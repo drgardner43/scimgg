@@ -16,6 +16,7 @@ import { createEmptyStats } from '../../../types/equipmentStats';
 import { createStatsFromBaseLevels } from '../../../types/playerState';
 import { type Coordinate, type MechanicsConfig, PrayerType } from '../../../types/simulation';
 import { encounterCountsDownFightStart } from '../../modules';
+import { createSimulationEngineFromRunConfig } from '../../simulationEngineFactory';
 import { refineVerzikArena } from '../arena';
 import {
   VERZIK_ACTOR_ID,
@@ -305,6 +306,18 @@ describe('Verzik Phase 3', () => {
     ]);
     engine.setMechanicsConfig({ [VERZIK_START_KEY]: 'phase-three' });
     expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625 })]);
+  });
+
+  it('opens Enrage with the same NPC positions when rebuilt at a prepared start tile', () => {
+    const prepared = setup({ start: 'enrage', tile: [32, 20] });
+    const tile: Coordinate = [31, 20];
+    expect(prepared.prepareStartPosition(tile)?.to).toEqual(tile);
+    prepared.finalizeStartPosition();
+
+    const rebuilt = createSimulationEngineFromRunConfig(prepared.getRunConfig(), null);
+    expect(rebuilt?.getState().playerPosition).toEqual(tile);
+    const npcPositions = (engine: SimulationEngine) => engine.getState().npcs.map(({ id, position }) => [id, position]);
+    expect(npcPositions(rebuilt!)).toEqual(npcPositions(prepared));
   });
 
   it('uses Defence for incoming magic and accepts attacks through the normal action path', () => {

@@ -243,14 +243,15 @@ export class VerzikEncounter implements Encounter {
     if (!openingExists) return;
     for (const id of openingIds) ctx.despawnNpc(id);
     if (changesPlayerStart) ctx.placePlayer(this.getDefaultPlayerStart(mechanics));
-    for (const npc of this.createNpcs(ctx.world.getPlayer()?.position ?? VERZIK_PLAYER_START)) ctx.spawnNpc(npc);
+    for (const npc of this.createNpcs()) ctx.spawnNpc(npc);
   }
 
-  createNpcs(playerStart: Coordinate, tick?: number): NpcActor[] {
-    if (this.start === 'phase-two-combat') return [createPhaseTwoBoss(tick)];
+  createNpcs(): NpcActor[] {
+    if (this.start === 'phase-two-combat') return [createPhaseTwoBoss()];
     if (this.start === 'phase-two-entry') return createPhaseTwoOpening();
-    const boss = createPhaseThreeBoss(this.enraged, tick);
-    return this.enraged ? [boss, this.createTornado(playerStart, tick ?? 0)] : [boss];
+    const boss = createPhaseThreeBoss(this.enraged);
+    // Run setup builds the opening actors before the player can prepare a different start tile.
+    return this.enraged ? [boss, this.createTornado(VERZIK_PLAYER_START, 0)] : [boss];
   }
 
   reset(): void {
@@ -347,14 +348,14 @@ export class VerzikEncounter implements Encounter {
       };
     }
     this.tornadoMovesAt = ctx.tick + 1;
-    const [boss, ...adds] = this.createNpcs(ctx.playerPos, ctx.tick);
+    const boss = this.usesPhaseTwoCombat ? createPhaseTwoBoss(ctx.tick) : createPhaseThreeBoss(this.enraged, ctx.tick);
     boss.vitals.hp = VERZIK_PHASE_JUMPS[command.phase].hp;
     if (command.phase === 'reds') {
       // The regular P2 turn takes the first red summon at the next opportunity.
       boss.combat.nextActionTick = ctx.tick + 1;
     }
     ctx.spawnNpc(boss);
-    for (const add of adds) ctx.spawnNpc(add);
+    if (this.enraged) ctx.spawnNpc(this.createTornado(ctx.playerPos, ctx.tick));
     return {};
   }
 

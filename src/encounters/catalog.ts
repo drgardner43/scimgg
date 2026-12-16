@@ -152,7 +152,8 @@ export const ENCOUNTER_CATALOG: readonly EncounterCatalogEntry[] = [
   // 8: Phase 2 stomps knock a player off Verzik's exact center tile.
   // 9: Phase 2 snapshots project the attack timer, including the interval before repeat Reds.
   // 10: Phase jumps clear movement binds from the previous phase.
-  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 10 },
+  // 11: A fresh Enrage setup anchors the tornado to the encounter's default player tile.
+  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 11 },
 ];
 
 const ENTRY_BY_KIND: ReadonlyMap<string, EncounterCatalogEntry> = new Map(

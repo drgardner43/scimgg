@@ -518,11 +518,13 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=8': '7e863f2d',
     'engine=32,verzik=9': '206216aa',
     'engine=32,verzik=10': '206216aa',
+    'engine=32,verzik=11': '206216aa',
   },
   'verzik/phase-two-center-stomp': {
     'engine=32,verzik=8': 'b8e4e3a2',
     'engine=32,verzik=9': '5c8301b7',
     'engine=32,verzik=10': '5c8301b7',
+    'engine=32,verzik=11': '5c8301b7',
   },
   'verzik/phase-two-entry': {
     'engine=32,verzik=1': '5487927a',
@@ -535,9 +537,11 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=8': '5487927a',
     'engine=32,verzik=9': 'a33f27fb',
     'engine=32,verzik=10': 'a33f27fb',
+    'engine=32,verzik=11': 'a33f27fb',
   },
   'verzik/practice-enrage-after-bounce': {
     'engine=32,verzik=10': 'da571b31',
+    'engine=32,verzik=11': 'da571b31',
   },
   'verzik/enrage': {
     'engine=32,verzik=1': 'a20617de',
@@ -550,6 +554,7 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=8': 'a20617de',
     'engine=32,verzik=9': 'a20617de',
     'engine=32,verzik=10': 'a20617de',
+    'engine=32,verzik=11': 'a20617de',
   },
   'verzik/practice-p3-jump': {
     'engine=32,verzik=1': 'ed8d4283',
@@ -562,6 +567,7 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=8': 'ed8d4283',
     'engine=32,verzik=9': 'd4938466',
     'engine=32,verzik=10': 'd4938466',
+    'engine=32,verzik=11': 'd4938466',
   },
   'verzik/practice-p3-from-full': {
     'engine=32,verzik=1': '68f896fc',
@@ -574,5 +580,6 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=8': '68f896fc',
     'engine=32,verzik=9': '68f896fc',
     'engine=32,verzik=10': '68f896fc',
+    'engine=32,verzik=11': '68f896fc',
   },
 };

@@ -1206,9 +1206,10 @@ remain unresolved at the resolution of the public export. [Blert HP table, MIT, 
 ## Simulator checkpoints
 
 The direct `/verzik` route opens on solo Normal Mode Phase 3 at 2,625 HP. **Enrage** opens at 525 HP with a
-tornado and the first basic at +5. **P2** opens with the throne departure and pillar collapse,
-then starts the flying form at 2,625 HP with four-tick
-slots and continues into Phase 3 six ticks after defeat. It includes urnbombs, bounce, lightning,
+tornado anchored to the default player tile and the first basic at +5. An in-fight jump to Enrage
+places the tornado relative to the player's current tile. **P2** opens with the throne departure
+and pillar collapse, then starts the flying form at 2,625 HP with four-tick slots and continues into
+Phase 3 six ticks after defeat. It includes urnbombs, bounce, lightning,
 purple casts, the red summon and blood spells. The NPC Attack Timer skips the quiet absorption slot
 before each repeat red summon. Urnbombs use a provisional 30–50 damage roll
 to cover the observed 15–25 under ranged protection. The red's absorption starts at +40 and
