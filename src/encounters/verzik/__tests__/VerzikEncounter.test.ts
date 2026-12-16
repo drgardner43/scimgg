@@ -77,6 +77,7 @@ import {
   PHASE_THREE_TIMELY_PRAYERS,
   PHASE_THREE_TRANSITION_RESTORE,
   PHASE_THREE_WEB_ANCHOR_MORPH,
+  PHASE_TWO_PARTY_URN,
   PHASE_TWO_SCYTHE_WALK,
   PURPLE_IMPACT,
   SOLO_GREEN_REDEMPTION,
@@ -99,6 +100,7 @@ import {
   YELLOW_DAMAGE_WINDOW,
   YELLOW_TORNADO_CONTACT,
 } from './fixtures/verzikProjectileCapture';
+import { replayPhaseTwoParty } from './partyReplay';
 
 const BOSS = VERZIK_PHASE_THREE_ID;
 const SIDE: Coordinate = [32, 22];
@@ -1804,6 +1806,42 @@ describe('Verzik Phase 2 combat', () => {
     expect(engine.getLastTickEvents()).toContainEqual(
       expect.objectContaining({ type: VERZIK_IMPACT_AUDIO_EVENT, impact: 'urnbomb', position: trace.mark }),
     );
+  });
+
+  it('lands party cabbages together using the selected teammate while the recorder stays on a separate mark', () => {
+    const trace = PHASE_TWO_PARTY_URN;
+    const frames = [trace.windup, trace.windup + 1, trace.damage, trace.damage + 1].map((tick) => ({
+      tick,
+      player: [...trace.recorder] satisfies Coordinate,
+      after: [...trace.recorder] satisfies Coordinate,
+      overhead: 'RANGED' as const,
+      teammates: (tick === trace.windup ? trace.teammates : trace.teammatesAfterWindup).map(({ id, tile }) => ({
+        id,
+        tile: [...tile] satisfies Coordinate,
+      })),
+      cast:
+        tick === trace.windup
+          ? {
+              type: 'urn' as const,
+              primary: [trace.primary],
+              actualMarks: trace.marks.map((tile) => [...tile] satisfies Coordinate),
+              actualDelay: trace.damage - trace.windup,
+            }
+          : undefined,
+    }));
+    expect(replayPhaseTwoParty(trace.windup - 1, frames, 'party')).toMatchObject({
+      urnTimingsMatched: 1,
+      marksMatched: 4,
+      extraMarks: 0,
+      matchedUrnDamage: [trace.damage],
+      extraUrnDamage: [],
+    });
+    expect(replayPhaseTwoParty(trace.windup - 1, frames, 'recorder')).toMatchObject({
+      urnTimingsMatched: 0,
+      marksMatched: 1,
+      matchedUrnDamage: [],
+      extraUrnDamage: [trace.damage + 1],
+    });
   });
 
   it('plays the urn impact at the marked tile after a dodge', () => {

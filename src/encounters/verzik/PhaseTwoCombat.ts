@@ -94,6 +94,11 @@ const ATHANATOS_STATS: NpcFormulaStats = {
   poisonResistance: 100,
 };
 
+export function phaseTwoProjectileImpactTicks(target: Coordinate): number {
+  const distance = tileDistance([32, 26], target);
+  return Math.floor((2 * Math.max(3, distance)) / 3);
+}
+
 type Hazard = {
   readonly kind: 'urnbomb' | 'bounce' | 'lightning' | 'purple' | 'blood';
   readonly tile: Coordinate;
@@ -349,8 +354,7 @@ export class PhaseTwoCombat {
       return;
     }
 
-    const distance = tileDistance([32, 26], ctx.playerPos);
-    const impactTicks = Math.floor((2 * Math.max(3, distance)) / 3);
+    const impactTicks = phaseTwoProjectileImpactTicks(ctx.playerPos);
     const reach = chebyshevDistanceToRect(...ctx.playerPos, ...boss.position, boss.size);
     if (reach <= 1) {
       // The windup already discards a walk on A:t20 and E:t44. Impact extends the stun.
@@ -454,12 +458,7 @@ export class PhaseTwoCombat {
     // The missed mark still spends a turn in the lightning rotation (S3:t479–493,
     // S7:t371–383 and S11:t378–392).
     this.urnTurns++;
-    // A new volley skips a tile still marked for its current landing tick (B:t44/48, I:t28/32).
-    if (
-      this.hazards.some(
-        (hit) => hit.kind === 'urnbomb' && hit.tick >= ctx.tick && tileDistance(hit.tile, ctx.playerPos) === 0,
-      )
-    ) {
+    if (!this.queueUrnbomb(ctx.playerPos, ctx.tick, impactTicks)) {
       // S11:t418–502 repeats purple after twenty turns, including a missed mark at t498.
       this.attacksUntilPurple = Math.max(0, this.attacksUntilPurple - 1);
       return;
@@ -467,8 +466,18 @@ export class PhaseTwoCombat {
     this.recordAttack(boss, ctx.tick);
     // A:t16–18 and C:t72–77 fit the common flight rule. H13:t414–421
     // can leave an eleven-tile mark at +5 without taking cabbage damage.
-    this.hazards.push({ kind: 'urnbomb', tile: ctx.playerPos, tick: ctx.tick + impactTicks });
     playUrnbombCue(boss, ctx, impactTicks);
+  }
+
+  queueUrnbomb(tile: Coordinate, windupTick: number, impactTicks: number): boolean {
+    // A volley skips a tile still marked for its current landing tick (B:t44/48, I:t28/32).
+    if (
+      this.hazards.some((hit) => hit.kind === 'urnbomb' && hit.tick >= windupTick && tileDistance(hit.tile, tile) === 0)
+    ) {
+      return false;
+    }
+    this.hazards.push({ kind: 'urnbomb', tile, tick: windupTick + impactTicks });
+    return true;
   }
 
   resolveHazards(ctx: EncounterContext): EnvironmentalDamage[] {

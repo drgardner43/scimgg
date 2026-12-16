@@ -1084,6 +1084,33 @@ Separate checks with the recorded placements reproduce all eight web snap ticks 
 yellow cover and audiovisual outcomes. The solo Redemption check reproduces final HP in all 24
 green-ball endings when given the recorded input assumption.
 
+### Replay party checks
+
+The backtest registers each recorded teammate as an NPC and places them at their pre-movement
+tile on each tick. In Phase 2 it supplies the recorded windup type. For cabbages it uses the
+recorded facing to identify the primary target and computes the volley from the actors' tiles.
+The recorder keeps their own tile and protection prayer. The engine's urn hazard resolver
+determines whether the recorder takes damage from the predicted marks.
+
+| Phase 2 check on the same recorded windups | Recorder only | Replay party |
+| --- | ---: | ---: |
+| Correct cabbage arrival ticks | 281 / 333 | 333 / 333 |
+| Correct cabbage marks across the party | 333 / 1,315 | 1,315 / 1,315 |
+| Recorder's cabbage damage on the same tick | 31 / 43 | 43 / 43 |
+| Extra cabbage damage ticks on the recorder | 9 | 0 |
+
+The selected actor gives the correct bounce-versus-projectile range check on all 645 windups
+with a resolvable target. The observed target's distance also gives all 239 checked first-leg
+lightning, blood and purple arrival ticks. N:t136 has no resolved first lightning target.
+These checks supply the game's target choices and isolate the subsequent timing and range rules.
+
+The same NPC roster lets the Phase 3 check use the recorded tank for melee eligibility while
+aiming projectiles at each recipient. All 19 melee windups have an eligible tank after Verzik's
+step. The recorder would have qualified on nine. The flight rules reproduce the durations of
+all 893 ranged and magic projectiles in the recorder's active combat windows, including all
+202 aimed at the recorder. The full-fight hitsplat comparison above still uses the solo
+encounter's own decisions and damage rolls.
+
 ### Solo comparisons
 
 In solo Phase 2 before Reds, 16 seeds per recording give 2,778 of 3,520 HP-loss tick matches

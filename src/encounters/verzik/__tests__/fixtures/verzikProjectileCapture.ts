@@ -28,6 +28,31 @@ export const SOLO_LONG_URN_DODGE = {
   destination: [21, 31],
 } as const;
 
+// A:t136–138. Verzik faces the teammate at (29,25), and the recorder is
+// standing on a separate mark. The recorder takes 18 on the shared arrival.
+export const PHASE_TWO_PARTY_URN = {
+  windup: 136,
+  damage: 138,
+  recorder: [37, 22],
+  teammates: [
+    { id: 'teammate-1', tile: [29, 25] },
+    { id: 'teammate-2', tile: [28, 29] },
+    { id: 'teammate-3', tile: [35, 28] },
+  ],
+  teammatesAfterWindup: [
+    { id: 'teammate-1', tile: [30, 25] },
+    { id: 'teammate-2', tile: [30, 27] },
+    { id: 'teammate-3', tile: [35, 27] },
+  ],
+  primary: 'teammate-1',
+  marks: [
+    [35, 28],
+    [28, 29],
+    [29, 25],
+    [37, 22],
+  ],
+} as const;
+
 // H:t420–429. The recorder is the sole survivor. The first enraged ranged
 // attack is still in flight when the second winds up.
 export const PHASE_THREE_SOLE_SURVIVOR_RANGED = {
