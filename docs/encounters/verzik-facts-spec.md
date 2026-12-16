@@ -1,7 +1,7 @@
 # Verzik Vitur — facts spec
 
-Capture evidence for the Normal Mode simulator. The [open questions](./verzik-open-questions.md)
-record which mechanics still need evidence, including differences between team and solo play.
+Capture evidence for the solo Normal Mode simulator. The [open questions](./verzik-open-questions.md)
+track uncertainties that affect solo play.
 
 ## Captures
 
@@ -1077,6 +1077,5 @@ The Phase 3 scheduler uses the captured basic intervals, the special order and t
 recovery windows. It queues basic hits through combat and checks yellow cover and tornado contact
 on the player's start-of-tick tile. Webs bind after player movement. The default Scythe preset wears Radiant
 oathplate and carries a locator orb for the green ball. Verzik defaults to the Zeal unlock for
-players without a saved preference. The [open questions](./verzik-open-questions.md)
-record the policies for selecting or resolving mechanics that the group captures leave open.
+players without a saved preference.
 Phase 1, party behavior and the other raid modes are outside these checkpoints.
