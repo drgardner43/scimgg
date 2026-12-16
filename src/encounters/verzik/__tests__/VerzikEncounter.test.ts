@@ -1795,11 +1795,14 @@ describe('Verzik Phase 2 combat', () => {
     expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8372, hp: 2625 })]);
   });
 
-  it('starts the throne departure immediately on entry and restart', () => {
-    expect(encounterCountsDownFightStart('verzik', { [VERZIK_START_KEY]: 'phase-two-entry' })).toBe(false);
-    expect(encounterCountsDownFightStart('verzik', { [VERZIK_START_KEY]: 'phase-two' })).toBe(false);
-    expect(encounterCountsDownFightStart('verzik', { [VERZIK_START_KEY]: 'phase-three' })).toBe(true);
-    expect(encounterCountsDownFightStart('verzik', { [VERZIK_START_KEY]: 'enrage' })).toBe(true);
+  it('uses the throne departure in place of the countdown on a Phase 2 restart', () => {
+    const countsDown = (start: string, origin: 'entry' | 'restart') =>
+      encounterCountsDownFightStart('verzik', { [VERZIK_START_KEY]: start }, origin);
+    expect(countsDown('phase-two-entry', 'entry')).toBe(true);
+    expect(countsDown('phase-two-entry', 'restart')).toBe(false);
+    expect(countsDown('phase-two', 'restart')).toBe(false);
+    expect(countsDown('phase-three', 'restart')).toBe(true);
+    expect(countsDown('enrage', 'restart')).toBe(true);
   });
 
   it('sets the east-side start on a fresh entry or a tick-zero setup edit', () => {

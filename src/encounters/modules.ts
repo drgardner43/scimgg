@@ -127,9 +127,10 @@ export interface EncounterCoreModule {
    * Whether a fresh run of this setup (an entry, Restart fight, Ctrl+R, a practice restart) counts
    * down before its first tick, where the fight-start countdown setting is on. Defaults to true. A
    * run that opens on a choice the player must make before anything happens is started by that
-   * choice, so it opts out. Restored boundaries (a replay takeover) count down regardless.
+   * choice, so it opts out. A scripted opening may also supply a lead-in on a same-scene restart.
+   * Restored boundaries (a replay takeover) count down regardless.
    */
-  readonly fightStartCountdown?: (mechanics: Readonly<Partial<MechanicsConfig>>) => boolean;
+  readonly fightStartCountdown?: (mechanics: Readonly<Partial<MechanicsConfig>>, start: 'entry' | 'restart') => boolean;
 }
 
 /**
@@ -483,8 +484,9 @@ export const ENCOUNTER_CORE_MODULES: readonly EncounterCoreModule[] = [
       },
     },
     controls: VERZIK_CONTROLS,
-    // The throne departure gives the player time to prepare before Phase 2 combat.
-    fightStartCountdown: (mechanics) => readVerzikStart(mechanics[VERZIK_START_KEY]) !== 'phase-two-entry',
+    // On a same-scene retry, the throne departure already gives the player time to prepare.
+    fightStartCountdown: (mechanics, start) =>
+      start === 'entry' || readVerzikStart(mechanics[VERZIK_START_KEY]) !== 'phase-two-entry',
   },
 ];
 
@@ -558,8 +560,12 @@ export function encounterOffersCountdownMovement(kind: string, mechanics: Readon
 }
 
 /** Whether a fresh `kind` run with `mechanics` counts down before it starts (see `fightStartCountdown`). */
-export function encounterCountsDownFightStart(kind: string, mechanics: Readonly<Partial<MechanicsConfig>>): boolean {
-  return encounterModuleForKind(kind)?.fightStartCountdown?.(mechanics) ?? true;
+export function encounterCountsDownFightStart(
+  kind: string,
+  mechanics: Readonly<Partial<MechanicsConfig>>,
+  start: 'entry' | 'restart' = 'entry',
+): boolean {
+  return encounterModuleForKind(kind)?.fightStartCountdown?.(mechanics, start) ?? true;
 }
 
 /**
