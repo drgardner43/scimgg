@@ -880,20 +880,13 @@ flights in A–P matches whether a splat appears on the scheduled tick in 914 ca
 flights due after the morph have no splat. The remaining case is a zero splat in H:t417 on
 a player whose death was recorded at t416.
 
-## Comparison with the Phase 2 preview
+## Phase 2 replay checks
 
-The original Phase 2 preview was compared through the live engine constructor and replay rebuild
-using recorded end-of-previous-tick positions, with sim tick 0 at the Phase 2 morph. The
-[current replay party checks](#replay-party-checks) also verify the playable encounter's damage and
-derive the volley timing from the recorded actors.
-
-| Check | Result |
-| --- | --- |
-| Default cadence before the recorded Phase 2 death | The preview winds up on all 238 captured urn windup ticks. It emits another 376 urns on other slots, including 59 bounces, 31 red summons and 131 blood spell launch slots. |
-| Landing delay | A fixed two-tick delay matches 208 of 238 volleys. With the recorded facing tile supplied as the solo target, Auto matches all 238 delays. Using only the recorder's position during the group fight matches 183 of the 224 volleys that mark the recorder's tile. |
-| Configured cue | With each recorded target tile and delay supplied to the single-player preview, all 910 individual projectiles match the captured source, destination, release, arrival, slope, offset and heights. All 910 impact graphics match the tile, cycle and cache terrain elevation. |
-| Urnbomb facing | Starting from each captured angle and supplying the pre-move tile that the recorded boss faced, the preview matches the commanded angle and first client-cycle rotation in all 238 volleys. A:t92 shows why truncation matters near a half-turn. |
-| Damage and later phases | The preview emits no damage for the 59 observed splats on marked tiles. During the captured Phase 3 windows it remains on Phase 2 and emits no Phase 3 cues. |
+In A–J, using the recorded facing target reproduces all 238 cabbage arrival times. Using the
+recorder's tile alone reproduces 183 of the 224 volleys that mark that player. Starting from the
+captured angle and facing the recorded pre-movement tile reproduces the commanded angle and first
+client-cycle turn in all 238 volleys. A:t92 distinguishes angle rounding near a half-turn.
+The [full replay party checks](#replay-party-checks) extend the timing comparison to A–P.
 
 Feeding the recorded marks and landing ticks into the playable Phase 2 damage resolver reproduces
 all 59 urn exposures, including 35 step-offs. It avoids urn damage on all 20 same-tick entries.
@@ -1209,7 +1202,7 @@ remain unresolved at the resolution of the public export. [Blert HP table, MIT, 
 
 ## Simulator checkpoints
 
-`/verzik` opens on solo Normal Mode Phase 3 at 2,625 HP. **Enrage** opens at 525 HP with a
+The direct `/verzik` route opens on solo Normal Mode Phase 3 at 2,625 HP. **Enrage** opens at 525 HP with a
 tornado and the first basic at +5. **P2** opens with the throne departure and pillar collapse,
 then starts the flying form at 2,625 HP with four-tick
 slots and continues into Phase 3 six ticks after defeat. It includes urnbombs, bounce, lightning,

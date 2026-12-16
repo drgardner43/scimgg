@@ -6,7 +6,7 @@ import { type Coordinate, PrayerType } from '../../../types/simulation';
 import { VERZIK_ACTOR_ID } from '../constants';
 import { phaseTwoProjectileImpactTicks } from '../PhaseTwoCombat';
 import { createVerzikNpc } from '../phaseThree';
-import { VerzikEncounter, VERZIK_START_KEY } from '../VerzikEncounter';
+import { VERZIK_START_KEY, VerzikEncounter } from '../VerzikEncounter';
 
 interface TeammateTile {
   readonly id: string;
