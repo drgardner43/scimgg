@@ -153,6 +153,8 @@ export interface EncounterEngineRules {
    * (`resolveTargetHitDamage`) still wins over it.
    */
   playerAttackAlwaysAccurate?(attack: EncounterPlayerAttackRef, ctx: EncounterEngineContext): boolean;
+  /** Hold the player's attack on this target for the tick, preserving the click and ready cooldown. */
+  deferPlayerAttack?(targetId: ActorId, ctx: EncounterEngineContext): boolean;
   validateAttack?(attackKind: AttackKind, targetId: ActorId, ctx: EncounterEngineContext): boolean | null;
   incomingDamageMultiplier?: EncounterDynamic<number>;
   outgoingDamageMultiplier?: EncounterDynamic<number>;

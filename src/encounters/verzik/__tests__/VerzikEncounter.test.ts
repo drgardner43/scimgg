@@ -673,6 +673,35 @@ describe('Verzik Phase 3', () => {
     expect(boss.facing).toBe(trace.spinFacing);
   });
 
+  it('keeps an attack clicked during the web walk ready for the first spin tick', () => {
+    // P:t250–252: Attack click on the last step, first swing with 8127, then damage.
+    const engine = setup({ tile: [32, 20], mechanics: { infiniteHealth: true } });
+    engine.setEquipment({ weapon: 22325 });
+    const encounter = engine['encounter'] as VerzikEncounter;
+    const boss = engine['worldState'].getNpc(BOSS)!;
+    boss.position = [35, 22];
+    encounter['basics'] = 4;
+    encounter['nextSpecial'] = 1;
+    const lastStep = CAPTURES.opening.first + 5;
+    const playerAttacked = () =>
+      engine.getLastTickEvents().some((event) => isCoreEvent(event, 'attack_started') && event.sourceId === 'player');
+
+    advance(engine, lastStep - 1);
+    engine.applyAction({ type: 'attackTarget', targetId: BOSS });
+    advance(engine, lastStep);
+    expect(boss.position).toEqual([29, 21]);
+    expect(playerAttacked()).toBe(false);
+    expect(engine['worldState'].getPlayer()?.attackTarget).toBe(BOSS);
+
+    advance(engine, lastStep + 1);
+    expect(cue(engine)[0]?.animations[0].clipId).toBe('web');
+    expect(playerAttacked()).toBe(true);
+
+    engine.applyAction({ type: 'attackTarget', targetId: null });
+    advance(engine, lastStep + 2, [30, 20]);
+    expect(engine.getState().playerPosition).toEqual([30, 20]);
+  });
+
   it.each(WEB_PUSH_CAPTURES)('pushes an overlapping player from $from to $to and closes the footprint', (trace) => {
     const engine = setup({ tile: [...trace.from], mechanics: { infiniteHealth: true } });
     const spin = beginWebSpin(engine);

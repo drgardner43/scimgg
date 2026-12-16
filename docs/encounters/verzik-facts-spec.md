@@ -568,6 +568,10 @@ magic or ranged damage on impact. [Wiki mechanics](https://oldschool.runescape.w
 | Melee impact | In the baseline, ten splats at +2 land after a player moves away or steps underneath from a cardinally adjacent windup tile. Across A–P, 39 adjacent exposures have one splat and no recorded competing impact. Sixteen show zero, and the largest is 59. The published 63 remains the cap. | E:t357–359 takes 50 after stepping away. E:t424–426 shows 59. A:t321–323 shows 33 underneath, and J:t226–228 shows 0 |
 | Special rotation | Across the observed transitions the order is combat Nylocas, webs, yellow pools, then green ball. Four basic attacks precede the first special and separate consecutive specials. The add slot also fires a basic attack. The first add spawn is +34 from the active form in all 16 group attempts, with one to four 8381–8383 actors. | C, D, F and H reach a second add slot. D reaches a second green windup before the final hit |
 
+At normal speed, magic is airborne for 0.30 to 2.52 seconds. The most common flight is
+60 client cycles (1.20 seconds, 182 of 426 captures). Cached sequence 7571 plays one pose
+every five client cycles and repeats while the projectile is in flight.
+
 The sim checks the matching overhead one tick before the hitsplat. B:t329 and F:t392
 show ranged and magic switches one tick before hits within the protected range. F:t505
 and I:t396 show the same timing during enrage. At close range, ranged can appear on
@@ -653,9 +657,14 @@ launch from the center of the spin footprint (32.5,24.5), including A:t410 where
 to (28,22) on the same tick.
 
 Verzik drops her combat target during the walk and spin and reacquires it at +30 in all
-18 spins that reach that tick. Across all 20 spin openings, seven players start the windup
-under her footprint. All seven are moved to the center of the nearest outside edge and
-play player sequence 1114 on the windup tick, including C:t395 and F:t342. East wins both
+18 spins that reach that tick. P:t250–252 records an Attack click on the final walking tick,
+Scythe swings as 8127 starts and damage on the next tick. A:t378–382 and F:t513–515
+show the same click and swing order. The sim holds the player's queued attack through the
+walk and lets it fire on the first spin tick if the player is in reach and ready.
+
+Across all 20 spin openings, seven players start the windup under her footprint. All seven
+are moved to the center of the nearest outside edge and play player sequence 1114 on the
+windup tick, including C:t395 and F:t342. East wins both
 observed equal-distance exits. The model uses the horizontal edge on ties and the south
 edge at the exact center. No player occupies her footprint from windup through +29.
 [Sticky webs](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Sticky_webs)

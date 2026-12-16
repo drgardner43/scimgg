@@ -43,9 +43,9 @@ import {
   VERZIK_FOOTPRINT,
   VERZIK_IMPACT_AUDIO_EVENT,
   VERZIK_MATOMENOS_NPC_ID,
-  VERZIK_NYLOCAS,
   VERZIK_NPC_HIT_AUDIO_EVENT,
   VERZIK_NPC_HIT_SOUNDS,
+  VERZIK_NYLOCAS,
   VERZIK_PHASE_THREE_ID,
   VERZIK_PHASE_THREE_NPC_ID,
   VERZIK_PHASE_THREE_POSITION,
@@ -383,6 +383,7 @@ export class VerzikEncounter implements Encounter {
         this.webStart !== null && tick < this.webStart + WEB_SPIN && world.getNpc(VERZIK_PHASE_THREE_ID)?.alive
           ? WEB_FOOTPRINT
           : undefined,
+      deferPlayerAttack: (targetId) => targetId === VERZIK_PHASE_THREE_ID && this.webWalk !== null,
       resolveTargetHitDamage: (hit, ctx) => {
         const { target, damage } = hit;
         if (this.usesPhaseTwoCombat && target.id !== VERZIK_PHASE_THREE_ID) {
