@@ -235,10 +235,12 @@ line above 8371 while the sim waits to start. The Phase 3 jump plays the same tr
 its dialogue.
 
 The 5×5 transition form starts at southwest tile (30,35), with its center on the throne. It
-uses pose `8112` throughout the flight due south. At +3 the throne actor leaves and A records
-varbit 6400 switching to 1. Cache LOC `32736` resolves to throne `32686` in that state. It uses
-the same model `35190` at bridge level 1, anchored at (30,36). The bridge at (32,37) is 96 height
-units above the arena floor in cache 2772. In L and N, all six pillars start `8052` at tick 0,
+uses pose `8112` throughout the flight due south. In A–P it keeps that pose through t12, after
+its last true-tile step. The sim runs the same clip continuously until the form changes at t13.
+At +3 the throne actor leaves and A records varbit 6400 switching to 1. Cache LOC `32736`
+resolves to throne `32686` in that state. It uses the same model `35190` at bridge level 1,
+anchored at (30,36). The bridge at (32,37) is 96 height units above the arena floor in cache
+2772. In L and N, all six pillars start `8052` at tick 0,
 change to rubble with `8104` at +4, and disappear at +6. A, I and O show rubble at +5 and
 removal at +7. The sim plays the six-pillar sequence from L and N and opens the player at
 (35,26), two tiles east of the Phase 2 footprint.

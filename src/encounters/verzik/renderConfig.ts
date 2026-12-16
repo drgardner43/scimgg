@@ -50,8 +50,10 @@ export const VERZIK_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
   preloadNpcTypes: [
     {
       npcTypeId: VERZIK_THRONE_DEPARTURE.npcTypeId,
+      // A–P:t0–12 show one continuous pose through takeoff, flight and arrival.
       idleSeqId: VERZIK_THRONE_DEPARTURE.pose,
-      walkSeqId: VERZIK_THRONE_DEPARTURE.pose,
+      walkSeqId: -1,
+      idlePlayMode: 'loopFrameStep',
     },
     { npcTypeId: VERZIK_THRONE.npcTypeId, heightOffset: VERZIK_THRONE_BRIDGE_HEIGHT },
     { npcTypeId: VERZIK_FALLING_PILLAR.npcTypeId, spawnSeqId: VERZIK_FALLING_PILLAR.sequenceId },

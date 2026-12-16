@@ -1438,6 +1438,11 @@ async function runVerzik(): Promise<void> {
     });
     const { engine, scene, compositor } = session;
     const sequencePlaying = (id: number) => compositor['getPlayerAnimationFrameState']()?.seqId === id;
+    const departureFrame = () =>
+      compositor['npcInstanceManager']
+        .getInstanceFrameStates()
+        .find(({ actorId }) => actorId === VERZIK_THRONE_DEPARTURE.id)
+        ?.animController?.getFrameState()?.currentFrameIndex ?? -1;
     const npcSequences = (id: number) =>
       compositor['npcInstanceManager']
         .getInstanceFrameStates()
@@ -1472,7 +1477,14 @@ async function runVerzik(): Promise<void> {
         ),
         'the cache throne replaces the NPC on the bridge after the departure',
       );
-      play(session, 9);
+      play(session, 6);
+      const beforeArrival = departureFrame();
+      play(session, 2);
+      scenario.require(
+        departureFrame() > beforeArrival,
+        'Verzik’s departure pose keeps advancing after she reaches the arena',
+      );
+      play(session, 1);
       scenario.require(livingBoss(engine)?.npcTypeId === VERZIK_PHASE_TWO_NPC_ID, 'opening creates Phase 2');
 
       // Stand next to the west edge to exercise the bounce and its player animation.
