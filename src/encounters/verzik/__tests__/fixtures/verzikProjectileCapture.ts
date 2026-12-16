@@ -19,6 +19,15 @@ export const PHASE_THREE_TIMELY_PRAYERS = [
 // tile from the source center. Ranged releases at +62 and arrives at +77 cycles.
 export const PHASE_THREE_CLOSE_RANGED = { windup: 294, release: 62, arrival: 77, splat: 297 } as const;
 
+// Blert H13:t414–421. The solo player is still on the tile at the start of
+// +5, moves away that tick, and has no HP loss through +7.
+export const SOLO_LONG_URN_DODGE = {
+  windup: 414,
+  movesAway: 419,
+  mark: [21, 33],
+  destination: [21, 31],
+} as const;
+
 // H:t420–429. The recorder is the sole survivor. The first enraged ranged
 // attack is still in flight when the second winds up.
 export const PHASE_THREE_SOLE_SURVIVOR_RANGED = {

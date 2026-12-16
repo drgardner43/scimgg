@@ -145,7 +145,8 @@ export const ENCOUNTER_CATALOG: readonly EncounterCatalogEntry[] = [
   },
   // 2: an already-bound web can snap during the Phase 3 death sequence.
   // 3: Phase 3 retains projectile style preference and uses a lower melee chance before enrage.
-  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 3 },
+  // 4: Phase 2 urnbomb flight uses the full distance to the mark.
+  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 4 },
 ];
 
 const ENTRY_BY_KIND: ReadonlyMap<string, EncounterCatalogEntry> = new Map(

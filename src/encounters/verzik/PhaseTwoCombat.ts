@@ -149,16 +149,14 @@ export function createPhaseTwoBoss(spawnTick?: number): NpcActor {
   };
 }
 
-/** Emit the urn cue and return the tick when the mark resolves. */
-function playUrnbombCue(boss: NpcActor, ctx: EncounterContext): number {
+function playUrnbombCue(boss: NpcActor, ctx: EncounterContext, impactTicks: number): void {
   const target = { kind: 'tile' as const, position: ctx.playerPos };
   const sourcePosition = npcProjectileSource(boss);
   const dx = target.position[0] + 0.5 - sourcePosition[0];
   const dy = target.position[1] + 0.5 - sourcePosition[1];
   // A:t16 faces the pre-move tile. A:t92 needs the truncated bearing to match the recorded turn.
   if (dx !== 0 || dy !== 0) boss.facing = Math.trunc(Math.atan2(-dx, -dy) * (2048 / (2 * Math.PI))) & 2047;
-  const observedDistance = Math.max(3, Math.min(8, Math.max(Math.abs(dx), Math.abs(dy))));
-  const arrivalCycles = Math.floor((2 * observedDistance) / 3) * 30;
+  const arrivalCycles = impactTicks * 30;
   emitEncounterVisual(ctx.tickEvents, {
     animations: [{ actorId: boss.id, clipId: 'urnbomb', delayCycles: 0 }],
     projectiles: [
@@ -176,7 +174,6 @@ function playUrnbombCue(boss: NpcActor, ctx: EncounterContext): number {
     ],
     graphics: [{ spotAnimId: VERZIK_URNBOMB_IMPACT_ID, target, delayCycles: arrivalCycles, height: 0 }],
   });
-  return ctx.tick + arrivalCycles / 30;
 }
 
 export class PhaseTwoCombat {
@@ -468,7 +465,10 @@ export class PhaseTwoCombat {
       return;
     }
     this.recordAttack(boss, ctx.tick);
-    this.hazards.push({ kind: 'urnbomb', tile: ctx.playerPos, tick: playUrnbombCue(boss, ctx) });
+    // A:t16–18 and C:t72–77 fit the common flight rule. H13:t414–421
+    // can leave an eleven-tile mark at +5 without taking cabbage damage.
+    this.hazards.push({ kind: 'urnbomb', tile: ctx.playerPos, tick: ctx.tick + impactTicks });
+    playUrnbombCue(boss, ctx, impactTicks);
   }
 
   resolveHazards(ctx: EncounterContext): EnvironmentalDamage[] {

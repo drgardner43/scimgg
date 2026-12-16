@@ -298,6 +298,12 @@ Verzik faces (37,22) at t24 and (29,25) at t136, giving distances 5 and 3 and de
 +2. These samples establish the observed relationship and leave the choice of which party
 member to face open.
 
+Solo urns use the same distance formula. H13:t414–421 starts an urn turn 11 tiles from
+Verzik, leaves the marked tile at +5 and takes no damage. A five-tick cap produces an extra
+hit at t419 because the impact check precedes the step. Extending the measured distance
+rule to +7 removes that extra hit. The solo export supports a longer flight through its
+tiles and HP changes. It omits the projectile arrival cycle at that distance.
+
 The Wiki's strategy guide lists an unprotected urnbomb maximum of 44 and a protected maximum of
 22. The Phase 2 infobox lists 47 without a style. Halving 47 would still give at most 24, even
 with upward rounding. B:t62 and G:t74 each show the recorder taking a single 25 with Protect
@@ -1082,10 +1088,10 @@ green-ball endings when given the recorded input assumption.
 
 In solo Phase 2 before Reds, 16 seeds per recording give 2,778 of 3,520 HP-loss tick matches
 and 2,747 extra simulated damage ticks. Most extras come from lightning or Nylocas. Providing
-the observed purple summon decisions gives 211 of 220 direct tick matches and 58 extras,
+the observed purple summon decisions gives 211 of 220 direct tick matches and 57 extras,
 including 53 lightning ticks. Of those, 41 coincide with Redemption and eight align with the
 Spellbook Swap stalls described above. Treating those as recorded healing and delayed HP updates
-gives 219 of 220 matches and nine unexplained extra hits. H11:t499 remains the unmatched loss.
+gives 219 of 220 matches and eight unexplained extra hits. H11:t499 remains the unmatched loss.
 The Phase 2 Nylocas movement check matches 389 of 392 decisions, including all 171 observed
 steps. The three differences are moves the sim starts one tick early. In the nine post-Reds
 traces with attack labels, all 52 red summon ticks match when the first summon is supplied.

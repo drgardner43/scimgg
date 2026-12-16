@@ -82,6 +82,7 @@ import {
   SOLO_GREEN_REDEMPTION,
   SOLO_LIGHTNING_AFTER_MISSED_MARK,
   SOLO_LIGHTNING_DAMAGE,
+  SOLO_LONG_URN_DODGE,
   SOLO_POST_RED_LIGHTNING_ROTATION,
   WEB_BREAK_RELEASE,
   WEB_DEATH_VOLLEY,
@@ -1786,6 +1787,23 @@ describe('Verzik Phase 2 combat', () => {
     expect(engine.getState().playerPosition).toEqual([30, 27]);
     expect(engine.getState().npcs[0].facingAngle).toBe(721);
     expect(cue(engine)[0]?.projectiles[0].target).toEqual({ kind: 'tile', position: [28, 29] });
+  });
+
+  it('gives the distant solo player time to leave the cabbage mark after five ticks', () => {
+    const trace = SOLO_LONG_URN_DODGE;
+    const windup = 3;
+    const move = windup + trace.movesAway - trace.windup;
+    const arrival = windup + 7;
+    const engine = setup({ start: 'phase-two-combat', tile: [...trace.mark], roll: () => 0.9 });
+    advance(engine, windup);
+    expect(cue(engine)[0]?.projectiles[0]).toMatchObject({ spotAnimId: 1583, endDelayCycles: 210 });
+    advance(engine, move - 1);
+    advance(engine, move, [...trace.destination]);
+    advance(engine, arrival);
+    expect(engine.getDamageHistory()).toEqual([]);
+    expect(engine.getLastTickEvents()).toContainEqual(
+      expect.objectContaining({ type: VERZIK_IMPACT_AUDIO_EVENT, impact: 'urnbomb', position: trace.mark }),
+    );
   });
 
   it('plays the urn impact at the marked tile after a dodge', () => {
