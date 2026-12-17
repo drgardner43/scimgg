@@ -94,10 +94,16 @@ export const VERZIK_TORNADO_ID = 'verzik-tornado';
 export const VERZIK_TORNADO_NPC_ID = 8386;
 export const VERZIK_WEB_NPC_ID = 8376;
 export const VERZIK_WEB_PUSH_SEQ_ID = 1114;
+/**
+ * The combat Nylocas and their two exits. `deathSeqId` is the ordinary death of a direct kill:
+ * melee 8005 at G:t123 and tob-hmt-5-packet-data-1(no-maiden).txt t7231, magic 7991 at
+ * tob-hmt-5-packet-data-2.txt t9172 and t9253. Ranged 7998 is seen only on a Hard Mode dismissal at
+ * Verzik's death (tob-hmt-5-packet-data-1(no-maiden).txt t7405), so for a kill it is inferred.
+ */
 export const VERZIK_NYLOCAS = [
-  { npcTypeId: 8381, name: 'Nylocas Ischyros', explodeSeqId: 8006 },
-  { npcTypeId: 8382, name: 'Nylocas Toxobolos', explodeSeqId: 8000 },
-  { npcTypeId: 8383, name: 'Nylocas Hagios', explodeSeqId: 7992 },
+  { npcTypeId: 8381, name: 'Nylocas Ischyros', explodeSeqId: 8006, deathSeqId: 8005 },
+  { npcTypeId: 8382, name: 'Nylocas Toxobolos', explodeSeqId: 8000, deathSeqId: 7998 },
+  { npcTypeId: 8383, name: 'Nylocas Hagios', explodeSeqId: 7992, deathSeqId: 7991 },
 ] as const;
 export const VERZIK_NPC_HIT_SOUNDS: ReadonlyMap<number, number> = new Map([
   [VERZIK_PHASE_TWO_NPC_ID, 4021],

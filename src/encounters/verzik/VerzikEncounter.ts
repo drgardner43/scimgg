@@ -37,6 +37,7 @@ import {
   createVerzikNylocas,
   isVerzikNylocas,
   isVerzikNylocasExploding,
+  isVerzikNylocasRemovalDue,
   moveVerzikNylocas,
   verzikNylocasDefinition,
 } from '../../npcs/verzik/nylocas';
@@ -74,7 +75,7 @@ import {
   VERZIK_WEB_PUSH_SEQ_ID,
 } from './constants';
 import { emitVerzikCue, emitVerzikDialogue, faceTile } from './cues';
-import { emitVerzikMistake } from './mistakes';
+import { clearVerzikMistake, emitVerzikMistake } from './mistakes';
 import { createPhaseTwoBoss, PHASE_TWO_REDS_HP, PhaseTwoCombat, phaseTwoBossDefinition } from './PhaseTwoCombat';
 import { createPhaseThreeBoss, ENRAGE_HP, ENRAGE_INTERVAL, MELEE_PLAN, projectileBasic } from './phaseThree';
 import {
@@ -90,6 +91,8 @@ const YELLOW_IMMUNE_MESSAGE = 'Verzik Vitur is currently immune!';
 const ARANEA_MESSAGE = 'Your Aranea boots let you avoid the spider-based attack.';
 const YELLOW_PROTECTED_MESSAGE = 'The power resonating here protects you from the blast.';
 type Start = 'phase-two-combat' | 'phase-two-entry' | 'phase-three' | 'enrage';
+/** The start a run takes without a setup, or with one this build does not know: the Phase 2 entry. */
+const DEFAULT_START = 'phase-two-entry' satisfies Start;
 
 export const VERZIK_PHASE_JUMPS = {
   'phase-two-combat': { label: 'P2', hp: SOLO_HP },
@@ -98,19 +101,20 @@ export const VERZIK_PHASE_JUMPS = {
   enrage: { label: 'Enrage', hp: ENRAGE_HP },
 } as const satisfies Record<VerzikPracticePhase, { label: string; hp: number }>;
 
+/** A run's start; an absent or unknown value is the default. */
 export function readVerzikStart(value: unknown): Start {
   switch (value) {
     case 'phase-two-combat':
-    case 'phase-two-entry':
+    case 'phase-three':
     case 'enrage':
       return value;
     default:
-      return 'phase-three';
+      return DEFAULT_START;
   }
 }
 
 export const VERZIK_CONTROLS: EncounterControls = {
-  defaultMechanicsConfig: { [VERZIK_START_KEY]: 'phase-three' },
+  defaultMechanicsConfig: { [VERZIK_START_KEY]: DEFAULT_START },
   mechanicsToggles: [
     {
       key: VERZIK_START_KEY,
@@ -134,7 +138,7 @@ export const VERZIK_CONTROLS: EncounterControls = {
     },
     write: (mechanics) => {
       const phase = readVerzikStart(mechanics[VERZIK_START_KEY]);
-      return phase === 'phase-three' ? '' : new URLSearchParams({ phase }).toString();
+      return phase === DEFAULT_START ? '' : new URLSearchParams({ phase }).toString();
     },
   },
 };
@@ -168,7 +172,7 @@ const TORNADO_DAMAGE = 'Verzik tornado';
 
 // The entry engine builds the opening actors before the room's collision is baked, and the bake
 // does not rebuild them, so the opening tile cannot depend on collision or on a prepared start.
-// Three tiles north of the default start, inside the 2–8 tile solo opening band (see Tornadoes
+// Three tiles north of the Phase 3 start, inside the 2–8 tile solo opening band (see Tornadoes
 // in the facts spec). It is the tile the opening sampler drew on the baked room floor.
 const ENRAGE_OPENING_TORNADO: Coordinate = [32, 23];
 
@@ -199,7 +203,7 @@ export class VerzikEncounter implements Encounter {
   readonly kind = 'verzik';
   readonly runStartMechanicsKeys = [VERZIK_START_KEY];
   readonly refineArenaConfig = refineVerzikArena;
-  private start: Start = 'phase-three';
+  private start: Start = DEFAULT_START;
   private readonly phaseTwo = new PhaseTwoCombat();
   private phaseTwoEndedAt: number | null = null;
   private enraged = false;
@@ -360,6 +364,7 @@ export class VerzikEncounter implements Encounter {
       });
       return {
         gameEvents: [
+          clearVerzikMistake(),
           encounterVisual({
             animations: [{ actorId: VERZIK_ACTOR_ID, clipId: 'phase-two-exit', delayCycles: 0 }],
             projectiles: [],
@@ -377,7 +382,7 @@ export class VerzikEncounter implements Encounter {
     }
     ctx.spawnNpc(boss);
     if (this.enraged) ctx.spawnNpc(this.createTornado(ctx.playerPos, ctx.tick));
-    return {};
+    return { gameEvents: [clearVerzikMistake()] };
   }
 
   getOutcome() {
@@ -495,11 +500,10 @@ export class VerzikEncounter implements Encounter {
     }
 
     const tornado = ctx.world.getNpc(VERZIK_TORNADO_ID);
-    if (tornado && player && chebyshevDistance(tornado.position, ctx.playerPos) === 0) {
+    if (tornado?.alive && player?.alive && chebyshevDistance(tornado.position, ctx.playerPos) === 0) {
       ctx.despawnNpc(tornado.id);
       this.tornadoRespawnAt = ctx.tick + TORNADO_RESPAWN;
       ctx.tickEvents.emit({ type: VERZIK_IMPACT_AUDIO_EVENT, impact: 'tornado', position: ctx.playerPos });
-      emitVerzikMistake(ctx.tickEvents, 'tornado');
       // B:t358 attaches 1602 to the player on the contact and removal tick.
       emitPlayerGraphic(ctx, VERZIK_PHASE_THREE_SPOTS.tornadoImpact);
       result.push({
@@ -513,7 +517,14 @@ export class VerzikEncounter implements Encounter {
     return result;
   }
 
+  removeNpcIfDue(npc: NpcActor, ctx: EncounterContext): void {
+    if (isVerzikNylocas(npc) && isVerzikNylocasRemovalDue(npc, ctx.tick)) ctx.despawnNpc(npc.id);
+  }
+
   prepareNpcBand(ctx: EncounterContext): void {
+    // Right after this tick's hazard batch: set only by an applied tornado hit, and spent this tick
+    // (processPostTick), so the line never outlives its hit or follows one a death discarded.
+    if (this.pendingTornadoHeal > 0) emitVerzikMistake(ctx.tickEvents, 'tornado');
     if (this.usesPhaseTwoCombat) this.phaseTwo.prepareNpcBand(ctx);
     if (this.webStart === null) return;
     const elapsed = ctx.tick - this.webStart;
@@ -657,8 +668,6 @@ export class VerzikEncounter implements Encounter {
     // the engine delivers the defeat. Only a defeat of the life still in the world ends anything.
     const defeated = ctx.world.getNpc(defeat.npcId);
     if (defeated?.death?.killTick !== defeat.tick) return;
-    // A Nylocas killed before its blast never explodes.
-    if (defeated && isVerzikNylocas(defeated)) defeated.state.explodesAt = null;
     this.webs.delete(defeat.npcId);
     if (defeat.npcId === this.boundWeb) {
       this.boundWeb = null;
@@ -675,9 +684,9 @@ export class VerzikEncounter implements Encounter {
     }
     if (defeat.npcId !== VERZIK_PHASE_THREE_ID) return;
     // verzik-normal.txt t2786–2789: a Nylocas already exploding finishes its clip and goes at its
-    // usual +3; the others go with her.
+    // usual +3; the others go with her. One already dying finishes its death clip as well.
     for (const npc of ctx.world.getNpcs()) {
-      if (isVerzikNylocas(npc) && !isVerzikNylocasExploding(npc, defeat.tick)) ctx.despawnNpc(npc.id);
+      if (isVerzikNylocas(npc) && npc.alive && !isVerzikNylocasExploding(npc, defeat.tick)) ctx.despawnNpc(npc.id);
     }
     this.yellow = null;
     const boss = ctx.world.getNpc(defeat.npcId);
@@ -823,10 +832,17 @@ export class VerzikEncounter implements Encounter {
     const player = ctx.world.getPlayer();
     if (!ctx.rollCombat || !player?.alive) return NO_DAMAGE;
     const roll = ctx.rollCombat();
-    // The windup uses Verzik's updated footprint and the player's tile before player movement.
-    const inMeleeRange = footprintDistance(boss, ctx.playerPos) === 1;
+    // The windup uses Verzik's updated footprint and the player's tile before player movement: a late
+    // step under from cardinal (and a diagonal approach she ends cardinal) is still in reach. A turn
+    // that started with the player underneath has no melee option, as for every NPC
+    // (`canNpcAttack`), even when her step leaves them cardinal (tob-normal-mage-packet-data-1.txt
+    // t2603–2604 casts magic there). One predicate for the style roll and the tracker's line.
+    const meleeEligible =
+      boss.combat.targetId === player.id &&
+      !boss.combat.startedTurnOverlappingTarget &&
+      footprintDistance(boss, ctx.playerPos) === 1;
     // Estimate from 12/85 eligible melee windups before enrage and 14/37 after it in A–P and solo replays.
-    const meleeChance = inMeleeRange ? (this.enraged ? 1 / 3 : 1 / 6) : 0;
+    const meleeChance = meleeEligible ? (this.enraged ? 1 / 3 : 1 / 6) : 0;
     // Solo repeats the previous projectile style in 461/602 adjacent slots and
     // 60/83 after specials. A:t321–328 also carries the ranged preference across melee.
     const magicChance =
@@ -856,10 +872,8 @@ export class VerzikEncounter implements Encounter {
           : MELEE_PLAN,
     });
     if (!attack) return NO_DAMAGE;
-    // A late step under leaves the tank eligible for melee at windup, whichever style Verzik rolls.
-    if (inMeleeRange && boss.combat.targetId === player.id) {
-      emitVerzikMistake(ctx.tickEvents, style === 'melee' ? 'meleeTanked' : 'meleeChanced');
-    }
+    // An eligible tank made the mistake whichever style she rolled: melee punishes it, a projectile was luck.
+    if (meleeEligible) emitVerzikMistake(ctx.tickEvents, style === 'melee' ? 'meleeTanked' : 'meleeChanced');
     if (style !== 'melee') this.previousProjectileStyle = style;
     faceTile(boss, ctx.playerPos);
     boss.combat.nextActionTick = ctx.tick + boss.combat.attackSpeed;

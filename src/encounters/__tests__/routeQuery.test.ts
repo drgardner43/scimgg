@@ -72,11 +72,11 @@ describe('Vardorvis start query', () => {
 });
 
 describe('Verzik start query', () => {
-  it('keeps an unqualified address on Phase 3 even if Phase 2 was saved', () => {
+  it('keeps an unqualified address on Phase 2 even if Phase 3 was saved', () => {
     const search = '?popout=1';
-    const savedMechanics = { [VERZIK_START_KEY]: 'phase-two-entry', zealPrayer: false };
+    const savedMechanics = { [VERZIK_START_KEY]: 'phase-three', zealPrayer: false };
     const mechanics = { ...savedMechanics, ...encounterRouteMechanics('verzik', search) };
-    expect(mechanics).toEqual({ [VERZIK_START_KEY]: 'phase-three', zealPrayer: false });
+    expect(mechanics).toEqual({ [VERZIK_START_KEY]: 'phase-two-entry', zealPrayer: false });
 
     const query = composeRouteQuery('verzik', mechanics, { params: [], query: '' });
     expect(replaceRouteQuery('', query)).toBe('');
@@ -84,10 +84,16 @@ describe('Verzik start query', () => {
   });
 
   it.each([
-    ['phase-two-entry', 'phase-two-entry'],
-    ['enrage', 'enrage'],
-  ])('honors an explicit %s start', (value, phase) => {
-    expect(encounterRouteMechanics('verzik', `?phase=${value}`)).toEqual({ [VERZIK_START_KEY]: phase });
+    ['phase-two-entry', 'phase-two-entry', ''],
+    ['phase-three', 'phase-three', 'phase=phase-three'],
+    ['enrage', 'enrage', 'phase=enrage'],
+    // The test-only combat start opens the entry, which writes back as the plain address.
+    ['phase-two-combat', 'phase-two-entry', ''],
+    ['phase-four', 'phase-two-entry', ''],
+  ])('reads ?phase=%s as the %s start and writes it back as %j', (value, phase, query) => {
+    const mechanics = encounterRouteMechanics('verzik', `?phase=${value}`);
+    expect(mechanics).toEqual({ [VERZIK_START_KEY]: phase });
+    expect(composeRouteQuery('verzik', mechanics!, { params: [], query: '' }).query).toBe(query);
   });
 });
 

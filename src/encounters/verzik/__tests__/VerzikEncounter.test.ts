@@ -8,14 +8,16 @@ import {
   setArenaConfig,
   setResolvedArenaConfig,
 } from '../../../core/constants';
+import { chebyshevDistance } from '../../../core/coordinates';
 import type { EncounterPlayerAttackContext, EncounterPlayerAttackStartedInfo } from '../../../core/encounters/types';
 import { isEncounterVisualEvent } from '../../../core/events/encounterVisual';
 import { isCoreEvent } from '../../../core/events/types';
 import { SimulationEngine } from '../../../core/SimulationEngine';
 import { createThrallActor } from '../../../core/thralls/thrall';
 import { THRALL_VARIANTS } from '../../../core/thralls/thrallData';
-import { createVerzikNpc } from '../../../npcs/verzik/actors';
+import { createVerzikNpc, footprintDistance } from '../../../npcs/verzik/actors';
 import { createVerzikNylocas, isVerzikNylocas } from '../../../npcs/verzik/nylocas';
+import { UIOverlayRenderer } from '../../../render/overlay/UIOverlayRenderer';
 import { CollisionFlag } from '../../../rs/collision/CollisionFlag';
 import { createCollisionMap } from '../../../rs/collision/WalkabilityAnalyzer';
 import { enqueueEnginePendingHit } from '../../../test/helpers/pendingHits';
@@ -50,7 +52,9 @@ import {
   MATOMENOS_MOVING_ABSORPTION,
   MATOMENOS_PHASE_END,
   MATOMENOS_THRESHOLD_CAPTURE,
+  NYLO_DIRECT_KILL,
   NYLO_FUSE_CAPTURE,
+  NYLO_KILL_AFTER_LAST_STEP,
   NYLO_NORTH_SPAWN,
   NYLO_PURSUIT_CAPTURE,
   NYLO_TWO_TILE_HIT,
@@ -181,6 +185,355 @@ function approachWebSpin(engine: SimulationEngine): number {
   }
   return expect.fail('Expected Verzik to start the web spin');
 }
+
+describe('Verzik mistake tracker', () => {
+  const MESSAGES = {
+    bomb: "I'm eating cabbages!",
+    bounce: 'Bye!',
+    tornado: "I'm healing Verzik!",
+    web: 'I was stuck in a web!',
+    meleeTanked: "I'm PKing my team!",
+    meleeChanced: 'Was I lucky?',
+  } as const;
+  /** This tick's tracker lines, one entry per overhead. */
+  const said = (engine: SimulationEngine) =>
+    engine
+      .getLastTickEvents()
+      .flatMap((event) =>
+        isCoreEvent(event, 'overhead_text') && event.overheadTextPlugin === 'tobMistakes' ? [event.overheadText] : [],
+      );
+  type TickRecord = { tick: number; said: string[]; hits: string[]; bounces: number; styles: string[] };
+  /** Runs to `last`, recording each tick's tracker lines, hits applied to the player and 1157 knockbacks. */
+  const record = (engine: SimulationEngine, last: number, walk?: (tick: number) => Coordinate | undefined) => {
+    const ticks: TickRecord[] = [];
+    while (engine.currentTick < last) {
+      const tick = engine.currentTick + 1;
+      const before = engine.getDamageHistory().length;
+      advance(engine, tick, walk?.(tick));
+      ticks.push({
+        tick,
+        said: said(engine),
+        hits: engine
+          .getDamageHistory()
+          .slice(before)
+          .filter(({ targetId }) => targetId === 'player')
+          .map(({ source }) => source),
+        bounces: engine
+          .getLastTickEvents()
+          .filter((event) => isCoreEvent(event, 'player_forced_move') && event.sequenceId === 1157).length,
+        styles: cue(engine)
+          .flatMap(({ animations }) => animations)
+          .filter(({ actorId }) => actorId === BOSS || actorId === VERZIK_ACTOR_ID)
+          .map(({ clipId }): string => clipId),
+      });
+    }
+    return ticks;
+  };
+  const count = (values: readonly string[], value: string) => values.filter((entry) => entry === value).length;
+  /** Every punishment tick has its line, once, and no line comes without one. */
+  const expectSaidOnlyWhenPunished = (ticks: readonly TickRecord[]) => {
+    for (const { tick, said: lines, hits, bounces } of ticks) {
+      expect(count(lines, MESSAGES.bomb), `urn lines at ${tick}`).toBe(count(hits, 'Verzik urnbomb'));
+      expect(count(lines, MESSAGES.tornado), `tornado lines at ${tick}`).toBe(count(hits, 'Verzik tornado'));
+      expect(count(lines, MESSAGES.bounce), `bounce lines at ${tick}`).toBe(bounces);
+    }
+  };
+  const linesOf = (ticks: readonly TickRecord[]) =>
+    ticks.flatMap(({ tick, said: lines }) => lines.map((line) => [tick, line] as const));
+
+  describe('urnbombs', () => {
+    // Combat-only P2 from (35,26): a purple at t3 lands at +6 and the next urn, at t7, at +2. Both land on t9.
+    const purpleThenUrn = (hp: number, mechanics: Partial<MechanicsConfig> = {}) => {
+      const engine = setup({ start: 'phase-two-combat', tile: [35, 26], roll: () => 0.19, mechanics });
+      const player = engine['worldState'].getPlayer()!;
+      player.vitals.hp = player.stats.hitpoints.current = hp;
+      return engine;
+    };
+
+    it('says nothing when a lethal purple in the same batch leaves the urn unapplied', () => {
+      const engine = purpleThenUrn(10);
+      const ticks = record(engine, 9);
+      expect(ticks.at(-1)!.hits).toEqual(['Verzik purple projectile']);
+      expect(engine['worldState'].getPlayer()!.alive).toBe(false);
+      expect(linesOf(ticks)).toEqual([]);
+      expectSaidOnlyWhenPunished(ticks);
+    });
+
+    it('says it once when a purple and an urn both land', () => {
+      const engine = purpleThenUrn(99, { infiniteHealth: true });
+      const ticks = record(engine, 10);
+      expect(ticks.find(({ tick }) => tick === 9)!.hits).toEqual(['Verzik purple projectile', 'Verzik urnbomb']);
+      expect(linesOf(ticks)).toEqual([[9, MESSAGES.bomb]]);
+      expectSaidOnlyWhenPunished(ticks);
+    });
+
+    it('says it once for a lethal urn', () => {
+      const engine = setup({ start: 'phase-two-combat', tile: [35, 26], roll: () => 0.9 });
+      const player = engine['worldState'].getPlayer()!;
+      player.vitals.hp = player.stats.hitpoints.current = 5;
+      const ticks = record(engine, 5);
+      expect(ticks.at(-1)!.hits).toEqual(['Verzik urnbomb']);
+      expect(engine['worldState'].getPlayer()!.alive).toBe(false);
+      expect(linesOf(ticks)).toEqual([[5, MESSAGES.bomb]]);
+      expectSaidOnlyWhenPunished(ticks);
+    });
+
+    it.each([
+      // Back onto the mark on the impact tick: the pre-move tile is the one beside it.
+      {
+        name: 'stepping onto the mark on impact',
+        walk: (tick: number) => (tick === 4 ? [35, 25] : tick === 5 ? [35, 26] : undefined),
+      },
+      { name: 'standing beside the mark', walk: (tick: number) => (tick === 4 ? [35, 25] : undefined) },
+    ] as const)('says nothing for $name', ({ walk }) => {
+      const engine = setup({
+        start: 'phase-two-combat',
+        tile: [35, 26],
+        roll: () => 0.9,
+        mechanics: { infiniteHealth: true },
+      });
+      const ticks = record(engine, 6, (tick) => walk(tick) as Coordinate | undefined);
+      expect(ticks.flatMap(({ hits }) => hits)).toEqual([]);
+      expect(linesOf(ticks)).toEqual([]);
+    });
+  });
+
+  describe('bounces', () => {
+    it('says it once for a zero-damage bounce', () => {
+      const engine = setup({ start: 'phase-two-combat', tile: [30, 25], roll: () => 0.99 });
+      const ticks = record(engine, 5);
+      expect(engine.getDamageHistory()).toEqual([
+        expect.objectContaining({ tick: 4, source: 'Verzik bounce', effectiveDamage: 0 }),
+      ]);
+      expect(linesOf(ticks)).toEqual([[4, MESSAGES.bounce]]);
+      expectSaidOnlyWhenPunished(ticks);
+    });
+
+    it('says nothing when Verzik dies before her bounce lands', () => {
+      const engine = setup({ start: 'phase-two-combat', tile: [30, 25], roll: () => 0.99 });
+      const ticks = record(engine, 3);
+      expect(ticks.at(-1)!.styles).toEqual(['bounce']);
+      engine.setBossHp(0);
+      ticks.push(...record(engine, 6));
+      expect(ticks.reduce((total, { bounces }) => total + bounces, 0)).toBe(0);
+      expect(linesOf(ticks)).toEqual([]);
+    });
+
+    it.each([
+      'enrage',
+      'phase-three',
+    ] as const)('says nothing when a jump to %s cancels a pending bounce and urn', (phase) => {
+      const engine = setup({ start: 'phase-two-combat', tile: [30, 25], roll: () => 0.99 });
+      const ticks = record(engine, 3);
+      expect(ticks.at(-1)!.styles).toEqual(['bounce']);
+      engine.queueEncounterCommand({ encounter: 'verzik', type: 'jump-to-phase', phase });
+      ticks.push(...record(engine, 6));
+      expect(ticks.reduce((total, { bounces }) => total + bounces, 0)).toBe(0);
+      expect(linesOf(ticks)).toEqual([]);
+    });
+  });
+
+  describe('tornado', () => {
+    const tornadoOnPlayer = (hp: number) => {
+      const engine = setup({ start: 'enrage', tile: [32, 20], roll: () => 0.99 });
+      const world = engine['worldState'];
+      const player = world.getPlayer()!;
+      player.vitals.hp = player.stats.hitpoints.current = hp;
+      // Held off the player until the contact tick.
+      world.getNpc(BOSS)!.combat.nextActionTick = 100;
+      return { engine, tornado: world.getNpc(VERZIK_TORNADO_ID)! };
+    };
+
+    it('says nothing when a lethal yellow in the same batch leaves the tornado unapplied', () => {
+      const { engine, tornado } = tornadoOnPlayer(5);
+      const encounter = engine['encounter'] as VerzikEncounter;
+      const ticks = record(engine, 1);
+      encounter['yellow'] = { tile: [40, 30], impactTick: 2, recoverTick: 23 };
+      tornado.position = [32, 20];
+      // The run ends with the player's death on tick 2.
+      ticks.push(...record(engine, 2));
+      expect(ticks.find(({ tick }) => tick === 2)!.hits).toEqual(['Verzik power blast']);
+      expect(engine['worldState'].getPlayer()!.alive).toBe(false);
+      expect(linesOf(ticks)).toEqual([]);
+      expectSaidOnlyWhenPunished(ticks);
+    });
+
+    it('says it once for contact on the pre-move tile while stepping away', () => {
+      const { engine, tornado } = tornadoOnPlayer(99);
+      const ticks = record(engine, 1);
+      tornado.position = [32, 20];
+      ticks.push(...record(engine, 3, (tick) => (tick === 2 ? [34, 20] : undefined)));
+      expect(engine.getState().playerPosition).toEqual([34, 20]);
+      expect(ticks.find(({ tick }) => tick === 2)!.hits).toEqual(['Verzik tornado']);
+      expect(linesOf(ticks)).toEqual([[2, MESSAGES.tornado]]);
+      expectSaidOnlyWhenPunished(ticks);
+    });
+
+    it('says nothing when the tornado reaches the tile the player has just left', () => {
+      const { engine, tornado } = tornadoOnPlayer(99);
+      const ticks = record(engine, 1);
+      tornado.position = [32, 21];
+      // The tornado steps onto (32,20) on tick 2 as the player runs off it.
+      ticks.push(...record(engine, 4, (tick) => (tick === 2 ? [34, 20] : undefined)));
+      expect(ticks.find(({ tick }) => tick === 2)).toBeDefined();
+      expect(engine.getDamageHistory().filter(({ source }) => source === 'Verzik tornado')).toEqual([]);
+      expect(linesOf(ticks)).toEqual([]);
+    });
+
+    it('speaks only on contact through the spawn, the contacts and the respawns', () => {
+      const engine = setup({ start: 'enrage', tile: [32, 20], mechanics: { infiniteHealth: true }, roll: () => 0.5 });
+      const ticks = record(engine, 60);
+      const contacts = ticks.filter(({ hits }) => hits.includes('Verzik tornado')).map(({ tick }) => tick);
+      expect(contacts.length).toBeGreaterThanOrEqual(2);
+      expect(linesOf(ticks).filter(([, line]) => line === MESSAGES.tornado)).toEqual(
+        contacts.map((tick) => [tick, MESSAGES.tornado]),
+      );
+      expectSaidOnlyWhenPunished(ticks);
+    });
+  });
+
+  describe('Phase 3 melee reach', () => {
+    const windup = CAPTURES.opening.first;
+    const melee = [MESSAGES.meleeTanked, MESSAGES.meleeChanced] as const;
+    const meleeLines = (ticks: readonly TickRecord[]) =>
+      linesOf(ticks).filter(([, line]) => (melee as readonly string[]).includes(line));
+
+    it('never melees a player who started her turn underneath, even when her step leaves them cardinal', () => {
+      // tob-normal-mage-packet-data-1.txt t2603–2604: the player under Verzik at the start of her turn
+      // is left cardinal by her step off, and she casts magic. A 0.25 draw steps her north off (32,23);
+      // every draw after the step is the style roll under test, melee's 1/6 included.
+      for (const styleRoll of [0, 0.05, 0.1, 0.15, 0.3, 0.6, 0.9]) {
+        let boss: NpcActor | undefined;
+        const engine = setup({ tile: [32, 23], roll: () => (boss && boss.position[1] !== 23 ? styleRoll : 0.25) });
+        boss = engine['worldState'].getNpc(BOSS)!;
+        const ticks = record(engine, windup);
+        expect(boss.position, `roll ${styleRoll}`).toEqual([29, 24]);
+        expect(footprintDistance(boss, [32, 23])).toBe(1);
+        expect(ticks.at(-1)!.styles, `roll ${styleRoll}`).toHaveLength(1);
+        expect(ticks.at(-1)!.styles, `roll ${styleRoll}`).not.toContain('melee');
+        expect(meleeLines(ticks), `roll ${styleRoll}`).toEqual([]);
+      }
+    });
+
+    it.each([
+      { tile: [32, 20] as Coordinate, name: 'out of reach with her target on the player' },
+    ])('says nothing $name', ({ tile }) => {
+      for (const roll of [0, 0.1, 0.5, 0.9]) {
+        const engine = setup({ tile, roll: () => roll });
+        expect(engine['worldState'].getNpc(BOSS)!.combat.targetId).toBe('player');
+        const ticks = record(engine, windup);
+        const boss = engine['worldState'].getNpc(BOSS)!;
+        expect(footprintDistance(boss, tile)).toBeGreaterThan(1);
+        expect(ticks.at(-1)!.styles).not.toContain('melee');
+        expect(meleeLines(ticks)).toEqual([]);
+      }
+    });
+
+    it('says nothing when the player is still diagonal after her step', () => {
+      for (const roll of [0, 0.1, 0.9]) {
+        const engine = setup({ tile: [28, 22], roll: () => roll });
+        const boss = engine['worldState'].getNpc(BOSS)!;
+        // Held in place, so the windup finds the player diagonal to her corner.
+        boss.debuffs = { boundUntilTick: 100 };
+        const ticks = record(engine, windup);
+        expect(boss.position).toEqual([29, 23]);
+        expect(chebyshevDistance([28, 22], [29, 23])).toBe(1);
+        expect(footprintDistance(boss, [28, 22])).toBe(2);
+        expect(ticks.at(-1)!.styles).not.toContain('melee');
+        expect(meleeLines(ticks)).toEqual([]);
+      }
+    });
+
+    it.each([
+      [0.1, 'melee', MESSAGES.meleeTanked],
+      [0.9, 'range', MESSAGES.meleeChanced],
+    ] as const)('says it for a cardinal windup with roll %s (%s)', (roll, style, line) => {
+      const engine = setup({ tile: [32, 22], roll: () => roll });
+      const ticks = record(engine, windup);
+      expect(ticks.at(-1)!.styles).toEqual([style]);
+      expect(meleeLines(ticks)).toEqual([[windup, line]]);
+    });
+
+    it('says it once after a diagonal approach ends cardinal', () => {
+      for (const roll of [0.1, 0.9]) {
+        const engine = setup({ tile: [28, 22], roll: () => roll });
+        const ticks = record(engine, windup);
+        const boss = engine['worldState'].getNpc(BOSS)!;
+        expect(footprintDistance(boss, [28, 22]), `roll ${roll}`).toBe(1);
+        expect(meleeLines(ticks)).toEqual([
+          [windup, ticks.at(-1)!.styles.includes('melee') ? MESSAGES.meleeTanked : MESSAGES.meleeChanced],
+        ]);
+      }
+    });
+  });
+
+  describe('webs', () => {
+    const websOn = (tile: Coordinate, landTick = 1) => {
+      const engine = setup({ tile, mechanics: { infiniteHealth: true } });
+      const encounter = engine['encounter'] as VerzikEncounter;
+      engine['worldState'].getNpc(BOSS)!.combat.nextActionTick = 100;
+      encounter['webFlights'] = [{ tile: [32, 20], landTick }];
+      return engine;
+    };
+
+    it('says it once for a player who stays on a landing web', () => {
+      const ticks = record(websOn([32, 20]), 8);
+      expect(linesOf(ticks)).toEqual([[1, MESSAGES.web]]);
+    });
+
+    it('says it once for a player who walks onto an active web', () => {
+      const ticks = record(websOn([33, 20]), 8, (tick) => (tick === 3 ? [32, 20] : undefined));
+      expect(linesOf(ticks)).toEqual([[3, MESSAGES.web]]);
+    });
+
+    it('says nothing for a player who steps off as it lands', () => {
+      const ticks = record(websOn([32, 20]), 8, (tick) => (tick === 1 ? [32, 22] : undefined));
+      expect(linesOf(ticks)).toEqual([]);
+    });
+
+    it('says nothing for a player who runs across it', () => {
+      const engine = websOn([33, 20]);
+      if (!engine['worldState'].getPlayer()!.isRunEnabled) engine.applyAction({ type: 'runToggle' });
+      // One running tick from (33,20) to (31,20) passes over the web on (32,20).
+      const ticks = record(engine, 8, (tick) => (tick === 3 ? [31, 20] : undefined));
+      expect(ticks.find(({ tick }) => tick === 3)).toBeDefined();
+      expect(engine['worldState'].getPlayer()!.position).toEqual([31, 20]);
+      expect(linesOf(ticks)).toEqual([]);
+    });
+  });
+
+  describe('practice jumps', () => {
+    it('clears the player’s line with a jump, and an invalid command leaves it', () => {
+      const engine = setup({ start: 'phase-two-combat', tile: [30, 25], roll: () => 0.99 });
+      const overlay = new UIOverlayRenderer();
+      const showing = () => overlay['overheadTextState'].has('actor:player');
+      const step = (tick: number) => {
+        advance(engine, tick);
+        overlay.update(tick, engine.getLastTickEvents());
+      };
+      for (let tick = 1; tick <= 4; tick++) step(tick);
+      expect(said(engine)).toEqual([MESSAGES.bounce]);
+      expect(showing()).toBe(true);
+      // Neither an unknown phase nor a P3 jump during the transition replaces the fight.
+      expect(
+        engine.executeEncounterCommand({ encounter: 'verzik', type: 'jump-to-phase', phase: 'phase-four' } as never),
+      ).toBe(false);
+      overlay.update(4, engine.getLastTickEvents());
+      expect(showing()).toBe(true);
+      engine.queueEncounterCommand({ encounter: 'verzik', type: 'jump-to-phase', phase: 'enrage' });
+      step(5);
+      expect(engine.getLastTickEvents()).toContainEqual(
+        expect.objectContaining({
+          type: 'overhead_text',
+          anchor: { kind: 'actor', actorId: 'player' },
+          overheadText: '',
+          durationCycles: 0,
+        }),
+      );
+      expect(showing()).toBe(false);
+    });
+  });
+});
 
 describe('Verzik tank timing feedback', () => {
   const exposed: Coordinate = [32, 22];
@@ -609,6 +962,165 @@ describe('Verzik Phase 3', () => {
     expect(engine.getState().npcs).toContainEqual(expect.objectContaining({ id, untargetable: true }));
     advance(engine, despawn);
     expect(engine.getState().npcs.some((actor) => actor.id === id)).toBe(false);
+  });
+
+  // A chasing Nylocas west of the player: it steps at 1, 2 and 3, making cardinal contact on 3.
+  const killNylocas = (spawnAge: number, from: Coordinate, lethal: number) => {
+    const engine = setup({ mechanics: { infiniteHealth: true } });
+    const nylo = nylocas('verzik-nylo-killed', 8381, from, -spawnAge);
+    engine['worldState'].registerNpc(nylo);
+    advance(engine, lethal - 1);
+    queuePlayerHit(engine, nylo, lethal);
+    advance(engine, lethal);
+    expect(nylo.vitals.hp).toBe(0);
+    return { engine, nylo, present: () => engine.getState().npcs.find(({ id }) => id === nylo.id) };
+  };
+  const explosions = (engine: SimulationEngine, id: string) =>
+    cue(engine)
+      .flatMap(({ animations }) => animations)
+      .filter((animation) => animation.actorId === id && animation.clipId === 'explode');
+
+  // Overkill follows the shared hit-queue promotion, unverified for these adds: another accepted hit
+  // after the lethal one processes the death on the kill tick, so the kill tick has no turn.
+  const promotedKill = (nylo: NpcActor) => {
+    const engine = setup({ mechanics: { infiniteHealth: true } });
+    const encounter = engine['encounter'] as VerzikEncounter;
+    const defeats: number[] = [];
+    const onNpcDefeated = encounter.onNpcDefeated.bind(encounter);
+    encounter.onNpcDefeated = (defeat, ctx, ownership) => {
+      if (defeat.npcId === nylo.id) defeats.push(defeat.tick);
+      onNpcDefeated(defeat, ctx, ownership);
+    };
+    engine['worldState'].registerNpc(nylo);
+    return { engine, defeats };
+  };
+  const present = (engine: SimulationEngine, id: string) => engine.getState().npcs.find((npc) => npc.id === id);
+  const playerHitsOn = (engine: SimulationEngine, id: string) =>
+    engine
+      .getDamageHistory()
+      .filter((hit) => hit.targetId === id)
+      .map(({ tick, effectiveDamage }) => [tick, effectiveDamage]);
+
+  it('loses the kill-tick step when a second splat in the same pass promotes a chasing Nylocas’ death', () => {
+    // Walking from tick 1 (age 4), so unpromoted it would step on the kill tick 2 as well.
+    const nylo = nylocas('verzik-nylo-overkill', 8381, [SIDE[0] + 4, SIDE[1]], -3);
+    const { engine, defeats } = promotedKill(nylo);
+    advance(engine, 1);
+    queuePlayerHit(engine, nylo, 2);
+    queuePlayerHit(engine, nylo, 2, 5);
+    advance(engine, 2);
+    expect(nylo.death).toMatchObject({ killTick: 2, processTick: 2, status: 'started' });
+    expect(nylo.position).toEqual([SIDE[0] + 3, SIDE[1]]);
+    expect(nylo.lastStepTick).toBe(1);
+    // max(processTick 2, last step 1 + 2), and removal two ticks into the clip.
+    expect(present(engine, nylo.id)).toMatchObject({ alive: false, deathAnimationTick: 3 });
+    for (let tick = 3; tick < 5; tick++) {
+      advance(engine, tick);
+      expect(present(engine, nylo.id)).toMatchObject({ alive: false, position: [SIDE[0] + 3, SIDE[1]] });
+      expect(explosions(engine, nylo.id)).toEqual([]);
+    }
+    advance(engine, 5);
+    expect(present(engine, nylo.id)).toBeUndefined();
+    advance(engine, 8);
+    expect(playerHitsOn(engine, nylo.id)).toEqual([
+      [2, 25],
+      [2, 0],
+    ]);
+    expect(engine.getDamageHistory().filter(({ source }) => source === 'Verzik Nylocas')).toEqual([]);
+    expect(defeats).toEqual([2]);
+  });
+
+  it('processes a stationary Nylocas’ death on the kill tick while an accepted thrall hit is pending', () => {
+    const nylo = nylocas('verzik-nylo-pending-thrall', 8383, [43, 22], 0);
+    nylo.debuffs = { boundUntilTick: 30 };
+    const { engine, defeats } = promotedKill(nylo);
+    advance(engine, 9);
+    queuePlayerHit(engine, nylo, 10);
+    queueThrallHit(engine, nylo, 11, 7);
+    advance(engine, 10);
+    expect(nylo.death).toMatchObject({ killTick: 10, processTick: 10, status: 'started' });
+    // It never stepped, so the clip starts as its death is processed.
+    expect(nylo.lastStepTick).toBeUndefined();
+    expect(present(engine, nylo.id)).toMatchObject({ alive: false, position: [43, 22], deathAnimationTick: 10 });
+    advance(engine, 11);
+    expect(present(engine, nylo.id)).toMatchObject({ alive: false, position: [43, 22] });
+    expect(explosions(engine, nylo.id)).toEqual([]);
+    advance(engine, 12);
+    expect(present(engine, nylo.id)).toBeUndefined();
+    advance(engine, 15);
+    expect(playerHitsOn(engine, nylo.id)).toEqual([
+      [10, 25],
+      [11, 0],
+    ]);
+    expect(engine.getDamageHistory().filter(({ source }) => source === 'Verzik Nylocas')).toEqual([]);
+    expect(defeats).toEqual([10]);
+  });
+
+  it('plays the ordinary death two ticks after a lethal hit on its last step and removes it two later', () => {
+    const trace = NYLO_DIRECT_KILL;
+    const offset = 2 - trace.lethal;
+    // Walking (age 4 on tick 1) but not yet armed, so it still steps on the lethal tick.
+    const { engine, nylo, present } = killNylocas(3, [SIDE[0] + 4, SIDE[1]], trace.lethal + offset);
+    expect(nylo.lastStepTick).toBe(trace.lastStep + offset);
+    expect(present()).toMatchObject({ alive: false, deathAnimationTick: trace.animation + offset });
+    advance(engine, trace.removal + offset - 1);
+    expect(present()).toMatchObject({ alive: false, position: nylo.position });
+    advance(engine, trace.removal + offset);
+    expect(present()).toBeUndefined();
+    expect(engine.getDamageHistory().filter(({ source }) => source === 'Verzik Nylocas')).toEqual([]);
+  });
+
+  it('dies instead of exploding when killed during its fuse, a tick after its last step', () => {
+    const trace = NYLO_KILL_AFTER_LAST_STEP;
+    const offset = 1 - trace.lastStep;
+    // Armed: its contact step on tick 1 lights the fuse for tick 3.
+    const { engine, nylo, present } = killNylocas(5, [SIDE[0] + 2, SIDE[1]], trace.lethal + offset);
+    expect(nylo.lastStepTick).toBe(trace.lastStep + offset);
+    expect(present()).toMatchObject({ alive: false, deathAnimationTick: trace.animation + offset });
+    for (let tick = trace.lethal + offset + 1; tick < trace.removal + offset; tick++) {
+      advance(engine, tick);
+      expect(explosions(engine, nylo.id)).toEqual([]);
+      expect(present()).toMatchObject({ alive: false });
+    }
+    advance(engine, trace.removal + offset);
+    expect(present()).toBeUndefined();
+    expect(engine.getDamageHistory().filter(({ source }) => source === 'Verzik Nylocas')).toEqual([]);
+  });
+
+  it('would have exploded on the death tick had the fuse run, so the kill is what stops it', () => {
+    // The same Nylocas, unharmed, explodes beside the player two ticks after its contact step.
+    const engine = setup({ mechanics: { infiniteHealth: true } });
+    const nylo = nylocas('verzik-nylo-armed', 8381, [SIDE[0] + 2, SIDE[1]], -5);
+    engine['worldState'].registerNpc(nylo);
+    advance(engine, 1);
+    expect(nylo.lastStepTick).toBe(1);
+    advance(engine, 3);
+    expect(explosions(engine, nylo.id)).toHaveLength(1);
+  });
+
+  it('does not explode when the lethal hit lands on its explosion tick', () => {
+    // Armed by its contact step on tick 1, due to explode on 3, and killed on 3.
+    const { engine, nylo, present } = killNylocas(5, [SIDE[0] + 2, SIDE[1]], 3);
+    expect(nylo.lastStepTick).toBe(1);
+    expect(explosions(engine, nylo.id)).toEqual([]);
+    expect(present()).toMatchObject({ alive: false, deathAnimationTick: 4 });
+    advance(engine, 5);
+    expect(present()).toMatchObject({ alive: false });
+    advance(engine, 6);
+    expect(present()).toBeUndefined();
+    expect(engine.getDamageHistory().filter(({ source }) => source === 'Verzik Nylocas')).toEqual([]);
+  });
+
+  it.each([
+    [8381, 8005],
+    [8382, 7998],
+    [8383, 7991],
+  ])('gives Nylocas %i its ordinary death clip %i, held until the encounter removes it', (npcTypeId, deathSeqId) => {
+    expect(VERZIK_NYLOCAS.find((variant) => variant.npcTypeId === npcTypeId)?.deathSeqId).toBe(deathSeqId);
+    expect(VERZIK_RENDER_CONFIG.preloadNpcTypes?.find((type) => type.npcTypeId === npcTypeId)).toMatchObject({
+      deathSeqId,
+      holdDeathUntilRemoved: true,
+    });
   });
 
   it('explodes after a timeout when bound out of reach', () => {
@@ -1779,7 +2291,7 @@ describe('Verzik Phase 2 combat', () => {
     expect(cue(engine)[0]?.projectiles[0].spotAnimId).toBe(1586);
   });
 
-  it('offers playable starts and opens the P2 route with the throne departure', () => {
+  it('offers playable starts and opens the plain route on P2 with the throne departure', () => {
     expect(VERZIK_CONTROLS.mechanicsToggles).toEqual([
       expect.objectContaining({
         choices: [
@@ -1789,10 +2301,12 @@ describe('Verzik Phase 2 combat', () => {
         ],
       }),
     ]);
+    expect(VERZIK_CONTROLS.defaultMechanicsConfig).toEqual({ [VERZIK_START_KEY]: 'phase-two-entry' });
     const query = VERZIK_CONTROLS.routeQuery;
-    const mechanics = query?.read(new URLSearchParams('phase=phase-two-entry'));
+    const mechanics = query?.read(new URLSearchParams(''));
     expect(mechanics).toEqual({ [VERZIK_START_KEY]: 'phase-two-entry' });
-    expect(query?.write(mechanics!)).toBe('phase=phase-two-entry');
+    expect(query?.read(new URLSearchParams('phase=phase-two-entry'))).toEqual(mechanics);
+    expect(query?.write(mechanics!)).toBe('');
 
     const engine = new SimulationEngine({
       encounter: new VerzikEncounter(),
@@ -1818,6 +2332,9 @@ describe('Verzik Phase 2 combat', () => {
       encounterCountsDownFightStart('verzik', { [VERZIK_START_KEY]: start }, origin);
     expect(countsDown('phase-two-entry', 'entry')).toBe(true);
     expect(countsDown('phase-two-entry', 'restart')).toBe(false);
+    // The default start is the Phase 2 entry.
+    expect(encounterCountsDownFightStart('verzik', {}, 'entry')).toBe(true);
+    expect(encounterCountsDownFightStart('verzik', {}, 'restart')).toBe(false);
     expect(countsDown('phase-three', 'restart')).toBe(true);
     expect(countsDown('enrage', 'restart')).toBe(true);
   });
@@ -1826,6 +2343,10 @@ describe('Verzik Phase 2 combat', () => {
     const mechanics = { [VERZIK_START_KEY]: 'phase-two-entry' };
     const fresh = new SimulationEngine({ encounter: new VerzikEncounter(), mechanics, enableIntro: false });
     expect(fresh.getState()).toMatchObject({ playerPosition: [35, 26], playerFacingAngle: 512 });
+    // A run without a saved start opens the same entry.
+    const unset = new SimulationEngine({ encounter: new VerzikEncounter(), enableIntro: false });
+    expect(unset.getState()).toMatchObject({ playerPosition: [35, 26], playerFacingAngle: 512 });
+    expect(unset.getState().npcs).toEqual(fresh.getState().npcs);
 
     const edited = setup();
     edited.setMechanicsConfig(mechanics);
@@ -3228,6 +3749,26 @@ describe('Verzik adds committed to their exit', () => {
     advance(engine, 28);
     expect(world.getNpc(exploding.id)).toBeNull();
   });
+
+  it('lets a Nylocas already dying finish its death clip through Verzik’s death', () => {
+    const engine = setup({ mechanics: { infiniteHealth: true } });
+    const world = engine['worldState'];
+    // Standing still (bound), so its clip starts the tick after the kill and it leaves two later.
+    const dying = nylocas('verzik-nylo-dying', 8382, [43, 22], 0);
+    dying.debuffs = { boundUntilTick: 30 };
+    world.registerNpc(dying);
+    advance(engine, 9);
+    queuePlayerHit(engine, dying, 10);
+    advance(engine, 10);
+    expect(dying.deathAnimationTick).toBe(11);
+    engine.setBossHp(0);
+    advance(engine, 11);
+    expect(world.getNpc(dying.id)).toBe(dying);
+    advance(engine, 12);
+    expect(world.getNpc(dying.id)).toBe(dying);
+    advance(engine, 13);
+    expect(world.getNpc(dying.id)).toBeNull();
+  });
 });
 
 describe('Verzik yellow messages', () => {
@@ -3543,12 +4084,22 @@ describe('Verzik game messages', () => {
       { tile: third, landTick: 9 },
     ];
     const said: [tick: number, count: number][] = [];
+    const binds: number[] = [];
+    const stuck: number[] = [];
     const walk = (tick: number) => (tick < 14 ? undefined : tick < 19 ? second : third);
     for (let tick = 1; tick <= 23; tick++) {
+      const boundBefore = encounter['boundWeb'];
       advance(engine, tick, walk(tick));
       const count = messages(engine, text);
       if (count > 0) said.push([tick, count]);
+      if (encounter['boundWeb'] !== null && encounter['boundWeb'] !== boundBefore) binds.push(tick);
+      for (const event of engine.getLastTickEvents()) {
+        if (isCoreEvent(event, 'overhead_text') && event.overheadText === 'I was stuck in a web!') stuck.push(tick);
+      }
     }
+    // The boots stop the snaps, not the binds: the tracker speaks once for each bind.
+    expect(binds.length).toBeGreaterThan(1);
+    expect(stuck).toEqual(binds);
     const snaps = engine.getDamageHistory().filter(({ source }) => source === 'Verzik webs');
     // The first and third webs' snaps are blocked, eight ticks apart; the second one's lands.
     expect(snaps.map(({ tick }) => tick)).toEqual([19]);

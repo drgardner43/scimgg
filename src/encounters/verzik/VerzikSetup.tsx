@@ -11,7 +11,7 @@ const START_CHOICES = VERZIK_CONTROLS.mechanicsToggles.find(({ key }) => key ===
 
 /**
  * The rail's choice for the start the run will take: the test-only P2 combat start reads as P2, and
- * an unknown saved value runs as P3 (`readVerzikStart`) rather than the first choice.
+ * an unknown saved value as the default it runs as, P2 (`readVerzikStart`).
  */
 function startChoice(config: MechanicsConfig): string {
   const start = readVerzikStart(config[VERZIK_START_KEY]);

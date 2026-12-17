@@ -9,8 +9,9 @@ import { beginAddExit, createVerzikNpc, footprintDistance, stepToTile, VERZIK_NY
 
 /**
  * Verzik's combat Nylocas (Ischyros, Toxobolos, Hagios): they chase the player, light a fuse on
- * contact or explode on a timeout, and leave three ticks after the blast. When to summon one, which
- * variant, and what happens to survivors at a phase boundary stay with the encounter.
+ * contact or explode on a timeout, and leave three ticks after the blast. One killed first dies
+ * instead, and leaves two ticks into its death clip. When to summon one, which variant, and what
+ * happens to survivors at a phase boundary stay with the encounter.
  */
 
 // 57 of 59 captured adds take their first step at +3. H:t406–410 has two at +4.
@@ -27,6 +28,14 @@ const REMOVAL_AFTER_EXPLOSION = 3;
 // Use the three-player bands through two tiles (C:t145, D:t49, N:t55)
 // pending solo hits at those distances. S5:t330 and H5:t351 give 7 at three tiles.
 const EXPLOSION_DAMAGE_BY_DISTANCE = [56, 40, 24, 7];
+// A direct kill is a queued death: its clip starts at max(processTick, last step + 2), not the shared
+// three-tick floor, and it is removed two ticks into the clip. An ordinary kill processes at the
+// lethal tick + 1, keeping its kill-tick step: G:t121–125, the Hard Mode melee kill at
+// tob-hmt-5-packet-data-1(no-maiden).txt t7229–7233 and magic kills at tob-hmt-5-packet-data-2.txt
+// t9170–9174 and t9251–9255. An overkill the hit queue promotes processes on the kill tick and loses
+// that step; that follows the shared engine rule and is unverified for these adds.
+const DEATH_ANIMATION_AFTER_STEP_TICKS = 2;
+const REMOVAL_AFTER_DEATH_ANIMATION = 2;
 const NO_DAMAGE: EncounterTickResult = { environmentalDamages: [] };
 
 interface VerzikNylocasState {
@@ -35,7 +44,11 @@ interface VerzikNylocasState {
 }
 type VerzikNylocasActor = DefinedNpcActor<VerzikNylocasState>;
 
-export const verzikNylocasDefinition = createNpcDefinition<VerzikNylocasState, undefined>({ id: 'verzik-nylocas' });
+export const verzikNylocasDefinition = createNpcDefinition<VerzikNylocasState, undefined>({
+  id: 'verzik-nylocas',
+  deathPolicy: 'queued',
+  deathAnimationAfterStepTicks: DEATH_ANIMATION_AFTER_STEP_TICKS,
+});
 
 export function isVerzikNylocas(npc: NpcActor): npc is VerzikNylocasActor {
   return verzikNylocasDefinition.isActor(npc);
@@ -73,7 +86,16 @@ export function createVerzikNylocas(input: {
 
 /** Whether its explosion has started by `tick`: it plays out to its removal whatever else happens. */
 export function isVerzikNylocasExploding(actor: VerzikNylocasActor, tick: number): boolean {
-  return actor.state.explodesAt !== null && actor.state.explodesAt <= tick;
+  return actor.alive && actor.state.explodesAt !== null && actor.state.explodesAt <= tick;
+}
+
+/** Whether one killed directly is due to leave: two ticks into its death clip (`removeNpcIfDue`). */
+export function isVerzikNylocasRemovalDue(actor: VerzikNylocasActor, tick: number): boolean {
+  return (
+    !actor.alive &&
+    actor.deathAnimationTick !== undefined &&
+    tick >= actor.deathAnimationTick + REMOVAL_AFTER_DEATH_ANIMATION
+  );
 }
 
 /** Its step toward the player's pre-move tile, until the fuse is lit. */
@@ -95,8 +117,12 @@ export function moveVerzikNylocas(
   return step.length > 0 ? step : stepToTile(actor, playerPos, findNpcMeleeRoute);
 }
 
-/** Its turn: the removal after a blast, the fuse, then the blast itself. */
+/**
+ * Its turn: the removal after a blast, the fuse, then the blast itself. One killed before its blast
+ * never explodes: the turn its kill leaves it (a step, if it was still chasing) lights no fuse.
+ */
 export function advanceVerzikNylocas(actor: VerzikNylocasActor, ctx: EncounterContext): EncounterTickResult {
+  if (!actor.alive) return NO_DAMAGE;
   const age = ctx.tick - (actor.spawnTick ?? 0);
   if (age < APPROACH_DELAY) return NO_DAMAGE;
   const { state } = actor;

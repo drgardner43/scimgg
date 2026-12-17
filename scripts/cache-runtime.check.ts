@@ -371,7 +371,8 @@ async function openEncounter(
     attackStylePerCategory: {},
   });
   const state = engine.getState();
-  const camera = encounterDefaultCamera(kind, options.mechanics);
+  // The run's own setup, encounter defaults included, as Grid reads it at scene entry.
+  const camera = encounterDefaultCamera(kind, state.mechanicsConfig);
   const projection = createProjection3D(VIEWPORT, {
     pitch: camera.pitch,
     yaw: camera.yaw,
@@ -1439,6 +1440,14 @@ const QUIET_FOR_COMMANDS: Readonly<Record<string, Partial<MechanicsConfig>>> = {
 /** The retired kind whose entry an encounter's dynamics start from: the Inferno's boss is on Zuk's wave. */
 const DYNAMICS_ENTRY_KIND: Readonly<Record<string, string>> = { inferno: 'zuk' };
 
+/**
+ * The start an encounter's ordinary fight and boss death run from, where it is not the default:
+ * Verzik's default is the Phase 2 entry, which has its own scenario, so the fight is Phase 3's.
+ */
+const DYNAMICS_START: Readonly<Record<string, Partial<MechanicsConfig>>> = {
+  verzik: { [VERZIK_START_KEY]: 'phase-three' },
+};
+
 async function openArmed(kind: string, options: EncounterOptions = {}): Promise<EncounterSession> {
   const preset = Object.values(EQUIPMENT_PRESETS[kind] ?? {}).find((entry) => entry.equipment.weapon !== undefined);
   return openEncounter(
@@ -1657,7 +1666,9 @@ async function runEncounterDynamics(): Promise<void> {
     if (!ENCOUNTER_DYNAMIC_COVERAGE[kind]?.includes(`${kind} fight`)) continue;
     const entry = need(resolveEncounterEntry(DYNAMICS_ENTRY_KIND[kind] ?? kind), `entry for ${kind}`);
     if (entry.kind !== kind) throw new Error(`[cache-runtime] ${kind} dynamics enter ${entry.kind}`);
-    const session = await openArmed(kind, { mechanics: { ...fightMechanicsFor(kind), ...entry.mechanics } });
+    const session = await openArmed(kind, {
+      mechanics: { ...fightMechanicsFor(kind), ...entry.mechanics, ...DYNAMICS_START[kind] },
+    });
     const { engine } = session;
 
     await runner.run('encounter dynamics', `${kind} fight`, (scenario) => {

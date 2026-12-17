@@ -224,6 +224,9 @@ const COLOSSEUM_WAVES_CAMERA: EncounterCameraConfig = { yaw: 270, pitch: INFERNO
 /** The view an encounter opens on when it declares no camera of its own. */
 export const FALLBACK_ENCOUNTER_CAMERA: EncounterCameraConfig = { yaw: 180, pitch: DEFAULT_ORBIT_PITCH };
 
+/** Verzik's room view, for every start that opens in the fight. */
+const VERZIK_FIGHT_CAMERA: EncounterCameraConfig = { yaw: 0, pitch: -54, zoom: 235 };
+
 /**
  * Event audio dispatches through the displayed encounter's rules, then the engine's own core rules
  * (`eventAudioRulesFor`), so one encounter's rules never answer another's events.
@@ -479,8 +482,13 @@ export const ENCOUNTER_PRESENTATION_MODULES: readonly EncounterPresentationModul
   {
     kind: 'verzik',
     sceneBuilder: createVerzikSceneBuilder,
-    defaultCamera: { yaw: 0, pitch: -54, zoom: 235 },
-    setupCameras: [{ mechanics: { verzikStart: 'phase-two-entry' }, camera: { yaw: 0, pitch: -38, zoom: 160 } }],
+    // The throne view for the Phase 2 entry, which is also what an unset or unknown start runs as
+    // (`readVerzikStart`); the room view for every start that opens in the fight.
+    defaultCamera: { yaw: 0, pitch: -38, zoom: 160 },
+    setupCameras: (['phase-three', 'enrage', 'phase-two-combat'] as const).map((verzikStart) => ({
+      mechanics: { verzikStart },
+      camera: VERZIK_FIGHT_CAMERA,
+    })),
     audioRules: verzikAudioRules,
     presentation: {
       title: 'Verzik Vitur',

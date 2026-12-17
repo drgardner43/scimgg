@@ -1,5 +1,5 @@
 import { PLAYER_ACTOR_ID } from '../../core/combat/CombatSystem';
-import type { TickEvents } from '../../core/events/TickEvents';
+import type { EmittableGameEvent, TickEvents } from '../../core/events/TickEvents';
 
 // The overhead lines are the ToB Mistake Tracker plugin's, verbatim: QuestingPet/TobMistakeTracker
 // (BSD-2-Clause, Copyright (c) 2021, Questing Pet), TobMistake.java lines 25–32 at 8db1f59e.
@@ -21,4 +21,17 @@ export function emitVerzikMistake(events: TickEvents, mistake: keyof typeof MIST
     overheadTextPlugin: 'tobMistakes',
     durationCycles: 90,
   });
+}
+
+/**
+ * Clears the player's overhead: a practice jump replaces the fight a line was about. An empty text
+ * with no duration is the overlay's clear.
+ */
+export function clearVerzikMistake(): EmittableGameEvent {
+  return {
+    type: 'overhead_text',
+    anchor: { kind: 'actor', actorId: PLAYER_ACTOR_ID },
+    overheadText: '',
+    durationCycles: 0,
+  };
 }

@@ -485,7 +485,25 @@ players and can explode. The boss article gives 63 for those explosions and the 
 gives 46 and lists the common adds at 25 HP. G:t121 records a single direct hit of 21
 on an Ischyros with a full health bar and four players present. It reaches zero on that
 tick, starts ordinary death sequence 8005 at t123, and is removed at t125. The sim uses
-the guide's 25 HP for solo, with generic removal for direct kills. Red absorption heals Verzik by the surviving adds' remaining HP.
+the guide's 25 HP for solo. Hard Mode's eight direct kills follow the same timing: the death clip
+starts two ticks after the last step, never sooner than the tick after the lethal hit, and removal is
+two ticks into the clip, with no explosion. A kill on the last step keeps that step
+(tob-hmt-5-packet-data-1(no-maiden).txt, melee 8005, step and hit t7229, clip t7231, removal t7233),
+and a kill during the fuse dies instead of exploding (tob-hmt-5-packet-data-2.txt, magic 7991, last
+step t9251, hit t9252, clip t9253, removal t9255; also t9170–9174). Ranged 7998 is seen only on a
+Hard Mode dismissal at Verzik's death (tob-hmt-5-packet-data-1(no-maiden).txt, t7405, removal t7407),
+so its use for a kill is inferred.
+
+The simulator gives a directly killed add the engine's queued death with a two-tick movement floor:
+its death is processed at `processTick`, the clip (melee 8005, magic 7991, ranged 7998) starts at
+max(`processTick`, last step + 2), and Verzik removes it at the clip + 2. It never explodes. An
+ordinary kill processes at the lethal tick + 1, so the add keeps its turn on the kill tick, a step
+included, and this reproduces every capture above. A lethal hit followed in the same pass by another
+accepted splat, or with another accepted hit still queued, follows the engine's shared hit-queue
+promotion: the death is processed on the kill tick, the add loses that tick's step, and the clip can
+start a tick earlier. That overkill case is unverified for these adds. The captures also have no kill
+long after the Nylocas stopped moving, where the rule starts the clip at `processTick`, an assumption
+([open questions](./verzik-open-questions.md)). Red absorption heals Verzik by the surviving adds' remaining HP.
 [Verzik mechanics](https://oldschool.runescape.wiki/w/Verzik_Vitur#Mechanics) · [Phase 2 strategy](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Verzik_Vitur_-_phase_2)
 
 During the red summon, incoming hits can heal Verzik. C:t232 records three scythe splats
@@ -632,6 +650,14 @@ The solo sim shows “was I lucky” above the tank when a basic windup finds th
 adjacent. This reports exposure at the melee selection check. A step underneath on the
 windup tick is late because the player's movement follows that check.
 
+A tank who was underneath Verzik when her turn started is never eligible for melee, even when
+her step off leaves them cardinal; she still casts a projectile. This is a simulator policy that
+follows the engine's rule for every NPC, which refuses an attack from a turn that started with the
+footprints overlapping. No capture settles it either way. tob-normal-mage-packet-data-1.txt
+t2603–2604 shows this geometry with a magic attack, which one draw cannot separate from a
+melee chance. A diagonal tank she ends cardinal (E:t487, H:t318) and a cardinal tank who steps
+under on the windup tick remain eligible, and the tracker speaks for exactly the eligible windups.
+
 In B:t225, Verzik switches to another player while her previous target is beneath her.
 In C:t536, the previous target is outside the footprint when she switches. The exact
 group selection rule remains open. The solo model targets its one player.
@@ -667,7 +693,9 @@ The damage is dealt when the explosion sequence starts, and the actor despawns t
 Like a transferring Athanatos, an exploding add takes a hit still in flight as 0 and is not killed
 by it, and its burn and poison end as it commits (simulator choice). Verzik's death does not cut the clip short: in `verzik-normal.txt`
 Nylocas #44697 explodes at t2786, Verzik dies at t2788 and the add is removed at t2789. The solo
-model keeps an add that is already exploding to its usual +3 and removes the others with her.
+model keeps an add that is already exploding to its usual +3. An add already dying from a direct
+kill also finishes its ordinary death clip (simulator choice). Chasing adds, and adds whose fuse has
+not yet reached its explosion, are removed with her.
 The three explosion sequences last 60 client cycles in cache 2772, with a one-frame loop tail.
 The renderer uses that tail to hold the final pose until despawn. The poison and absorption
 exits for Athanatos and Matomenos use the same one-frame tail.
@@ -1243,10 +1271,10 @@ remain unresolved at the resolution of the public export. [Blert HP table, MIT, 
 
 ## Simulator checkpoints
 
-A direct `/verzik` link without a phase opens on solo Normal Mode Phase 3 at 2,625 HP,
-regardless of the previously saved start. Links can select `?phase=phase-two-entry` or
-`?phase=enrage` explicitly. **Enrage** opens at 525 HP with its tornado on a fixed tile, (32,23),
-three tiles north of the default player tile, and the first basic at +5. The fixed tile keeps the
+A direct `/verzik` link without a phase opens on **P2**, regardless of the previously saved start.
+Links can select `?phase=phase-three` or `?phase=enrage` explicitly. **P3** opens on solo Normal
+Mode Phase 3 at 2,625 HP. **Enrage** opens at 525 HP with its tornado on a fixed tile, (32,23),
+three tiles north of the Phase 3 player tile, and the first basic at +5. The fixed tile keeps the
 opening independent of collision, which the run's opening actors are built before. An in-fight jump
 to Enrage samples the tornado relative to the player's current tile. **P2** opens with the throne departure
 and pillar collapse, then starts the flying form at 2,625 HP with four-tick slots and continues into
@@ -1272,7 +1300,10 @@ wears Radiant oathplate and carries a locator orb for the green ball.
 
 The **ToB Mistake Tracker** is on by default and appears in Plugins only at Verzik Vitur.
 It shows messages above the player for bounces, cabbage hits, melee mistakes, web binds
-and tornado contact.
+and tornado contact, each from the branch that applies the punishment: the bounce with its
+knockback, a cabbage or tornado line only for a hit actually applied (not one a death earlier in
+the same tick discarded), a web line with its bind, and a melee line for an eligible windup,
+whichever style she rolled. A practice jump clears the player's line with the fight it was about.
 
 No capture isolates a thrall's hits on Verzik or her adds. The simulator assumes they follow the
 same target rules as the player's: they heal Verzik during the Reds absorption, deal a fifth to

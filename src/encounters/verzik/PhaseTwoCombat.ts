@@ -66,6 +66,7 @@ const RED_DEATH_RETENTION = 2;
 const RED_HP = 150;
 const RED_WANDER_RADIUS = 3;
 const BLOOD_SOURCE = 'Verzik blood spell';
+const URNBOMB_SOURCE = 'Verzik urnbomb';
 const PURPLE_ID = 'verzik-athanatos';
 // Normal-mode Athanatos has 180 HP before team scaling. Use the three-player
 // 75% scale for solo, as for Verzik. See the facts spec's Athanatos health section.
@@ -234,6 +235,7 @@ export class PhaseTwoCombat {
   private stunUntil = 0;
   private bloodHealing = 0;
   private hazards: Hazard[] = [];
+  private ateUrnbomb = false;
 
   get redsStarted(): boolean {
     return this.nextRed !== null;
@@ -261,6 +263,7 @@ export class PhaseTwoCombat {
     this.stunUntil = 0;
     this.bloodHealing = 0;
     this.hazards = [];
+    this.ateUrnbomb = false;
   }
 
   resolveTargetHit(hit: TargetHitParams, ctx: EncounterEngineContext): TargetHitResolution | undefined {
@@ -552,10 +555,9 @@ export class PhaseTwoCombat {
           // All 910 impacts play at the marked tile even if the player dodges.
           ctx.tickEvents.emit({ type: VERZIK_IMPACT_AUDIO_EVENT, impact: 'urnbomb', position: hit.tile });
           if (chebyshevDistance(hit.tile, ctx.playerPos) === 0) {
-            emitVerzikMistake(ctx.tickEvents, 'bomb');
             // A finite model consistent with the isolated 15–25 protected hits, including B:t62.
             result.push({
-              source: 'Verzik urnbomb',
+              source: URNBOMB_SOURCE,
               attackType: 'range',
               baseDamage: [30, 50],
               prayerReduction: { type: 'reduce', value: 0.5 },
@@ -564,9 +566,8 @@ export class PhaseTwoCombat {
           break;
         case 'bounce': {
           const boss = ctx.world.getNpc(VERZIK_ACTOR_ID);
-          if (!boss?.alive) break;
+          if (!boss?.alive || !ctx.world.getPlayer()?.alive) break;
           this.knockBack(hit.tile, boss.facing, ctx);
-          emitVerzikMistake(ctx.tickEvents, 'bounce');
           result.push({
             source: 'Verzik bounce',
             attackType: 'melee',
@@ -646,6 +647,8 @@ export class PhaseTwoCombat {
   }
 
   onPlayerDamage(source: string, baseDamage: number, prayedCorrectly: boolean | null): void {
+    // The urn's line goes with an applied hit, lethal or not, never one a death earlier in the batch discarded.
+    if (source === URNBOMB_SOURCE) this.ateUrnbomb = true;
     if (source !== BLOOD_SOURCE) return;
     // Mod Ash, 2020-07-20, via the Wiki strategy guide. The heal uses half the
     // prayer-adjusted roll even though protection blocks the player's entire hit.
@@ -653,6 +656,9 @@ export class PhaseTwoCombat {
   }
 
   prepareNpcBand(ctx: EncounterContext): void {
+    // Right after this tick's hazard batch.
+    if (this.ateUrnbomb) emitVerzikMistake(ctx.tickEvents, 'bomb');
+    this.ateUrnbomb = false;
     // E:t132 drops below the red threshold during the bounce turn. The first
     // Matomenos windup is the next slot at t136, as in the other first summons.
     const boss = ctx.world.getNpc(VERZIK_ACTOR_ID);
@@ -789,6 +795,7 @@ export class PhaseTwoCombat {
     else if (offsetX > 0) targetFacing = 1536;
     else if (offsetX < 0) targetFacing = 512;
     ctx.forceMovePlayer(position, { sequenceId: VERZIK_BOUNCE_PLAYER_SEQ_ID });
+    emitVerzikMistake(ctx.tickEvents, 'bounce');
     const player = ctx.world.getPlayer();
     if (player) player.facing = targetFacing;
     // A:t61/63 ate during recovery. H:t101/106 attacks a red Nylocas at +5.

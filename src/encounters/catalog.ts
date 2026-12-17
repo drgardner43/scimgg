@@ -156,7 +156,11 @@ export const ENCOUNTER_CATALOG: readonly EncounterCatalogEntry[] = [
   // 12: The Enrage opening tornado has a fixed tile; Nylocas close to melee contact at the room's edges;
   //     a defeat from before a phase jump is ignored; thrall hits follow Verzik's target rules;
   //     Athanatos is poisoned by any accurate hit of an attack and regenerates only on its own cycle.
-  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 12 },
+  // 13: A common Nylocas killed directly never explodes: its death clip starts at max(death processing,
+  //     last step + 2) and it is removed two ticks into the clip. An ordinary kill keeps its kill-tick
+  //     step; an overkill promoted by the hit queue loses it. Phase 3 has no melee option for a turn
+  //     that started with the player underneath, even when her step leaves them cardinal.
+  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 13 },
 ];
 
 const ENTRY_BY_KIND: ReadonlyMap<string, EncounterCatalogEntry> = new Map(

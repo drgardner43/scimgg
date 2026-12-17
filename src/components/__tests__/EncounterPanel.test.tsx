@@ -1392,8 +1392,8 @@ describe('EncounterPanel Verzik start', () => {
     ['phase-two-entry', 'P2'],
     ['phase-three', 'P3'],
     ['enrage', 'Enrage'],
-    // An unknown saved value runs as P3 (readVerzikStart), so the card says P3 too.
-    ['phase-four', 'P3'],
+    // An unknown saved value runs as the default P2 (readVerzikStart), so the card says P2 too.
+    ['phase-four', 'P2'],
   ])('confirms the %s start as %s in the rail and the footer', (start, label) => {
     render(
       <EncounterPanel

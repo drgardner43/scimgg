@@ -101,10 +101,13 @@ export const VERZIK_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
       deathSeqId: VERZIK_MATOMENOS_ABSORB_SEQ_ID,
       deathDurationMs: 1200,
     },
-    ...VERZIK_NYLOCAS.map(({ npcTypeId, explodeSeqId }) => ({
+    ...VERZIK_NYLOCAS.map(({ npcTypeId, explodeSeqId, deathSeqId }) => ({
       npcTypeId,
       attackClips: { explode: explodeSeqId },
       loopingAttackClips: ['explode'],
+      // A direct kill's clip, held until the encounter removes it two ticks in.
+      deathSeqId,
+      holdDeathUntilRemoved: true,
     })),
   ],
   spotAnimIds: [...VERZIK_FIGHT_SPOT_ANIM_IDS],

@@ -160,6 +160,15 @@ export const NYLO_FUSE_CAPTURE = {
   position: [36, 29],
 } as const;
 
+// G, 20261207-193926-Verzik-Vitur_6.jsonl, t121–125. A single hit kills an Ischyros on its last
+// step; ordinary death 8005 starts two ticks later and the NPC is removed two ticks after that.
+export const NYLO_DIRECT_KILL = { lastStep: 121, lethal: 121, animation: 123, removal: 125 } as const;
+
+// tob-hmt-5-packet-data-2.txt (Hard Mode), t9251–9255, magic Nylocas index 37744. It takes its last
+// step at t9251 and the lethal hit at t9252; magic death 7991 starts at t9253, with no explosion, and
+// it is removed at t9255.
+export const NYLO_KILL_AFTER_LAST_STEP = { lastStep: 9251, lethal: 9252, animation: 9253, removal: 9255 } as const;
+
 // N:t53–55. A 2×2 Nylocas starts its fuse beside a player before they
 // move north. The player is two tiles from its footprint when it hits for 24.
 export const NYLO_TWO_TILE_HIT = {

@@ -581,6 +581,25 @@ describe('encounter registration invariants', () => {
     expect(encounterDefaultCamera(jads.encounter.kind, jads.mechanicsConfig)).toMatchObject({ yaw: 180, zoom: 220 });
   });
 
+  it('opens a real Verzik run on the view of its start, from the snapshot Grid reads at scene entry', () => {
+    const run = (mechanics: Partial<MechanicsConfig>) =>
+      new SimulationEngine({ encounter: encounterRegistry.create('verzik'), mechanics }).getState();
+    const throneView = { yaw: 0, pitch: -38, zoom: 160 };
+    const phaseThreeView = { yaw: 0, pitch: -54, zoom: 235 };
+    // The default start is the Phase 2 entry, so a run with no setup opens on the throne's view too.
+    const untouched = run({});
+    expect(encounterDefaultCamera(untouched.encounter.kind, untouched.mechanicsConfig)).toEqual(throneView);
+    const entry = run({ verzikStart: 'phase-two-entry' });
+    expect(encounterDefaultCamera(entry.encounter.kind, entry.mechanicsConfig)).toEqual(throneView);
+    for (const verzikStart of ['phase-three', 'enrage', 'phase-two-combat']) {
+      const state = run({ verzikStart });
+      expect(encounterDefaultCamera(state.encounter.kind, state.mechanicsConfig), verzikStart).toEqual(phaseThreeView);
+    }
+    // An unknown saved start runs as the entry, so its raw mechanics open on the throne's view too.
+    expect(encounterDefaultCamera('verzik', { verzikStart: 'phase-four' })).toEqual(throneView);
+    expect(encounterDefaultCamera('verzik')).toEqual(throneView);
+  });
+
   it('offers every playable encounter a wiki page, and every stated contract its terms', () => {
     // A missing wikiUrl is silent: the panel simply renders no link, so the invariant is
     // asserted here rather than discovered when a player looks for the page and finds nothing.
