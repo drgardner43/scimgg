@@ -392,7 +392,7 @@ function drawFrame(session: EncounterSession, interpolatedTick: number): RenderQ
     {
       simulationState: state,
       events: session.events,
-      options: session.kind === 'verzik' ? { ...OPTIONS_3D, overheadTextPlugins: ['verzikMistakes'] } : OPTIONS_3D,
+      options: session.kind === 'verzik' ? { ...OPTIONS_3D, overheadTextPlugins: ['tobMistakes'] } : OPTIONS_3D,
       interaction: { hoveredTile: null, targetTile: null },
       interpolatedTick,
       frameDeltaMs: TICK_MS / FRAMES_PER_TICK,

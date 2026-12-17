@@ -202,7 +202,7 @@ describe('Verzik tank timing feedback', () => {
       expect.objectContaining({
         anchor: { kind: 'actor', actorId: 'player' },
         overheadText,
-        overheadTextPlugin: 'verzikMistakes',
+        overheadTextPlugin: 'tobMistakes',
       }),
     ]);
   });
@@ -929,7 +929,7 @@ describe('Verzik Phase 3', () => {
     advance(engine, enter - land + 1, [...tile]);
     expect(engine.getState().playerPosition).toEqual(tile);
     expect(engine.getLastTickEvents()).toContainEqual(
-      expect.objectContaining({ overheadText: 'I was stuck in a web!', overheadTextPlugin: 'verzikMistakes' }),
+      expect.objectContaining({ overheadText: 'I was stuck in a web!', overheadTextPlugin: 'tobMistakes' }),
     );
     advance(engine, snap - land + 1);
     expect(engine.getDamageHistory()).toContainEqual(
@@ -1572,7 +1572,7 @@ describe('Verzik Phase 3', () => {
     const contact = contactTick();
     expect(contact).toBeDefined();
     expect(engine.getLastTickEvents()).toContainEqual(
-      expect.objectContaining({ overheadText: "I'm healing Verzik!", overheadTextPlugin: 'verzikMistakes' }),
+      expect.objectContaining({ overheadText: "I'm healing Verzik!", overheadTextPlugin: 'tobMistakes' }),
     );
     expect(cue(engine).flatMap(({ graphics }) => graphics)).toContainEqual({
       ...PHASE_THREE_IMPACT_GRAPHICS.tornado,
@@ -2159,7 +2159,7 @@ describe('Verzik Phase 2 combat', () => {
         type: 'overhead_text',
         anchor: { kind: 'actor', actorId: 'player' },
         overheadText: 'Bye!',
-        overheadTextPlugin: 'verzikMistakes',
+        overheadTextPlugin: 'tobMistakes',
       }),
     );
     advance(engine, 5);
@@ -2177,7 +2177,7 @@ describe('Verzik Phase 2 combat', () => {
         type: 'overhead_text',
         anchor: { kind: 'actor', actorId: 'player' },
         overheadText: "I'm eating cabbages!",
-        overheadTextPlugin: 'verzikMistakes',
+        overheadTextPlugin: 'tobMistakes',
       }),
     );
     expect(engine.getDamageHistory().at(-1)).toMatchObject({

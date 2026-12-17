@@ -18,7 +18,7 @@ export function emitVerzikMistake(events: TickEvents, mistake: keyof typeof MIST
     type: 'overhead_text',
     anchor: { kind: 'actor', actorId: PLAYER_ACTOR_ID },
     overheadText: MISTAKE_MESSAGES[mistake],
-    overheadTextPlugin: 'verzikMistakes',
+    overheadTextPlugin: 'tobMistakes',
     durationCycles: 90,
   });
 }

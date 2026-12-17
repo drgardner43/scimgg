@@ -1270,6 +1270,10 @@ recovery windows. It queues basic hits through combat and checks yellow cover an
 on the player's start-of-tick tile. Webs bind after player movement. The default Scythe preset
 wears Radiant oathplate and carries a locator orb for the green ball.
 
+The **ToB Mistake Tracker** is on by default and appears in Plugins only at Verzik Vitur.
+It shows messages above the player for bounces, cabbage hits, melee mistakes, web binds
+and tornado contact.
+
 No capture isolates a thrall's hits on Verzik or her adds. The simulator assumes they follow the
 same target rules as the player's: they heal Verzik during the Reds absorption, deal a fifth to
 Athanatos and deal nothing to Phase 3 during the web walk and yellow charge. Revisit this when a

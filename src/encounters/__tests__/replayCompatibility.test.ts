@@ -1355,7 +1355,7 @@ const SCENARIOS: readonly Scenario[] = [
       expect(states[6].playerPosition).toEqual([32, 20]);
       expect(hits).toEqual([expect.objectContaining({ tick: 6, source: 'Verzik urnbomb', prayedCorrectly: true })]);
       expect(events[6]).toContainEqual(
-        expect.objectContaining({ overheadText: "I'm eating cabbages!", overheadTextPlugin: 'verzikMistakes' }),
+        expect.objectContaining({ overheadText: "I'm eating cabbages!", overheadTextPlugin: 'tobMistakes' }),
       );
     },
   },

@@ -13,7 +13,7 @@ export const ENCOUNTER_PLUGINS = {
   infernoAdditions: { encounters: ['inferno'], label: 'Inferno' },
   // Only the Leviathan's tornado and pathfinder (types/leviathanAdditions.ts).
   leviathanAdditions: { encounters: ['leviathan'], label: 'Leviathan' },
-  verzikMistakes: { encounters: ['verzik'], label: 'Verzik Vitur' },
+  tobMistakes: { encounters: ['verzik'], label: 'Verzik Vitur' },
   // Its NPC list covers the Inferno's waves and Zuk, and the Colosseum's warband (types/tzhaarHpTracker.ts).
   tzhaarHpTracker: { encounters: ['inferno', 'sol_heredit'], label: 'Inferno, Colosseum' },
   // Only Vardorvis' arena LOCs and his head's projectiles (types/vardorvisAdditions.ts).

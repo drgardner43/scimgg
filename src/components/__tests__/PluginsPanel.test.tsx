@@ -215,8 +215,8 @@ const baseProps: React.ComponentProps<typeof PluginsPanel> = {
   entityHider: PERSISTED_SETTINGS_DEFAULTS.entityHider,
   onEntityHiderOptionToggle: noop,
   tzhaarHpTrackerEnabled: PERSISTED_SETTINGS_DEFAULTS.tzhaarHpTrackerEnabled,
-  verzikMistakesEnabled: PERSISTED_SETTINGS_DEFAULTS.verzikMistakesEnabled,
-  onVerzikMistakesToggle: noop,
+  tobMistakesEnabled: PERSISTED_SETTINGS_DEFAULTS.tobMistakesEnabled,
+  onTobMistakesToggle: noop,
   onTzhaarHpTrackerToggle: noop,
   tzhaarHpTracker: PERSISTED_SETTINGS_DEFAULTS.tzhaarHpTracker,
   onTzhaarHpTrackerChange: noop,
@@ -1519,16 +1519,16 @@ describe('PluginsPanel Tick Counter offset', () => {
 });
 
 describe('PluginsPanel groups', () => {
-  it('shows the enabled Verzik Mistake Tracker only at Verzik', () => {
+  it('shows the enabled ToB Mistake Tracker only at Verzik', () => {
     const onToggle = vi.fn();
-    const view = render(<PluginsPanel {...baseProps} encounterKind="verzik" onVerzikMistakesToggle={onToggle} />);
-    expect(outline(view.container).slice(0, 3)).toEqual(['# Verzik Vitur', 'Verzik Mistake Tracker', '# General']);
-    const toggle = screen.getByRole('switch', { name: 'Verzik Mistake Tracker' });
+    const view = render(<PluginsPanel {...baseProps} encounterKind="verzik" onTobMistakesToggle={onToggle} />);
+    expect(outline(view.container).slice(0, 3)).toEqual(['# Verzik Vitur', 'ToB Mistake Tracker', '# General']);
+    const toggle = screen.getByRole('switch', { name: 'ToB Mistake Tracker' });
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(toggle);
     expect(onToggle).toHaveBeenCalledOnce();
     view.rerender(<PluginsPanel {...baseProps} encounterKind="lobby" />);
-    expect(screen.queryByRole('switch', { name: 'Verzik Mistake Tracker' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'ToB Mistake Tracker' })).toBeNull();
   });
 
   const setTimer = { enabled: false, readOnly: false, onToggle: noop };

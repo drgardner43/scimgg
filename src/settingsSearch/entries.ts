@@ -726,7 +726,7 @@ const PLUGIN_ENTRIES: SearchEntry[] = [
     keywords: ['pathfinder colour', 'pathfinder color', 'marker colour', 'marker color'],
   }),
 
-  plugin('verzikMistakes', 'Verzik Mistake Tracker', {
+  plugin('tobMistakes', 'ToB Mistake Tracker', {
     availability: 'At Verzik Vitur',
     whenUnavailable: { reason: 'Available at Verzik Vitur.' },
     keywords: [

@@ -343,17 +343,17 @@ describe('QuickSearch', () => {
 
   it('leaves out the rows of a plugin whose encounters are all unlisted, except inside one of them', () => {
     FORCED_UNLISTED.add('verzik');
-    const verzikRows = () =>
+    const trackerRows = () =>
       [...document.querySelectorAll('[role="option"] .drawer-search-result__title')].filter(
-        (el) => el.textContent === 'Verzik Mistake Tracker',
+        (el) => el.textContent === 'ToB Mistake Tracker',
       );
     // Outside Verzik the Plugins drawer has no row for it (data/encounterPlugins.ts).
     vi.mocked(getRevealAvailability).mockImplementation((id: string) =>
-      id.startsWith('plugins.verzikMistakes') ? { ok: false, reason: 'Not available right now.' } : { ok: true },
+      id.startsWith('plugins.tobMistakes') ? { ok: false, reason: 'Not available right now.' } : { ok: true },
     );
     const { unmount } = renderSearch();
     type('mistake tracker');
-    expect(verzikRows()).toEqual([]);
+    expect(trackerRows()).toEqual([]);
     expect(screen.queryByText('Available at Verzik Vitur.')).toBeNull();
     unmount();
 
@@ -361,7 +361,7 @@ describe('QuickSearch', () => {
     vi.mocked(getRevealAvailability).mockReturnValue({ ok: true });
     renderSearch();
     type('mistake tracker');
-    expect(verzikRows()).toHaveLength(1);
+    expect(trackerRows()).toHaveLength(1);
   });
 
   it("lists the Audio page with the replay's reason while a replay holds the game panel", () => {

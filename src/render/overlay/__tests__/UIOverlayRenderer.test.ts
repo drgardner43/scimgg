@@ -1437,13 +1437,13 @@ describe('UIOverlayRenderer', () => {
       renderer.update(10, [
         {
           ...overheadTextEvent({ kind: 'actor', actorId: 'player' }, 'Bye!', 10, 90),
-          overheadTextPlugin: 'verzikMistakes',
+          overheadTextPlugin: 'tobMistakes',
         },
       ]);
 
       const shown = createQueue();
       renderer.buildPrayerOverheads(shown, projection, state, position);
-      renderer.buildPlayerOverheadText(shown, projection, state, position, 10, null, ['verzikMistakes']);
+      renderer.buildPlayerOverheadText(shown, projection, state, position, 10, null, ['tobMistakes']);
       expect(shown.overheadTexts?.[0]?.text).toBe('Bye!');
       expect(shown.overheadTexts?.[0]?.screenY).toBeLessThan(shown.overheadIcons![0].screenY);
 

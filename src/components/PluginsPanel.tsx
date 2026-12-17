@@ -356,8 +356,8 @@ interface PluginsPanelProps {
   entityHider: EntityHiderOptions;
   onEntityHiderOptionToggle: (option: keyof EntityHiderOptions) => void;
   tzhaarHpTrackerEnabled: boolean;
-  verzikMistakesEnabled: boolean;
-  onVerzikMistakesToggle: () => void;
+  tobMistakesEnabled: boolean;
+  onTobMistakesToggle: () => void;
   onTzhaarHpTrackerToggle: () => void;
   tzhaarHpTracker: TzhaarHpTrackerOptions;
   onTzhaarHpTrackerChange: (options: TzhaarHpTrackerOptions) => void;
@@ -1098,8 +1098,8 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
   entityHider,
   onEntityHiderOptionToggle,
   tzhaarHpTrackerEnabled,
-  verzikMistakesEnabled,
-  onVerzikMistakesToggle,
+  tobMistakesEnabled,
+  onTobMistakesToggle,
   onTzhaarHpTrackerToggle,
   tzhaarHpTracker,
   onTzhaarHpTrackerChange,
@@ -1164,7 +1164,7 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
   const showSetTimer = !!setTimer && isEncounterPluginShown('setTimer', encounterKind);
   const showLeviathanAdditions = isEncounterPluginShown('leviathanAdditions', encounterKind);
   const showVardorvisAdditions = isEncounterPluginShown('vardorvisAdditions', encounterKind);
-  const showVerzikMistakes = isEncounterPluginShown('verzikMistakes', encounterKind);
+  const showTobMistakes = isEncounterPluginShown('tobMistakes', encounterKind);
   const hasEncounterPlugins =
     showHpTracker ||
     showInfernoAdditions ||
@@ -1172,7 +1172,7 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
     showSetTimer ||
     showLeviathanAdditions ||
     showVardorvisAdditions ||
-    showVerzikMistakes;
+    showTobMistakes;
   const encounterSectionName = hasEncounterPlugins ? encounterPluginSectionName(encounterKind) : null;
   // A pick made before the layout changed would otherwise sit armed behind the disabled slots and
   // complete a swap on the first click after switching back.
@@ -1311,15 +1311,15 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
               </PluginRow>
             )}
 
-            {showVerzikMistakes && (
+            {showTobMistakes && (
               <PluginRow
-                label="Verzik Mistake Tracker"
-                pluginKey="verzikMistakes"
-                scope={ENCOUNTER_PLUGINS.verzikMistakes.label}
-                isOn={verzikMistakesEnabled}
-                onToggle={onVerzikMistakesToggle}
-                expanded={expandedPlugins.verzikMistakes}
-                onToggleExpand={() => toggleExpand('verzikMistakes')}
+                label="ToB Mistake Tracker"
+                pluginKey="tobMistakes"
+                scope={ENCOUNTER_PLUGINS.tobMistakes.label}
+                isOn={tobMistakesEnabled}
+                onToggle={onTobMistakesToggle}
+                expanded={expandedPlugins.tobMistakes}
+                onToggleExpand={() => toggleExpand('tobMistakes')}
               />
             )}
 
