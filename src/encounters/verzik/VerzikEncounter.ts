@@ -128,7 +128,7 @@ export const VERZIK_CONTROLS: EncounterControls = {
   routeQuery: {
     params: ['phase'],
     read: (search) => {
-      if (!search.has('phase')) return null;
+      // An unqualified Verzik link opens at the default, even after visiting a different phase.
       const phase = readVerzikStart(search.get('phase'));
       return { [VERZIK_START_KEY]: phase === 'phase-two-combat' ? 'phase-two-entry' : phase };
     },
