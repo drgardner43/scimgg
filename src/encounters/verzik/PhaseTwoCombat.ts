@@ -7,11 +7,12 @@ import { resolveAttackRequest } from '../../core/combat/npcAttackRequest';
 import { applyNpcHealing } from '../../core/combat/npcHealing';
 import { getMeleeWeaponPoisonSeverity } from '../../core/combat/player/weaponPoison';
 import { isWalkableTile } from '../../core/constants';
-import { exactBearing } from '../../core/coordinates';
+import { chebyshevDistance, exactBearing } from '../../core/coordinates';
 import type {
   EncounterContext,
   EncounterEngineContext,
   EncounterPlayerAttackContext,
+  EncounterPlayerAttackHitRoll,
   EncounterPlayerAttackStartedInfo,
   EnvironmentalDamage,
   NpcMovementRequest,
@@ -24,26 +25,29 @@ import { findNpcTileRoute } from '../../core/npcRouteFinding';
 import { createNpcDefinition } from '../../core/npcs';
 import { getEquipmentCombatBaseId } from '../../data/equipmentCombatFamilies';
 import { actorVisualTarget, npcProjectileSource } from '../../npcs/projectileCue';
+import { beginAddExit, createVerzikNpc, VERZIK_ADD_STATS } from '../../npcs/verzik/actors';
 import { type Coordinate, PrayerType } from '../../types/simulation';
 import {
+  SOLO_HP,
   VERZIK_ACTOR_ID,
   VERZIK_ATHANATOS_NPC_ID,
   VERZIK_BOUNCE_PLAYER_SEQ_ID,
   VERZIK_BOUNCE_WINDUP_DELAY_CYCLES,
+  VERZIK_DEFENCE_DRAIN_MESSAGE,
   VERZIK_FOOTPRINT,
   VERZIK_IMPACT_AUDIO_EVENT,
   VERZIK_MATOMENOS_ABSORB_SEQ_ID,
   VERZIK_MATOMENOS_NPC_ID,
   VERZIK_MATOMENOS_SPAWN,
+  VERZIK_PHASE_TWO_CENTER,
   VERZIK_PHASE_TWO_NPC_ID,
   VERZIK_PHASE_TWO_SEQS,
   VERZIK_PHASE_TWO_SPOTS,
   VERZIK_URNBOMB_IMPACT_ID,
   VERZIK_URNBOMB_PROJECTILE_ID,
 } from './constants';
-import { emitVerzikDialogue } from './dialogue';
+import { emitVerzikCue, emitVerzikDialogue, faceTile } from './cues';
 import { emitVerzikMistake } from './mistakes';
-import { createVerzikNpc, emitVerzikCue, faceTile, SOLO_HP, tileDistance, VERZIK_ADD_STATS } from './phaseThree';
 
 const ATTACK_INTERVAL = 4;
 const ATTACKS_BETWEEN_PURPLE = 20;
@@ -72,6 +76,14 @@ const ABYSSAL_TENTACLE = 12006;
 const NOXIOUS_HALBERD = 29796;
 const SERPENTINE_HELM = 12931;
 const TOXIC_BLOWPIPE = 12926;
+// Charged; the uncharged staff (12902) carries no venom.
+const TOXIC_STAFF_OF_THE_DEAD = 12904;
+// Charged only: the uncharged forms (12900, 22294, 12902) cast nothing or carry no venom.
+const VENOMOUS_MAGIC_WEAPONS: ReadonlySet<number> = new Set([
+  12899, // Trident of the swamp
+  22292, // Trident of the swamp (e)
+  TOXIC_STAFF_OF_THE_DEAD,
+]);
 const BOUNCE_DIRECTIONS: readonly Coordinate[] = [
   [0, -1],
   [-1, -1],
@@ -89,6 +101,13 @@ const PHASE_TWO_STATS: NpcFormulaStats = {
   magicDefenceUsesDefenceLevel: true,
   poisonResistance: 100,
 };
+// Normal Mode Verzik's Matomenos (8385), not the Maiden variant's levels of 100:
+// https://oldschool.runescape.wiki/w/Nylocas_Matomenos?oldid=15434131, version "Normal Mode Verzik".
+const MATOMENOS_STATS: NpcFormulaStats = {
+  ...VERZIK_ADD_STATS,
+  levels: { attack: 1, strength: 1, defence: 50, ranged: 1, magic: 50 },
+  elementalWeakness: { element: 'fire', percent: 15 },
+};
 const ATHANATOS_STATS: NpcFormulaStats = {
   ...VERZIK_ADD_STATS,
   levels: { ...VERZIK_ADD_STATS.levels, defence: 50, magic: 50 },
@@ -97,7 +116,7 @@ const ATHANATOS_STATS: NpcFormulaStats = {
 };
 
 export function phaseTwoProjectileImpactTicks(target: Coordinate): number {
-  const distance = tileDistance([32, 26], target);
+  const distance = chebyshevDistance(VERZIK_PHASE_TWO_CENTER, target);
   return Math.floor((2 * Math.max(3, distance)) / 3);
 }
 
@@ -126,32 +145,46 @@ function nyloTransfer(from: NpcActor, boss: NpcActor, kind: 'heal' | 'poisonTran
   };
 }
 
+/**
+ * Launches a heal or poison transfer from `from` to Verzik. verzik-normal.txt t2306, t2310 and t2495
+ * play its area sounds on the projectile's source tile: Athanatos's centre, the Matomenos's southwest tile.
+ */
+function emitNyloTransfer(
+  from: NpcActor,
+  boss: NpcActor,
+  kind: 'heal' | 'poisonTransfer',
+  ctx: EncounterContext,
+): void {
+  const projectile = nyloTransfer(from, boss, kind);
+  emitEncounterVisual(ctx.tickEvents, { animations: [], graphics: [], projectiles: [projectile] });
+  const [x, y] = projectile.sourcePosition;
+  const impact =
+    kind === 'poisonTransfer' ? kind : from.npcTypeId === VERZIK_MATOMENOS_NPC_ID ? 'matomenosHeal' : 'athanatosHeal';
+  ctx.tickEvents.emit({ type: VERZIK_IMPACT_AUDIO_EVENT, impact, position: [Math.floor(x), Math.floor(y)] });
+}
+
 export function createPhaseTwoBoss(spawnTick?: number): NpcActor {
-  const boss: NpcActor = {
+  const base = createVerzikNpc({
     id: VERZIK_ACTOR_ID,
-    archetypeId: 'Verzik Vitur',
-    kind: 'npc',
-    role: 'boss',
     npcTypeId: VERZIK_PHASE_TWO_NPC_ID,
-    position: [...VERZIK_FOOTPRINT.position],
-    previousPosition: [...VERZIK_FOOTPRINT.position],
+    position: VERZIK_FOOTPRINT.position,
     size: VERZIK_FOOTPRINT.size,
-    alive: true,
-    facing: 0,
-    history: new Map(),
+    hp: SOLO_HP,
+    tick: spawnTick,
+  });
+  const boss: NpcActor = {
+    ...base,
+    archetypeId: 'Verzik Vitur',
+    role: 'boss',
     alwaysShowHealthBar: true,
-    spawnTick,
-    vitals: { hp: SOLO_HP, maxHp: SOLO_HP },
     defenceDrainFloor: PHASE_TWO_STATS.levels.defence,
     formulaStats: structuredClone(PHASE_TWO_STATS),
     combat: {
+      ...base.combat,
       attackSpeed: ATTACK_INTERVAL,
-      attackRange: 0,
       attackStyle: 'range',
-      targetId: null,
       nextActionTick: (spawnTick ?? 0) + 3,
-      lastAttackTick: null,
-      animations: { idle: null, walk: null, run: null, attack: null, death: VERZIK_PHASE_TWO_SEQS.death },
+      animations: { ...base.combat.animations, death: VERZIK_PHASE_TWO_SEQS.death },
     },
   };
   return phaseTwoBossDefinition.createActor(boss, {});
@@ -165,10 +198,8 @@ export const phaseTwoBossDefinition = createNpcDefinition<Record<string, never>,
 function playUrnbombCue(boss: NpcActor, ctx: EncounterContext, impactTicks: number): void {
   const target = { kind: 'tile' as const, position: ctx.playerPos };
   const sourcePosition = npcProjectileSource(boss);
-  const dx = target.position[0] + 0.5 - sourcePosition[0];
-  const dy = target.position[1] + 0.5 - sourcePosition[1];
   // A:t16 faces the pre-move tile. A:t92 needs the truncated bearing to match the recorded turn.
-  if (dx !== 0 || dy !== 0) boss.facing = Math.trunc(Math.atan2(-dx, -dy) * (2048 / (2 * Math.PI))) & 2047;
+  faceTile(boss, target.position);
   const arrivalCycles = impactTicks * 30;
   emitEncounterVisual(ctx.tickEvents, {
     animations: [{ actorId: boss.id, clipId: 'urnbomb', delayCycles: 0 }],
@@ -235,10 +266,12 @@ export class PhaseTwoCombat {
   resolveTargetHit(hit: TargetHitParams, ctx: EncounterEngineContext): TargetHitResolution | undefined {
     if (hit.target.id === VERZIK_ACTOR_ID) {
       if (ctx.tick < this.absorptionUntil) return { kind: 'heal', amount: hit.damage };
-      return { kind: 'damage', damage: hit.damage, blockStatDrains: true };
-    }
-    if (hit.target.npcTypeId === VERZIK_MATOMENOS_NPC_ID && hit.target.untargetable) {
-      return { kind: 'damage', damage: 0 };
+      return {
+        kind: 'damage',
+        damage: hit.damage,
+        blockStatDrains: true,
+        defenceDrainBlockedMessage: VERZIK_DEFENCE_DRAIN_MESSAGE,
+      };
     }
     if (hit.target.id === PURPLE_ID) {
       // Direct splats range from 1 to 12 in A–P. This one-fifth reduction
@@ -255,21 +288,33 @@ export class PhaseTwoCombat {
   }
 
   onPlayerAttackStarted(info: EncounterPlayerAttackStartedInfo, ctx: EncounterPlayerAttackContext): void {
-    if (info.targetId !== PURPLE_ID || info.sourceId !== PLAYER_ACTOR_ID || !info.accurate) return;
+    if (info.targetId !== PURPLE_ID || info.sourceId !== PLAYER_ACTOR_ID) return;
     const purple = ctx.world.getNpc(PURPLE_ID);
     const player = ctx.world.getPlayer();
     if (!purple?.alive || purple.untargetable || !player) return;
     const { weapon, head } = player.equipment;
     const baseWeapon = weapon === undefined ? undefined : getEquipmentCombatBaseId(weapon);
-    // C:t67–75 marks on the first accurate tentacle swing, and F:t124 shows a halberd mark.
-    const poisonedMelee =
-      info.attackType === 'melee' &&
-      (baseWeapon === ABYSSAL_TENTACLE ||
-        baseWeapon === NOXIOUS_HALBERD ||
-        getMeleeWeaponPoisonSeverity(weapon) !== undefined);
-    const blowpipe = info.attackType === 'range' && baseWeapon === TOXIC_BLOWPIPE;
     const serpentine = head !== undefined && getEquipmentCombatBaseId(head) === SERPENTINE_HELM;
-    if (!poisonedMelee && !blowpipe && !serpentine) return;
+    // C:t67–75 marks on the first accurate tentacle swing, and F:t124 shows a halberd mark.
+    // Any accurate hit of the launch can carry the poison, such as the second stab of a missed DDS special.
+    // The charged Toxic staff of the dead envenoms with its melee attack too
+    // (https://oldschool.runescape.wiki/w/Toxic_staff_of_the_dead?oldid=15421763); like the spells,
+    // marking on an accurate hit is a simulator choice.
+    const poisons = ({ attackType, accurate }: Omit<EncounterPlayerAttackHitRoll, 'rolledDamage'>) =>
+      accurate &&
+      (serpentine ||
+        (attackType === 'melee' &&
+          (baseWeapon === ABYSSAL_TENTACLE ||
+            baseWeapon === NOXIOUS_HALBERD ||
+            baseWeapon === TOXIC_STAFF_OF_THE_DEAD ||
+            getMeleeWeaponPoisonSeverity(weapon) !== undefined)) ||
+        (attackType === 'range' && baseWeapon === TOXIC_BLOWPIPE) ||
+        // A simulator choice: the Wiki names poison- and venom-capable weapons, not when they mark.
+        (attackType === 'magic' && baseWeapon !== undefined && VENOMOUS_MAGIC_WEAPONS.has(baseWeapon)));
+    // A Smoke spell marks only when its own launch roll carries the poison, which needs a damaging hit
+    // to land; the Wiki gives Smoke's poison as another way to kill the Athanatos.
+    const smokePoison = info.attackType === 'magic' && info.accurate && info.rolledDamage > 0 && info.carriesPoison;
+    if (!smokePoison && ![info, ...(info.additionalHits ?? [])].some(poisons)) return;
 
     // M:t38/40 shows the aura on the launch tick, two ticks before the dart splat.
     this.poisonMarkedTick ??= info.tick;
@@ -297,7 +342,7 @@ export class PhaseTwoCombat {
     const roll = ctx.rollCombat;
     if (!boss?.alive || !roll || age < 3 || age >= RED_ABSORB_DELAY || isNpcBound(red, ctx.tick)) return [];
     const canOccupy = (position: Coordinate, size: number) =>
-      tileDistance(position, VERZIK_MATOMENOS_SPAWN) <= RED_WANDER_RADIUS &&
+      chebyshevDistance(position, VERZIK_MATOMENOS_SPAWN) <= RED_WANDER_RADIUS &&
       isArenaFootprintWalkable(position, size) &&
       !npcFootprintsOverlap({ position, size }, boss);
     if (!this.redDestination) {
@@ -308,7 +353,7 @@ export class PhaseTwoCombat {
       for (let dx = -RED_WANDER_RADIUS; dx <= RED_WANDER_RADIUS; dx++) {
         for (let dy = -RED_WANDER_RADIUS; dy <= RED_WANDER_RADIUS; dy++) {
           const tile: Coordinate = [VERZIK_MATOMENOS_SPAWN[0] + dx, VERZIK_MATOMENOS_SPAWN[1] + dy];
-          if (tileDistance(tile, red.position) > 0 && canOccupy(tile, red.size)) candidates.push(tile);
+          if (chebyshevDistance(tile, red.position) > 0 && canOccupy(tile, red.size)) candidates.push(tile);
         }
       }
       this.redDestination = candidates[Math.floor(roll() * candidates.length)] ?? null;
@@ -356,11 +401,7 @@ export class PhaseTwoCombat {
         archetypeId: 'Nylocas Matomenos',
         role: 'minion',
         deathPolicy: 'queued',
-        formulaStats: {
-          ...structuredClone(VERZIK_ADD_STATS),
-          levels: { attack: 100, strength: 100, defence: 100, ranged: 100, magic: 100 },
-          elementalWeakness: { element: 'fire', percent: 15 },
-        },
+        formulaStats: structuredClone(MATOMENOS_STATS),
         combat: {
           ...red.combat,
           animations: { ...red.combat.animations, death: VERZIK_MATOMENOS_ABSORB_SEQ_ID },
@@ -409,7 +450,8 @@ export class PhaseTwoCombat {
     if (
       this.nextRed === null &&
       this.attacksUntilPurple === 0 &&
-      !ctx.world.getNpc(PURPLE_ID) &&
+      // A corpse left by a direct kill does not hold the next cast back (onAddDefeated).
+      !ctx.world.getNpc(PURPLE_ID)?.alive &&
       roll() < purpleCastChance
     ) {
       summonCombatNylo();
@@ -490,7 +532,9 @@ export class PhaseTwoCombat {
   queueUrnbomb(tile: Coordinate, windupTick: number, impactTicks: number): boolean {
     // A volley skips a tile still marked for its current landing tick (B:t44/48, I:t28/32).
     if (
-      this.hazards.some((hit) => hit.kind === 'urnbomb' && hit.tick >= windupTick && tileDistance(hit.tile, tile) === 0)
+      this.hazards.some(
+        (hit) => hit.kind === 'urnbomb' && hit.tick >= windupTick && chebyshevDistance(hit.tile, tile) === 0,
+      )
     ) {
       return false;
     }
@@ -507,7 +551,7 @@ export class PhaseTwoCombat {
         case 'urnbomb':
           // All 910 impacts play at the marked tile even if the player dodges.
           ctx.tickEvents.emit({ type: VERZIK_IMPACT_AUDIO_EVENT, impact: 'urnbomb', position: hit.tile });
-          if (tileDistance(hit.tile, ctx.playerPos) === 0) {
+          if (chebyshevDistance(hit.tile, ctx.playerPos) === 0) {
             emitVerzikMistake(ctx.tickEvents, 'bomb');
             // A finite model consistent with the isolated 15–25 protected hits, including B:t62.
             result.push({
@@ -554,7 +598,7 @@ export class PhaseTwoCombat {
         }
         case 'purple': {
           ctx.tickEvents.emit({ type: VERZIK_IMPACT_AUDIO_EVENT, impact: 'purple', position: hit.tile });
-          const distance = tileDistance(hit.tile, ctx.playerPos);
+          const distance = chebyshevDistance(hit.tile, ctx.playerPos);
           if (distance <= 1) {
             // G:t118 shows 55 on the center. All seven adjacent exposures in A–J took 8–12.
             result.push({
@@ -563,7 +607,10 @@ export class PhaseTwoCombat {
               baseDamage: distance === 0 ? [0, 78] : [8, 12],
             });
           }
-          if (ctx.world.getNpc(VERZIK_ACTOR_ID)?.alive && !ctx.world.getNpc(PURPLE_ID)) {
+          const previous = ctx.world.getNpc(PURPLE_ID);
+          if (ctx.world.getNpc(VERZIK_ACTOR_ID)?.alive && !previous?.alive) {
+            // The new Athanatos reuses the id, so a dead one still on its death clip makes way.
+            if (previous) ctx.despawnNpc(PURPLE_ID);
             const purple = createVerzikNpc({
               id: PURPLE_ID,
               npcTypeId: VERZIK_ATHANATOS_NPC_ID,
@@ -573,13 +620,15 @@ export class PhaseTwoCombat {
               tick: ctx.tick,
             });
             // A:t37 spawns facing 768, the closest octant to the exact bearing 731.
-            faceTile(purple, [32, 26]);
+            faceTile(purple, VERZIK_PHASE_TWO_CENTER);
             purple.facing = (Math.round(purple.facing / 256) * 256) & 2047;
             ctx.spawnNpc({
               ...purple,
               archetypeId: 'Nylocas Athanatos',
               role: 'minion',
               formulaStats: structuredClone(ATHANATOS_STATS),
+              // Its own two-point regeneration in processPostTick replaces the default NPC timer.
+              hitpointRegenIntervalTicks: false,
             });
           }
           break;
@@ -631,12 +680,8 @@ export class PhaseTwoCombat {
     // All 22 poison splats fall on the first boss attack slot after the aura,
     // including the lightning in C:t75/76 and the bounce in K:t43/44.
     this.poisonTransferTick = ctx.tick;
-    purple.untargetable = true;
-    emitEncounterVisual(ctx.tickEvents, {
-      animations: [],
-      graphics: [],
-      projectiles: [nyloTransfer(purple, boss, 'poisonTransfer')],
-    });
+    beginAddExit(purple);
+    emitNyloTransfer(purple, boss, 'poisonTransfer', ctx);
     ctx.applyNpcImpact?.({
       attackerId: purple.id,
       targetId: boss.id,
@@ -665,11 +710,7 @@ export class PhaseTwoCombat {
     const red = this.redId === null ? null : ctx.world.getNpc(this.redId);
     if (red?.alive && boss?.alive && ctx.tick === (red.spawnTick ?? 0) + RED_ABSORB_DELAY) {
       applyNpcHealing(boss, red.vitals.hp, ctx.tickEvents);
-      emitEncounterVisual(ctx.tickEvents, {
-        animations: [],
-        graphics: [],
-        projectiles: [nyloTransfer(red, boss, 'heal')],
-      });
+      emitNyloTransfer(red, boss, 'heal', ctx);
       this.startMatomenosExit(red, ctx.tick);
     }
     if (red?.alive && ctx.tick === this.redExitAnimationAt) {
@@ -680,7 +721,7 @@ export class PhaseTwoCombat {
     const age = ctx.tick - (purple.spawnTick ?? ctx.tick);
     if (age === 1) {
       // A:t38 and 19 other later-index adds settle on the boss center by the following tick.
-      faceTile(purple, [32, 26]);
+      faceTile(purple, VERZIK_PHASE_TWO_CENTER);
     }
     if (this.poisonTransferTick !== null) {
       // The sim registers Athanatos after Verzik, matching the +1 animation in
@@ -701,11 +742,7 @@ export class PhaseTwoCombat {
       // All 68 Athanatos heals land on Verzik's urn-animation or bounce slot (A:t40, B:t36).
       // A:t152–164 pauses healing through the red windup and its recovery.
       applyNpcHealing(boss, resolveDamage([9, 11], ctx.rollCombat), ctx.tickEvents);
-      emitEncounterVisual(ctx.tickEvents, {
-        animations: [],
-        graphics: [],
-        projectiles: [nyloTransfer(purple, boss, 'heal')],
-      });
+      emitNyloTransfer(purple, boss, 'heal', ctx);
     }
   }
 
@@ -721,13 +758,13 @@ export class PhaseTwoCombat {
   private startMatomenosExit(red: NpcActor, tick: number): number {
     // A:t240–284 shows the transfer on +40 and the two death clips on +41 and +42.
     // B:t179–184 shows the same three-tick movement floor and two-tick removal on a kill.
-    red.untargetable = true;
+    beginAddExit(red);
     this.redExitAnimationAt = queuedDeathAnimationTick(tick, red.lastStepTick);
     return this.redExitAnimationAt;
   }
 
   private knockBack(tile: Coordinate, bossFacing: number, ctx: EncounterContext): void {
-    const [offsetX, offsetY] = [tile[0] - 32, tile[1] - 26];
+    const [offsetX, offsetY] = [tile[0] - VERZIK_PHASE_TWO_CENTER[0], tile[1] - VERZIK_PHASE_TWO_CENTER[1]];
     // A:t21 and E:t45 fit rounding the outward bearing up to an octant.
     // The center has no outward bearing, so use Verzik's facing. See the open questions.
     const bearing = offsetX === 0 && offsetY === 0 ? bossFacing : exactBearing(offsetX, offsetY);

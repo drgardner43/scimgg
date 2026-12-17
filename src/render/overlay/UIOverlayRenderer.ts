@@ -252,8 +252,19 @@ export class UIOverlayRenderer {
     }
     this.lastObservedTick = currentTick;
 
-    this.updateHitsplatState(currentTick, events);
-    this.updateOverheadTextState(events);
+    // In event order: a despawn clears what the old actor showed, and an actor reusing its id later in
+    // the same batch (a practice jump's replacement boss) keeps its own splats, bar and text.
+    for (const event of events) {
+      if (isCoreEvent(event, 'actor_despawned')) {
+        this.actorHitsplatState.delete(event.actorId);
+        this.overheadTextState.delete(UIOverlayRenderer.overheadAnchorKey({ kind: 'actor', actorId: event.actorId }));
+      } else if (isCoreEvent(event, 'hitsplat_spawned')) {
+        this.recordHitsplat(event);
+      } else if (isCoreEvent(event, 'overhead_text')) {
+        this.recordOverheadText(event);
+      }
+    }
+    this.expireHitsplatSlots(currentTick);
     this.pruneInactiveActorState(currentTick);
     this.pruneInactiveOverheadTextState(currentTick);
   }
@@ -736,28 +747,22 @@ export class UIOverlayRenderer {
     return PRAYER_OVERHEAD_ICON_PATHS[activePrayer];
   }
 
-  private updateOverheadTextState(events: GameEvent[]): void {
-    for (const event of events) {
-      if (!isCoreEvent(event, 'overhead_text')) {
-        continue;
-      }
-
-      const key = UIOverlayRenderer.overheadAnchorKey(event.anchor);
-      const text = event.overheadText.trim();
-      if (text.length === 0 || event.durationCycles <= 0) {
-        this.overheadTextState.delete(key);
-        continue;
-      }
-
-      this.overheadTextState.set(key, {
-        anchor: event.anchor,
-        text: event.overheadText,
-        textColor: event.overheadTextColor ?? UIOverlayRenderer.OSRS_OVERHEAD_TEXT_COLOR,
-        ...(event.overheadTextSegments ? { segments: event.overheadTextSegments } : {}),
-        ...(event.overheadTextPlugin ? { plugin: event.overheadTextPlugin } : {}),
-        expiryTick: event.tick + event.durationCycles / CLIENT_CYCLES_PER_TICK,
-      });
+  private recordOverheadText(event: Extract<GameEvent, { type: 'overhead_text' }>): void {
+    const key = UIOverlayRenderer.overheadAnchorKey(event.anchor);
+    const text = event.overheadText.trim();
+    if (text.length === 0 || event.durationCycles <= 0) {
+      this.overheadTextState.delete(key);
+      return;
     }
+
+    this.overheadTextState.set(key, {
+      anchor: event.anchor,
+      text: event.overheadText,
+      textColor: event.overheadTextColor ?? UIOverlayRenderer.OSRS_OVERHEAD_TEXT_COLOR,
+      ...(event.overheadTextSegments ? { segments: event.overheadTextSegments } : {}),
+      ...(event.overheadTextPlugin ? { plugin: event.overheadTextPlugin } : {}),
+      expiryTick: event.tick + event.durationCycles / CLIENT_CYCLES_PER_TICK,
+    });
   }
 
   private pruneInactiveOverheadTextState(currentTick: number): void {
@@ -845,36 +850,30 @@ export class UIOverlayRenderer {
     return `actor:${anchor.actorId}`;
   }
 
-  private updateHitsplatState(currentTick: number, events: GameEvent[]): void {
-    for (const event of events) {
-      if (event.type !== 'hitsplat_spawned') {
-        continue;
-      }
-
-      const hitsplatEvent = event as Extract<GameEvent, { type: 'hitsplat_spawned' }>;
-
-      const actorId = hitsplatEvent.targetId;
-      let actorState = this.actorHitsplatState.get(actorId);
-      if (!actorState) {
-        actorState = {
-          slots: [null, null, null, null],
-          roundRobin: 0,
-          healthBarVisibleUntilTick: -1,
-          lastSpawnTick: Number.NEGATIVE_INFINITY,
-          spawnTickCount: 0,
-        };
-        this.actorHitsplatState.set(actorId, actorState);
-      }
-
-      const type = hitsplatEvent.maxHit
-        ? 'max'
-        : (hitsplatEvent.otherSource && OTHER_SOURCE_OVERLAY_TYPE[hitsplatEvent.hitsplatType]) ||
-          // A recording can hold a type no longer emitted (`disease`); it draws as damage, as it did.
-          (OVERLAY_TYPE_BY_HITSPLAT_TYPE[hitsplatEvent.hitsplatType] ?? 'damage');
-      this.assignHitsplatSlot(actorState, hitsplatEvent.amount, type, hitsplatEvent.tick);
-      actorState.healthBarVisibleUntilTick = hitsplatEvent.tick + UIOverlayRenderer.HEALTHBAR_DURATION_TICKS;
+  private recordHitsplat(hitsplatEvent: Extract<GameEvent, { type: 'hitsplat_spawned' }>): void {
+    const actorId = hitsplatEvent.targetId;
+    let actorState = this.actorHitsplatState.get(actorId);
+    if (!actorState) {
+      actorState = {
+        slots: [null, null, null, null],
+        roundRobin: 0,
+        healthBarVisibleUntilTick: -1,
+        lastSpawnTick: Number.NEGATIVE_INFINITY,
+        spawnTickCount: 0,
+      };
+      this.actorHitsplatState.set(actorId, actorState);
     }
 
+    const type = hitsplatEvent.maxHit
+      ? 'max'
+      : (hitsplatEvent.otherSource && OTHER_SOURCE_OVERLAY_TYPE[hitsplatEvent.hitsplatType]) ||
+        // A recording can hold a type no longer emitted (`disease`); it draws as damage, as it did.
+        (OVERLAY_TYPE_BY_HITSPLAT_TYPE[hitsplatEvent.hitsplatType] ?? 'damage');
+    this.assignHitsplatSlot(actorState, hitsplatEvent.amount, type, hitsplatEvent.tick);
+    actorState.healthBarVisibleUntilTick = hitsplatEvent.tick + UIOverlayRenderer.HEALTHBAR_DURATION_TICKS;
+  }
+
+  private expireHitsplatSlots(currentTick: number): void {
     for (const actorState of this.actorHitsplatState.values()) {
       for (let i = 0; i < 4; i++) {
         const slot = actorState.slots[i];

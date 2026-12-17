@@ -1174,11 +1174,6 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
     showVardorvisAdditions ||
     showVerzikMistakes;
   const encounterSectionName = hasEncounterPlugins ? encounterPluginSectionName(encounterKind) : null;
-  // Reopening the drawer may leave its scroller below the encounter's controls.
-  useEffect(() => {
-    if (visible && showVerzikMistakes && contentRef.current) contentRef.current.scrollTop = 0;
-  }, [visible, showVerzikMistakes]);
-
   // A pick made before the layout changed would otherwise sit armed behind the disabled slots and
   // complete a swap on the first click after switching back.
   useEffect(() => {
@@ -1318,7 +1313,7 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
 
             {showVerzikMistakes && (
               <PluginRow
-                label="ToB Mistake Tracker"
+                label="Verzik Mistake Tracker"
                 pluginKey="verzikMistakes"
                 scope={ENCOUNTER_PLUGINS.verzikMistakes.label}
                 isOn={verzikMistakesEnabled}

@@ -51,7 +51,7 @@ import {
 } from './inferno/practiceChrome';
 import { infernoWaveChapters } from './inferno/replayChapters';
 import { VERZIK_START_KEY } from './verzik/VerzikEncounter';
-import { VerzikSetup } from './verzik/VerzikSetup';
+import { VerzikSetup, verzikSetupSummary } from './verzik/VerzikSetup';
 
 /**
  * The run a setup control can act on, where one is live.
@@ -212,6 +212,7 @@ const SETUP_CONTROLS: Readonly<Record<string, EncounterSetupControls>> = {
     keys: [VERZIK_START_KEY],
     railSection: 'Fight setup',
     practiceSection: 'Jump to phase',
+    summary: verzikSetupSummary,
     render: (props) => <VerzikSetup {...props} />,
   },
 };

@@ -1,11 +1,9 @@
-import type { ActorBase } from '../../../core/actors/ActorBase';
-import { chebyshevDistanceToRect } from '../../../core/combat/chebyshevDistance';
 import { SimulationEngine } from '../../../core/SimulationEngine';
 import type { WorldState } from '../../../core/WorldState';
+import { createVerzikNpc } from '../../../npcs/verzik/actors';
 import { type Coordinate, PrayerType } from '../../../types/simulation';
 import { VERZIK_ACTOR_ID } from '../constants';
 import { phaseTwoProjectileImpactTicks } from '../PhaseTwoCombat';
-import { createVerzikNpc } from '../phaseThree';
 import { VERZIK_START_KEY, VerzikEncounter } from '../VerzikEncounter';
 
 interface TeammateTile {
@@ -13,23 +11,21 @@ interface TeammateTile {
   readonly tile: Coordinate;
 }
 
-type PhaseTwoCast =
-  | { readonly type: 'reds' }
-  | { readonly type: 'bounce'; readonly primary: readonly string[] }
-  | {
-      readonly type: 'urn' | 'lightning' | 'purple' | 'blood';
-      readonly primary: readonly string[];
-      readonly actualDelay: number;
-      readonly actualMarks: readonly Coordinate[];
-    };
+/** A recorded urnbomb volley: the selected teammate, the marked tiles and the ticks to landing. */
+interface UrnbombCast {
+  readonly primary: string;
+  readonly actualDelay: number;
+  readonly actualMarks: readonly Coordinate[];
+}
 
-interface PhaseTwoFrame {
+interface UrnbombFrame {
   readonly tick: number;
+  /** The recorder's pre-movement tile, and where they walk to. */
   readonly player: Coordinate;
   readonly after: Coordinate;
   readonly teammates: readonly TeammateTile[];
   readonly overhead?: 'MAGIC' | 'RANGED' | 'MELEE' | null;
-  readonly cast?: PhaseTwoCast;
+  readonly cast?: UrnbombCast;
 }
 
 const PROTECTION = {
@@ -38,42 +34,37 @@ const PROTECTION = {
   MELEE: PrayerType.ProtectMelee,
 } as const;
 
-/** Drive ephemeral NPCs with captured pre-movement player tiles. */
-export class ReplayParty {
-  private readonly activeTeammates = new Set<string>();
-
-  constructor(private readonly world: WorldState) {}
-
-  placeTeammates(tiles: readonly TeammateTile[]): void {
-    const current = new Set(tiles.map(({ id }) => id));
-    for (const id of this.activeTeammates) {
-      if (current.has(id)) continue;
-      this.world.removeActor(id);
-      this.activeTeammates.delete(id);
-    }
-    for (const { id, tile } of tiles) {
-      const actor = this.world.getNpc(id);
-      if (actor) {
-        actor.previousPosition = actor.position;
-        actor.position = [...tile];
-        continue;
-      }
-      this.world.registerNpc({
-        ...createVerzikNpc({ id, npcTypeId: -1, position: [...tile], size: 1, hp: 99, tick: this.world.tick }),
-        archetypeId: 'Replay teammate',
-        blocksNpcMovement: false,
-      });
-      this.activeTeammates.add(id);
-    }
+/** Stands the recorded teammates on their tiles as ephemeral NPCs, removing any no longer recorded. */
+function placeTeammates(world: WorldState, placed: Set<string>, tiles: readonly TeammateTile[]): void {
+  const current = new Set(tiles.map(({ id }) => id));
+  for (const id of placed) {
+    if (current.has(id)) continue;
+    world.removeActor(id);
+    placed.delete(id);
   }
-
-  getTarget(id: string): ActorBase | undefined {
-    return this.world.actors.get(id);
+  for (const { id, tile } of tiles) {
+    const actor = world.getNpc(id);
+    if (actor) {
+      actor.previousPosition = actor.position;
+      actor.position = [...tile];
+      continue;
+    }
+    world.registerNpc({
+      ...createVerzikNpc({ id, npcTypeId: -1, position: [...tile], size: 1, hp: 99, tick: world.tick }),
+      archetypeId: 'Replay teammate',
+      blocksNpcMovement: false,
+    });
+    placed.add(id);
   }
 }
 
-/** Replay recorded windup choices, deriving group marks and their timing from the player actors. */
-export function replayPhaseTwoParty(start: number, frames: readonly PhaseTwoFrame[], mode: 'party' | 'recorder') {
+/**
+ * Replays recorded urnbomb volleys through the production flight rule
+ * (`phaseTwoProjectileImpactTicks`) and hazard resolver (`queueUrnbomb`, `resolveHazards`). The
+ * capture supplies each volley, so the boss's own turns are held. `party` marks every player and
+ * times the volley on the selected teammate; `recorder` sees only the recorder, the control.
+ */
+export function replayPartyUrnbombs(start: number, frames: readonly UrnbombFrame[], mode: 'party' | 'recorder') {
   const encounter = new VerzikEncounter();
   const engine = new SimulationEngine({
     encounter,
@@ -82,75 +73,38 @@ export function replayPhaseTwoParty(start: number, frames: readonly PhaseTwoFram
     combatRandom: () => 0.5,
   });
   const phaseTwo = encounter['phaseTwo'];
-  // Each capture supplies the attack choice. The live hazard resolver handles the damage check.
-  phaseTwo.processNpcTick = () => undefined;
   const world = engine['worldState'];
   const player = world.getPlayer()!;
-  const boss = world.getNpc(VERZIK_ACTOR_ID)!;
-  const party = new ReplayParty(world);
+  world.getNpc(VERZIK_ACTOR_ID)!.combat.nextActionTick = Number.POSITIVE_INFINITY;
+  const teammates = new Set<string>();
   const recordedUrnExposures = new Set<number>();
   const simulatedUrnDamage = new Set<number>();
   const playerTiles = new Map(frames.map(({ tick, player }) => [tick, player.toString()]));
-  const results = {
-    urns: 0,
-    urnTimingsMatched: 0,
-    marks: 0,
-    marksMatched: 0,
-    extraMarks: 0,
-    bounceChecks: 0,
-    bounceChecksMatched: 0,
-    bounceFalsePositives: 0,
-    bounceFalseNegatives: 0,
-    projectileChecks: 0,
-    projectileChecksMatched: 0,
-    ambiguousTargets: 0,
-  };
+  let urnTimingsMatched = 0;
+  let marksMatched = 0;
+  let extraMarks = 0;
   let damageIndex = 0;
   for (const frame of frames) {
     const tick = frame.tick - start;
     if (tick !== engine.currentTick + 1) throw new Error(`Missing Phase 2 replay frame before ${frame.tick}`);
     player.position = [...frame.player];
     engine['forceSetProtectionPrayer'](frame.overhead ? PROTECTION[frame.overhead] : null);
-    if (mode === 'party') party.placeTeammates(frame.teammates);
-    const cast = frame.cast;
-    if (cast && cast.type !== 'reds') {
-      const targetIds = mode === 'party' ? cast.primary : [player.id];
-      const targets = targetIds.map((id) => party.getTarget(id)).filter((actor) => actor !== undefined);
-      boss.combat.targetId = targets[0]?.id ?? null;
-      const reaches = new Set(
-        targets.map(({ position }) => chebyshevDistanceToRect(...position, ...boss.position, boss.size) <= 1),
-      );
-      if (reaches.size === 1) {
-        const predictsBounce = reaches.has(true);
-        results.bounceChecks++;
-        if (predictsBounce === (cast.type === 'bounce')) results.bounceChecksMatched++;
-        else if (predictsBounce) results.bounceFalsePositives++;
-        else results.bounceFalseNegatives++;
-      }
-      if (cast.type !== 'bounce') {
-        const delays = new Set(targets.map(({ position }) => phaseTwoProjectileImpactTicks(position)));
-        const delay = delays.size === 1 ? delays.values().next().value : undefined;
-        if (delay === undefined) results.ambiguousTargets++;
-        else if (cast.type === 'urn') {
-          results.urns++;
-          if (delay === cast.actualDelay) results.urnTimingsMatched++;
-          const recordedMarks = new Set(cast.actualMarks.map((tile) => tile.toString()));
-          const landing = frame.tick + cast.actualDelay;
-          results.marks += recordedMarks.size;
-          const recordedPlayerTile = playerTiles.get(landing);
-          if (recordedPlayerTile !== undefined && recordedMarks.has(recordedPlayerTile))
-            recordedUrnExposures.add(landing);
-          const markActors =
-            mode === 'party' ? [player, ...frame.teammates.map(({ id }) => party.getTarget(id)!)] : [player];
-          for (const { position } of markActors) {
-            if (!phaseTwo.queueUrnbomb(position, tick, delay)) continue;
-            if (recordedMarks.has(position.toString())) results.marksMatched++;
-            else results.extraMarks++;
-          }
-        } else {
-          results.projectileChecks++;
-          if ((cast.type === 'purple' ? 3 * delay : delay) === cast.actualDelay) results.projectileChecksMatched++;
-        }
+    if (mode === 'party') placeTeammates(world, teammates, frame.teammates);
+    const { cast } = frame;
+    if (cast) {
+      const primary = mode === 'party' ? world.getNpc(cast.primary) : player;
+      if (!primary) throw new Error(`No replay actor ${cast.primary}`);
+      const delay = phaseTwoProjectileImpactTicks(primary.position);
+      if (delay === cast.actualDelay) urnTimingsMatched++;
+      const recordedMarks = new Set(cast.actualMarks.map((tile) => tile.toString()));
+      const landing = frame.tick + cast.actualDelay;
+      const recordedPlayerTile = playerTiles.get(landing);
+      if (recordedPlayerTile !== undefined && recordedMarks.has(recordedPlayerTile)) recordedUrnExposures.add(landing);
+      const marked = mode === 'party' ? [player, ...frame.teammates.map(({ id }) => world.getNpc(id)!)] : [player];
+      for (const { position } of marked) {
+        if (!phaseTwo.queueUrnbomb(position, tick, delay)) continue;
+        if (recordedMarks.has(position.toString())) marksMatched++;
+        else extraMarks++;
       }
     }
     engine.advanceTick(frame.after);
@@ -161,8 +115,9 @@ export function replayPhaseTwoParty(start: number, frames: readonly PhaseTwoFram
     damageIndex = history.length;
   }
   return {
-    ...results,
-    recordedUrnExposures: [...recordedUrnExposures].sort((a, b) => a - b),
+    urnTimingsMatched,
+    marksMatched,
+    extraMarks,
     matchedUrnDamage: [...simulatedUrnDamage].filter((tick) => recordedUrnExposures.has(tick)),
     extraUrnDamage: [...simulatedUrnDamage].filter((tick) => !recordedUrnExposures.has(tick)),
   };

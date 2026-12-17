@@ -87,6 +87,16 @@ export class ThrallSystem {
     }
   }
 
+  /** The `removed` NPCs are gone, and their ids may come back as other NPCs: a thrall on one of them drops it. */
+  forgetPlayerTargets(removed: ReadonlySet<ActorId>): void {
+    for (const thrall of this.thralls()) {
+      const state = thrall.state;
+      if (state.playerTargetId === null || !removed.has(state.playerTargetId)) continue;
+      state.playerTargetId = null;
+      state.lastPlayerAttackTick = null;
+    }
+  }
+
   runTurn(thrall: NpcActor<ThrallState>, ctx: ThrallTurnContext): ThrallTurnResult {
     const state = thrallDefinition.getState(thrall);
     if (!state) throw new TypeError(`'${thrall.id}' is not a thrall`);

@@ -964,7 +964,7 @@ describe('usePersistedSettings RuneLite camera defaults', () => {
     expect(result.current[0].statusBarsShowValues).toBe(false);
   });
 
-  it('defaults the ToB Mistake Tracker to on and remembers turning it off', () => {
+  it('defaults the Verzik Mistake Tracker to on and remembers turning it off', () => {
     const first = renderHook(() => usePersistedSettings());
     expect(first.result.current[0].verzikMistakesEnabled).toBe(true);
     first.unmount();

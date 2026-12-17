@@ -1519,26 +1519,16 @@ describe('PluginsPanel Tick Counter offset', () => {
 });
 
 describe('PluginsPanel groups', () => {
-  it('shows the enabled ToB Mistake Tracker only at Verzik', () => {
+  it('shows the enabled Verzik Mistake Tracker only at Verzik', () => {
     const onToggle = vi.fn();
     const view = render(<PluginsPanel {...baseProps} encounterKind="verzik" onVerzikMistakesToggle={onToggle} />);
-    expect(outline(view.container).slice(0, 3)).toEqual(['# Verzik Vitur', 'ToB Mistake Tracker', '# General']);
-    const toggle = screen.getByRole('switch', { name: 'ToB Mistake Tracker' });
+    expect(outline(view.container).slice(0, 3)).toEqual(['# Verzik Vitur', 'Verzik Mistake Tracker', '# General']);
+    const toggle = screen.getByRole('switch', { name: 'Verzik Mistake Tracker' });
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(toggle);
     expect(onToggle).toHaveBeenCalledOnce();
     view.rerender(<PluginsPanel {...baseProps} encounterKind="lobby" />);
-    expect(screen.queryByRole('switch', { name: 'ToB Mistake Tracker' })).toBeNull();
-  });
-
-  it('returns to the Verzik plugin when reopening a scrolled Plugins sidebar', () => {
-    const props = { ...baseProps, encounterKind: 'verzik' };
-    const view = render(<PluginsPanel {...props} />);
-    const scroller = view.container.querySelector<HTMLElement>('.plugins-content')!;
-    scroller.scrollTop = 500;
-    view.rerender(<PluginsPanel {...props} visible={false} />);
-    view.rerender(<PluginsPanel {...props} />);
-    expect(scroller.scrollTop).toBe(0);
+    expect(screen.queryByRole('switch', { name: 'Verzik Mistake Tracker' })).toBeNull();
   });
 
   const setTimer = { enabled: false, readOnly: false, onToggle: noop };

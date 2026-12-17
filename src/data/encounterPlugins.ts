@@ -1,4 +1,4 @@
-import { baseEncounterKind } from '../encounters/catalog';
+import { baseEncounterKind, isEncounterListed } from '../encounters/catalog';
 
 /**
  * Plugins that act only in certain encounters. The Plugins panel lists them, under the loaded
@@ -42,6 +42,15 @@ export function isEncounterPluginShown(plugin: EncounterPluginKey, encounterKind
   if (!encounterKind) return false;
   const encounters: readonly string[] = ENCOUNTER_PLUGINS[plugin].encounters;
   return encounters.includes(baseEncounterKind(encounterKind));
+}
+
+/**
+ * Whether `key` names an encounter plugin whose encounters are all unlisted (catalog `unlisted`):
+ * it can be reached only from inside one of them, so nothing outside should point at it.
+ */
+export function isUnlistedEncounterPlugin(key: string): boolean {
+  if (!Object.hasOwn(ENCOUNTER_PLUGINS, key)) return false;
+  return ENCOUNTER_PLUGINS[key as EncounterPluginKey].encounters.every((kind) => !isEncounterListed(kind));
 }
 
 /**

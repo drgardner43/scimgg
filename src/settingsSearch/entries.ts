@@ -726,12 +726,13 @@ const PLUGIN_ENTRIES: SearchEntry[] = [
     keywords: ['pathfinder colour', 'pathfinder color', 'marker colour', 'marker color'],
   }),
 
-  plugin('verzikMistakes', 'ToB Mistake Tracker', {
+  plugin('verzikMistakes', 'Verzik Mistake Tracker', {
     availability: 'At Verzik Vitur',
     whenUnavailable: { reason: 'Available at Verzik Vitur.' },
     keywords: [
       'verzik',
       'theatre of blood',
+      'tob mistake tracker',
       'tob mistakes',
       'bounce',
       'urnbomb',

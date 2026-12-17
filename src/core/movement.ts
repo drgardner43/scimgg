@@ -71,8 +71,9 @@ export function playerMoveToApproachTiles(
   currentPos: Coordinate,
   approachTiles: readonly Coordinate[],
   isRunning: boolean = true,
+  obstacle?: NpcBounds,
 ): MovementResult {
-  return walkBfsPath(currentPos, findPathToAnyTile(currentPos, approachTiles), isRunning);
+  return walkBfsPath(currentPos, findPathToAnyTile(currentPos, approachTiles, obstacle), isRunning);
 }
 
 export function playerMoveToNpc(

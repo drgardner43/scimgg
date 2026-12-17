@@ -7,14 +7,13 @@ import {
   VERZIK_BOUNCE_WINDUP_DELAY_CYCLES,
   VERZIK_DEATH_SOUND_EVENT,
   VERZIK_DEATH_SOUND_ID,
-  VERZIK_FOOTPRINT,
   VERZIK_IMPACT_AUDIO_EVENT,
   VERZIK_MATOMENOS_SPAWN,
   VERZIK_NPC_HIT_AUDIO_EVENT,
   VERZIK_NPC_HIT_SOUNDS,
+  VERZIK_PHASE_TWO_CENTER,
   VERZIK_PHASE_TWO_SPOTS,
 } from '../encounters/verzik/constants';
-import type { Coordinate } from '../types/simulation';
 import { coordinateFrom, pass, play, type SoundRules, silent, type TimedSound } from './EventAudioPlayer';
 
 const PHASE_TWO_CAST = 1514;
@@ -22,6 +21,7 @@ const URNBOMB_IMPACT = 1021;
 const BOUNCE_REACTION = 3201;
 const NYLOCAS_APPEAR = 684;
 const POWER_BLAST_IMPACT = 1418;
+const TRANSFER_HEAL = 167;
 const IMPACT_SOUNDS: ReadonlyMap<unknown, TimedSound[]> = new Map([
   ['urnbomb', [{ id: URNBOMB_IMPACT, range: 4 }]],
   ['lightning', [{ id: 581, range: 7 }]],
@@ -35,6 +35,16 @@ const IMPACT_SOUNDS: ReadonlyMap<unknown, TimedSound[]> = new Map([
   ['tornado', [{ id: 860, range: 6 }]],
   // G:t405 plays this at the recipient's pre-movement tile.
   ['yellow', [{ id: POWER_BLAST_IMPACT, range: 4 }]],
+  // verzik-normal.txt t2306, t2310 and t2495, on the transfer's source tile (PhaseTwoCombat).
+  ['athanatosHeal', [{ id: TRANSFER_HEAL, range: 6 }]],
+  [
+    'poisonTransfer',
+    [
+      { id: 1930, range: 6 },
+      { id: 3423, delayCycles: 20, range: 8 },
+    ],
+  ],
+  ['matomenosHeal', [{ id: TRANSFER_HEAL, range: 10 }]],
 ]);
 // These area sounds share the projectile's release delay in all 200 casts.
 const RELEASE_SOUNDS = new Map<number, number>([
@@ -42,10 +52,6 @@ const RELEASE_SOUNDS = new Map<number, number>([
   [VERZIK_PHASE_TWO_SPOTS.purple, 205],
   [VERZIK_PHASE_TWO_SPOTS.blood, 106],
 ]);
-const PHASE_TWO_CENTER: Coordinate = [
-  VERZIK_FOOTPRINT.position[0] + Math.floor(VERZIK_FOOTPRINT.size / 2),
-  VERZIK_FOOTPRINT.position[1] + Math.floor(VERZIK_FOOTPRINT.size / 2),
-];
 
 export const verzikAudioRules: SoundRules = {
   [ENCOUNTER_VISUAL_EVENT]: {
@@ -65,15 +71,15 @@ export const verzikAudioRules: SoundRules = {
             { id: PHASE_TWO_CAST, delayCycles: VERZIK_BOUNCE_WINDUP_DELAY_CYCLES },
             { id: URNBOMB_IMPACT, delayCycles: 25 },
           ],
-          { position: PHASE_TWO_CENTER, range: 10 },
+          { position: VERZIK_PHASE_TWO_CENTER, range: 10 },
         );
       }
       if (windup?.clipId !== 'urnbomb') return pass;
-      const sounds: TimedSound[] = [{ id: PHASE_TWO_CAST, position: PHASE_TWO_CENTER, range: 10 }];
+      const sounds: TimedSound[] = [{ id: PHASE_TWO_CAST, position: VERZIK_PHASE_TWO_CENTER, range: 10 }];
       for (const projectile of event.projectiles) {
         const id = RELEASE_SOUNDS.get(projectile.spotAnimId);
         if (id !== undefined) {
-          sounds.push({ id, position: PHASE_TWO_CENTER, range: 7, delayCycles: projectile.startDelayCycles });
+          sounds.push({ id, position: VERZIK_PHASE_TWO_CENTER, range: 7, delayCycles: projectile.startDelayCycles });
         }
       }
       return play(sounds);

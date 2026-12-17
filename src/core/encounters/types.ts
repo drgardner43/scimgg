@@ -163,7 +163,9 @@ export interface EncounterEngineRules {
    * damage reduction, temporary immunity, or a target that absorbs hits as healing).
    *
    * - `damage`: the hit deals this instead (a negative or non-finite value deals 0), and
-   *   `blockStatDrains` drops its stat-drain effects (`isStatDrainEffect`).
+   *   `blockStatDrains` drops its stat-drain effects (`isStatDrainEffect`). With it,
+   *   `defenceDrainBlockedMessage` is the game message for a dropped effect that would have lowered
+   *   Defence on this hit (`lowersDefence`); silent when absent.
    * - `heal`: the hit is absorbed. The target heals `amount` (a block splat if that heals nothing)
    *   and the hit does nothing else: no on-hit effects, equipment procs or bolt self-damage.
    */
@@ -230,7 +232,11 @@ export interface EncounterEngineRules {
    * (`EncounterContext.lockPlayerActionsUntil`) holds, which already drops every input.
    */
   playerStunned?: EncounterDynamic<boolean>;
-  /** An additional blocked rectangle for the player's ground and interaction paths. Read after the NPC band. */
+  /**
+   * An additional blocked rectangle for the player's routes: a walk, the approach to an NPC to attack
+   * or interact with, and the approach to an object. Read after the NPC band. The destination previews
+   * (`getLocInteractionDestination`) do not read it.
+   */
   playerPathObstacle?: EncounterDynamic<NpcBounds | undefined>;
 }
 
@@ -497,7 +503,15 @@ export type EncounterCommandContext = Pick<
   EncounterContext,
   'playerPos' | 'tick' | 'world' | 'spawnNpc' | 'despawnNpc'
 > &
-  Partial<Pick<EncounterContext, 'releasePlayerMovementBind'>>;
+  Partial<Pick<EncounterContext, 'releasePlayerMovementBind'>> & {
+    /**
+     * Once the command returns, ends the player's targeting of every NPC it despawned, for a command
+     * whose replacements may reuse those ids (a practice phase jump): the attack in progress, attack
+     * clicks still buffered for this tick's input band, and each thrall's memory of the player's
+     * target. The attack cooldown, special attack energy and every other input stand.
+     */
+    readonly endPlayerTargetingOfRemoved?: () => void;
+  };
 
 export type EncounterCompletionOwnership = 'encounter-owned' | 'external-owned';
 
@@ -569,6 +583,11 @@ export interface EncounterPlayerAttackStartedInfo {
   readonly additionalHits?: readonly EncounterPlayerAttackHitRoll[];
   /** The spell cast, by its catalog name, when the attack is one. */
   readonly spellId?: string;
+  /**
+   * The primary hit's launch rolls gave it a poison effect (a Smoke spell's chance, a poisoned
+   * weapon's), which it applies on landing if it deals damage and the target can be poisoned.
+   */
+  readonly carriesPoison?: true;
   /** See {@link EncounterPlayerAttackInfo.via}. */
   readonly via?: 'thrall';
 }

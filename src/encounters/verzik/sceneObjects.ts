@@ -11,7 +11,7 @@ import { VERZIK_WEB_NPC_ID } from './constants';
 import { VERZIK_THRONE, VERZIK_THRONE_BRIDGE_HEIGHT } from './phaseTwoOpening';
 
 // A:t386 places the visible floor web alongside NPC 8376, whose model only provides the click target.
-export const VERZIK_WEB_LOC_ID = 32734;
+const VERZIK_WEB_LOC_ID = 32734;
 const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 // A:t3 switches varbit 6400 to 1 as the throne NPC disappears. Cache 2772 has
 // the replacement at (30,36) on the bridge, which stands 96 units over the arena plane.

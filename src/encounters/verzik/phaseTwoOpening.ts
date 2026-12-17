@@ -1,9 +1,9 @@
 import type { EncounterContext } from '../../core/encounters/types';
+import { createVerzikNpc } from '../../npcs/verzik/actors';
 import type { Coordinate } from '../../types/simulation';
 import { VERZIK_FOOTPRINT } from './constants';
-import { emitVerzikDialogue } from './dialogue';
+import { emitVerzikDialogue } from './cues';
 import { createPhaseTwoBoss } from './PhaseTwoCombat';
-import { createVerzikNpc } from './phaseThree';
 
 // Captures A–P place the flying form at the throne before it travels due south.
 // L and N show all six pillar collapses. In most runs the northwest pillar is already down.

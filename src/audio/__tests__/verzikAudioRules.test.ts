@@ -6,8 +6,10 @@ import {
   VERZIK_GREEN_HIT_AUDIO,
   VERZIK_NPC_HIT_AUDIO,
   VERZIK_TORNADO_AUDIO,
+  VERZIK_TRANSFER_AUDIO,
   VERZIK_YELLOW_HIT_AUDIO,
 } from '../../encounters/verzik/__tests__/fixtures/verzikAudioCapture';
+
 import type { Coordinate } from '../../types/simulation';
 import type { AudioEngine } from '../AudioEngine';
 import { EventAudioPlayer } from '../EventAudioPlayer';
@@ -162,5 +164,12 @@ describe('Verzik server audio', () => {
     expect(hear([{ type: 'verzik_npc_hit_audio', eventId: 1, tick, npcTypeId }], [24, 20])).toEqual([
       [sound, 0, 'sfx'],
     ]);
+  });
+
+  it.each(Object.entries(VERZIK_TRANSFER_AUDIO))('plays the %s sounds on the transfer source tile', (kind, capture) => {
+    const event = impact(capture.tick, kind, capture.tile);
+    expect(hear([event], capture.tile)).toEqual(capture.sounds.map(expected));
+    const farthest = Math.max(...capture.sounds.map((sound) => sound[2]));
+    expect(hear([event], [capture.tile[0] + farthest + 1, capture.tile[1]])).toEqual([]);
   });
 });

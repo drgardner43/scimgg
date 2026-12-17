@@ -153,7 +153,10 @@ export const ENCOUNTER_CATALOG: readonly EncounterCatalogEntry[] = [
   // 9: Phase 2 snapshots project the attack timer, including the interval before repeat Reds.
   // 10: Phase jumps clear movement binds from the previous phase.
   // 11: A fresh Enrage setup anchors the tornado to the encounter's default player tile.
-  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 11 },
+  // 12: The Enrage opening tornado has a fixed tile; Nylocas close to melee contact at the room's edges;
+  //     a defeat from before a phase jump is ignored; thrall hits follow Verzik's target rules;
+  //     Athanatos is poisoned by any accurate hit of an attack and regenerates only on its own cycle.
+  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 12 },
 ];
 
 const ENTRY_BY_KIND: ReadonlyMap<string, EncounterCatalogEntry> = new Map(

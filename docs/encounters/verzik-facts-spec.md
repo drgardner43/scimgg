@@ -133,6 +133,9 @@ between the cast and the impact.
 | Matomenos summon | Area sound 684 at each spawn anchor, with range 7 and delays of 0 on the west and 10 on the east. The boss's 8117 clip plays frame sounds 3543 and 4013. | All 45 summons in A–P, including A:t152–154. The solo sim has the west spawn only |
 | Lightning impact | 581 at delay 0 and range 7 on the recipient's pre-move tile | All 54 first impacts, including A:t42 and the four-cycle logging offset at B:t106 |
 | Tornado contact | 860 at delay 0 and range 6 on the contact tile | All 20 contacts, including B:t358 |
+| Athanatos heal | 167 at delay 0 and range 6 on the Athanatos's centre tile, the 1587 transfer's source | `verzik-normal.txt` t2306, a four-player Normal Mode packet log |
+| Athanatos poison transfer | 1930 at delay 0 and range 6, and 3423 at delay 20 and range 8, on the Athanatos's centre tile | `verzik-normal.txt` t2310 and t2394 |
+| Matomenos heal | 167 at delay 0 and range 10 on the Matomenos's southwest tile, the 1587 transfer's source | `verzik-normal.txt` t2495 |
 
 The encounter declares the map square, NPC forms, summons, projectiles and animations in its
 manifests. Frame-sound extraction includes the Phase 2 urn and the Phase 3 motion and attack
@@ -196,7 +199,10 @@ intervals are the listed base speeds. See the phase timing below for Phase 3 enr
 | Listed max hits | 47 with no style specified, 50 bounce, about 80 after standing underneath | 63 melee, 33 magic, 33 ranged |
 
 In every phase, Verzik uses her Defence level and her magic defence bonus for her magic defence
-roll. Defence drains cannot lower her level. With the listed stats, the ordinary NPC roll formula
+roll. Defence drains cannot lower her level. A hit whose landed defence reduction she refuses (a
+Dragon warhammer special, say) gives "Verzik Vitur absorbs the defence reduction!", and a hit with
+no such reduction says nothing.
+[ToB strategy](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies?oldid=15434605). With the listed stats, the ordinary NPC roll formula
 gives `(200 + 9) × (70 + 64) = 28,006` in Phase 2 and `(150 + 9) × (100 + 64) = 26,076` in
 Phase 3. These are derived incoming-magic rolls. Outgoing magic accuracy still uses the Magic
 level from each phase's stat block.
@@ -205,6 +211,14 @@ level from each phase's stat block.
 Normal Mode boss HP scales from the five-player base to 87.5% for four players and 75% for
 three or fewer. The listed 3,500 therefore gives 2,625 HP at the three-player scale.
 [Jagex team scaling update](https://secure.runescape.com/m=news/theatre-of-blood-changes--deadman-summer-finals?oldschool=1) · [Normal Mode scaling](https://oldschool.runescape.wiki/w/Theatre_of_Blood#Bosses)
+
+The adds' infoboxes give their own stats. The Normal Mode Verzik Matomenos (8385) has Attack 1,
+Strength 1, Defence 50, Magic 50 and Ranged 1, no bonuses and a 15% fire weakness. The Maiden
+variant's levels of 100 do not apply; with Defence 50 its defence roll is `(50 + 9) × 64 = 3,776`.
+The solo model keeps its 150 HP. The combat Nylocas (Ischyros 8381, Toxobolos 8382, Hagios 8383)
+share a 15% fire weakness and 100% poison and venom resistance. Their levels keep the solo model's
+low-defence approximation, as the webs' do.
+[Nylocas Matomenos](https://oldschool.runescape.wiki/w/Nylocas_Matomenos?oldid=15434131) · [Nylocas Ischyros](https://oldschool.runescape.wiki/w/Nylocas_Ischyros?oldid=15359977) · [Nylocas Toxobolos](https://oldschool.runescape.wiki/w/Nylocas_Toxobolos?oldid=15359978) · [Nylocas Hagios](https://oldschool.runescape.wiki/w/Nylocas_Hagios?oldid=15372974)
 
 ## Phase boundaries
 
@@ -493,17 +507,31 @@ the add's health bar recovering without a heal splat, independently of the heal 
 to Verzik. The published Normal Mode stats list 180 HP, 50 Defence and Magic, and a
 15% fire weakness. The solo model uses 135 HP on the three-player scale. A one-fifth
 incoming hit, with a minimum of one on a successful roll, and two HP regenerated every ten
-ticks from spawn +3 approximate the direct splats and 30-unit health bars. The recordings
+ticks from spawn +3 approximate the direct splats and 30-unit health bars. That regeneration
+replaces the default NPC hitpoint timer. The recordings
 leave the unreduced rolls and exact regeneration timing open. A direct kill before the red
-threshold makes the next purple cast eligible. [Nylocas Athanatos](https://oldschool.runescape.wiki/w/Nylocas_Athanatos)
+threshold makes the next purple cast eligible. A corpse still on its death clip does not hold
+that cast back, and the landing purple replaces it. Once the poison transfer starts, the add has left
+the fight: a hit still in flight, the player's or a thrall's, lands as 0 and kills nothing, as on a
+Matomenos being absorbed or dismissed, and its burn and poison end so a pulse cannot kill it either. That is a simulator choice; the captures show no hit landing in that window. [Nylocas Athanatos](https://oldschool.runescape.wiki/w/Nylocas_Athanatos)
 
 The first successful abyssal tentacle hit marks the Athanatos in C:t75, F:t42 and H:t24.
 C:t67 and t71 show two earlier misses without an aura. B:t42 and F:t124 show the same
 mark on a noxious halberd hit. M:t38 and O:t41 show the toxic and blazing blowpipes marking
 at launch. These cases agree with the Wiki's rule that a hit from a poison- or venom-capable
 weapon triggers the green aura. The solo model checks accuracy at launch for these weapons,
-poisoned daggers, and hits made while wearing a serpentine helm. It does not roll the weapon's
-ordinary poison chance for the mark. [Nylocas Athanatos](https://oldschool.runescape.wiki/w/Nylocas_Athanatos)
+poisoned daggers, and hits made while wearing a serpentine helm. Any accurate hit of the launch
+marks, so a poisoned dagger special whose first stab misses still marks on an accurate second. It does not roll the weapon's
+ordinary poison chance for the mark. Two magic cases are simulator choices, since the Wiki gives the
+interaction but not its tick. An accurate cast from a charged Trident of the swamp, Trident of the swamp (e)
+or Toxic staff of the dead marks at launch, as the blowpipe does. A Smoke spell marks at launch only
+when its own 1-in-8 poison roll succeeds on a damaging hit; the spell's poison cannot land, because
+Athanatos resists poison, but the Wiki names Smoke's poison as another way to kill it.
+The charged Toxic staff of the dead also envenoms with its melee attack
+([Toxic staff of the dead](https://oldschool.runescape.wiki/w/Toxic_staff_of_the_dead?oldid=15421763)),
+so an accurate melee hit with it marks at launch too, again a simulator choice for the timing. The
+uncharged staff does not mark.
+[Nylocas Athanatos](https://oldschool.runescape.wiki/w/Nylocas_Athanatos?oldid=15359976)
 
 The 3×3 footprint allows player movement. G:t28–29 shows a Walk here click onto (28,25),
 inside the active Athanatos at southwest anchor (28,24), while the exploding Nylocas are still
@@ -636,6 +664,10 @@ its target. The blast can still hit teammates. In A:t44, the target takes 8 dama
 distance of three, and a teammate at a distance of two takes 27. In Phase 3 at J:t242,
 Verzik's tank also takes 27 at two tiles from a Nylocas that was pursuing another player.
 The damage is dealt when the explosion sequence starts, and the actor despawns three ticks later.
+Like a transferring Athanatos, an exploding add takes a hit still in flight as 0 and is not killed
+by it, and its burn and poison end as it commits (simulator choice). Verzik's death does not cut the clip short: in `verzik-normal.txt`
+Nylocas #44697 explodes at t2786, Verzik dies at t2788 and the add is removed at t2789. The solo
+model keeps an add that is already exploding to its usual +3 and removes the others with her.
 The three explosion sequences last 60 client cycles in cache 2772, with a one-frame loop tail.
 The renderer uses that tail to hold the final pose until despawn. The poison and absorption
 exits for Athanatos and Matomenos use the same one-frame tail.
@@ -731,7 +763,8 @@ projectile breaks a web and the trapped player moves the following tick without 
 4-damage hit leaving half the web's health bar followed by a 26-damage snap. The Entry
 Mode guide describes damage based on the web's remaining health. The solo Normal Mode
 model scales its 26–55 roll by the surviving fraction. Its exact damage formula is
-unmeasured. Aranea boots suppress a snap once every eight ticks. The binding remains
+unmeasured. Aranea boots suppress a snap once every eight ticks, with the message "Your Aranea
+boots let you avoid the spider-based attack." ([Aranea boots](https://oldschool.runescape.wiki/w/Aranea_boots?oldid=15192520)). The binding remains
 until the web expires. [Sticky webs](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Sticky_webs) · [Entry Mode webs](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Entry_Mode#Verzik_Vitur) · [Aranea boots](https://oldschool.runescape.wiki/w/Aranea_boots) · [Web NPC](https://oldschool.runescape.wiki/w/Web_%28Verzik_Vitur%29)
 
 All 12 yellow casts use 8126 and mark pools with graphic 1595 on the windup tick. The graphics
@@ -752,7 +785,10 @@ protection, attached graphic and sound in all 40 cases.
 Verzik resumes movement at +14 and winds up again at +21 in all 12 casts. In F:t409–410 the
 recorder's Scythe swing lands its three splats as the windup starts. In J:t332–334 an Attack
 click during the charge loses its target before the next walk click. In D:t520–521 a Scythe
-swing on the blast tick lands at +15. Verzik stays clickable during the charge. The attack
+swing on the blast tick lands at +15. Verzik stays clickable during the charge. In
+`verzik-normal.txt` t2681 an attack during the charge is refused with "Verzik Vitur is currently
+immune!", and at t2695 a player on a pool at impact gets "The power resonating here protects you
+from the blast." with 1597. The model drops an attack on the web walk without a message. The attack
 lock blocks weapon swings until a fresh click on the blast tick. The existing hit queue allows prior hits on the
 windup tick and blocks hits landing during the charge through +14. The strategy guide gives
 80 as the unprotected maximum.
@@ -1080,6 +1116,8 @@ pre-movement tile. In Phase 2, it supplies the recorded windup. For cabbages, it
 recorded facing to identify the primary target, then derives the marks and their shared arrival
 tick from the actors' tiles. The recorder keeps their own tile and protection prayer. The
 engine's urn hazard resolver checks whether the recorder takes damage on a predicted mark.
+The committed regression replays the A:t136 volley below this way, with a recorder-only control;
+the other rows are from the full backtest, not the committed tests.
 
 | Phase 2 check on the same recorded windups | Recorder only | Replay party |
 | --- | ---: | ---: |
@@ -1205,9 +1243,10 @@ remain unresolved at the resolution of the public export. [Blert HP table, MIT, 
 
 ## Simulator checkpoints
 
-The direct `/verzik` route opens on solo Normal Mode Phase 3 at 2,625 HP. **Enrage** opens at 525 HP with a
-tornado anchored to the default player tile and the first basic at +5. An in-fight jump to Enrage
-places the tornado relative to the player's current tile. **P2** opens with the throne departure
+The direct `/verzik` route opens on solo Normal Mode Phase 3 at 2,625 HP. **Enrage** opens at 525 HP with its
+tornado on a fixed tile, (32,23), three tiles north of the default player tile, and the first basic at +5.
+The fixed tile keeps the opening independent of collision, which the run's opening actors are built
+before. An in-fight jump to Enrage samples the tornado relative to the player's current tile. **P2** opens with the throne departure
 and pillar collapse, then starts the flying form at 2,625 HP with four-tick slots and continues into
 Phase 3 six ticks after defeat. It includes urnbombs, bounce, lightning,
 purple casts, the red summon and blood spells. The NPC Attack Timer skips the quiet absorption slot
@@ -1220,12 +1259,19 @@ The P3 jump plays the Phase 2 exit for two ticks and the transition for four tic
 spawns Phase 3 at 2,625 HP. Its first attack is six ticks after that spawn.
 The jumps replace the encounter's actors and attack schedule while keeping the player's gear,
 remaining supplies, stats, position and special energy. Movement binds from bounces and webs
-clear for the tick after the jump. P2 jumps straight to the flying form.
+clear for the tick after the jump, and a boss killed with the health control just before
+the jump does not defeat the boss that replaces it. P2 jumps straight to the flying form.
 Reds begins with the normal Matomenos summon on the following boss turn.
 
 The Phase 3 scheduler uses the captured basic intervals, the special order and the fixed special
 recovery windows. It queues basic hits through combat and checks yellow cover and tornado contact
-on the player's start-of-tick tile. Webs bind after player movement. The default Scythe preset wears Radiant
-oathplate and carries a locator orb for the green ball. Verzik defaults to the Zeal unlock for
-players without a saved preference.
+on the player's start-of-tick tile. Webs bind after player movement. The default Scythe preset
+wears Radiant oathplate and carries a locator orb for the green ball.
+
+No capture isolates a thrall's hits on Verzik or her adds. The simulator assumes they follow the
+same target rules as the player's: they heal Verzik during the Reds absorption, deal a fifth to
+Athanatos and deal nothing to Phase 3 during the web walk and yellow charge. Revisit this when a
+recording shows a thrall hitting through one of those windows.
+The infobox XP bonuses (30% in Phase 2, 57.5% in Phase 3) are not applied: the shared XP path has
+no per-target multiplier, so combat XP against Verzik is the ordinary rate.
 Phase 1, party behavior and the other raid modes are outside these checkpoints.

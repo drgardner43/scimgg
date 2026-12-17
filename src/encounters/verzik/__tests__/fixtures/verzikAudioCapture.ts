@@ -63,3 +63,22 @@ export const VERZIK_GREEN_HIT_AUDIO = {
   hpAfter: 28,
   sound: [1418, 0, 8],
 } as const;
+
+// verzik-normal.txt, a four-player Normal Mode packet log. Server area sounds beside each transfer
+// projectile, on the projectile's source tile (map square 49_67 local): Athanatos's centre tile
+// (southwest 34,24) and the Matomenos's southwest tile. Sounds are [id, delay in client cycles, range].
+export const VERZIK_TRANSFER_AUDIO = {
+  // t2306: Athanatos heals Verzik with 1587.
+  athanatosHeal: { tick: 2306, tile: [35, 25], sounds: [[167, 0, 6]] },
+  // t2310 and t2394: Athanatos poisons Verzik with 1588.
+  poisonTransfer: {
+    tick: 2310,
+    tile: [35, 25],
+    sounds: [
+      [1930, 0, 6],
+      [3423, 20, 8],
+    ],
+  },
+  // t2495: the Matomenos heals Verzik with 1587.
+  matomenosHeal: { tick: 2495, tile: [24, 26], sounds: [[167, 0, 10]] },
+} as const;

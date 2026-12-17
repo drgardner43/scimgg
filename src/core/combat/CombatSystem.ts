@@ -38,6 +38,7 @@ import {
   appliesOnAccurateHit,
   applySpecialAttackEffects,
   isStatDrainEffect,
+  lowersDefence,
 } from './player/specialAttacks/postHitEffects';
 import type { OnKillEffect, SpecialAttackEffect } from './player/specialAttacks/types';
 import { scalePlayerHitDamage } from './playerHitApplication';
@@ -250,7 +251,13 @@ export interface NpcHitPrayerCheck {
 }
 
 export type TargetHitResolution =
-  | { readonly kind: 'damage'; readonly damage: number; readonly blockStatDrains?: boolean }
+  | {
+      readonly kind: 'damage';
+      readonly damage: number;
+      readonly blockStatDrains?: boolean;
+      /** The game message when `blockStatDrains` drops an effect that would have lowered the target's Defence. */
+      readonly defenceDrainBlockedMessage?: string;
+    }
   | { readonly kind: 'heal'; readonly amount: number };
 
 export interface CombatBridge {
@@ -1252,6 +1259,7 @@ export class CombatSystem {
       rolledDamage === scaleRoll(attack.maxDamage);
 
     let blockStatDrains = false;
+    let defenceDrainBlockedMessage: string | undefined;
     // A thrall's hit, credited to the player: the encounter's target-hit rule sees it only if it asks to.
     const thrallHit =
       !this.isPlayerActor(source) && isPlayerCredited({ sourceId: source.id, creditedToId: attack.creditedToId });
@@ -1276,6 +1284,7 @@ export class CombatSystem {
       }
       baseDamage = this.normalizeNonNegativeInt(targetHit.damage);
       blockStatDrains = targetHit.blockStatDrains === true;
+      defenceDrainBlockedMessage = blockStatDrains ? targetHit.defenceDrainBlockedMessage : undefined;
       // A hit its target changed shows no max-hit splat: no capture has one on a changed hit. Leviathan
       // doubles magic at the wound and in the pathfinder's area, and none of its packet logs' 43s is on
       // a magic hit; its 43s are all ranged, which the wound passes through unchanged
@@ -1350,6 +1359,10 @@ export class CombatSystem {
             ? attack.postHitEffects.filter(appliesOnAccurateHit)
             : [];
       const eligible = blockStatDrains ? landed.filter((effect) => !isStatDrainEffect(effect)) : landed;
+      // Only a reduction the hit would really have made: one that landed, not a blocked target's every special.
+      if (defenceDrainBlockedMessage !== undefined && landed.some(lowersDefence)) {
+        bridge.events.emit({ type: 'game_message', kind: 'game', segments: [{ text: defenceDrainBlockedMessage }] });
+      }
       if (eligible.length > 0) {
         applySpecialAttackEffects(source, target, damageApplied.effectiveDamage, eligible, world.tick);
       }

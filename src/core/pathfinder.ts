@@ -182,11 +182,15 @@ export function findPath(start: Coordinate, end: Coordinate, obstacle?: NpcBound
  * the west, east, south, north, then diagonal expansion reaches first. Empty when the player already
  * stands on one, or when none can be reached and nothing nearer the first can.
  */
-export function findPathToAnyTile(start: Coordinate, destinations: readonly Coordinate[]): Coordinate[] {
+export function findPathToAnyTile(
+  start: Coordinate,
+  destinations: readonly Coordinate[],
+  obstacle?: NpcBounds,
+): Coordinate[] {
   const [first] = destinations;
   if (!first) return [];
-  if (destinations.length === 1) return findPath(start, first);
-  return findPathToFirstTile(start, first, new Set(destinations.map(([x, y]) => `${x},${y}`)));
+  if (destinations.length === 1) return findPath(start, first, obstacle);
+  return findPathToFirstTile(start, first, new Set(destinations.map(([x, y]) => `${x},${y}`)), obstacle);
 }
 
 /** `destinations` null: the search ends on `end` alone. Otherwise on any listed tile, falling back toward `end`. */

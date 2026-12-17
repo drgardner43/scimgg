@@ -43,6 +43,7 @@ import { createLobbySceneBuilder } from '../render/scene/lobbySceneBuilder';
 import { createOlmSceneBuilder } from '../render/scene/olmSceneBuilder';
 import type { SceneBuilderFactory } from '../render/scene/sceneBuilderFactory';
 import { createSolHereditSceneBuilder } from '../render/scene/solHereditSceneBuilder';
+import { createVerzikSceneBuilder } from '../render/scene/verzikSceneBuilder';
 import { createYamaSceneBuilder } from '../render/scene/yamaSceneBuilder';
 import { createZukSceneBuilder } from '../render/scene/zukSceneBuilder';
 import type { WidgetModelSource } from '../render/widgetModel/widgetModelPoser';
@@ -477,6 +478,7 @@ export const ENCOUNTER_PRESENTATION_MODULES: readonly EncounterPresentationModul
   },
   {
     kind: 'verzik',
+    sceneBuilder: createVerzikSceneBuilder,
     defaultCamera: { yaw: 0, pitch: -54, zoom: 235 },
     setupCameras: [{ mechanics: { verzikStart: 'phase-two-entry' }, camera: { yaw: 0, pitch: -38, zoom: 160 } }],
     audioRules: verzikAudioRules,

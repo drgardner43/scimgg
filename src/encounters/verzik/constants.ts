@@ -5,6 +5,13 @@ export const VERZIK_MAP_SQUARE = { x: 49, y: 67 } as const;
 export const VERZIK_PHASE_TWO_NPC_ID = 8372;
 export const VERZIK_ACTOR_ID = 'verzik-phase-two';
 export const VERZIK_FOOTPRINT: { position: Coordinate; size: number } = { position: [31, 25], size: 3 };
+/** Both forms' solo HP: the Normal Mode infobox and Jagex's team scaling (facts spec, Normal Mode combat stats). */
+export const SOLO_HP = 2625;
+/** Phase 2 Verzik's centre tile: her casts' distances, the knockback bearing, Athanatos's facing and her area sounds. */
+export const VERZIK_PHASE_TWO_CENTER: Coordinate = [
+  VERZIK_FOOTPRINT.position[0] + Math.floor(VERZIK_FOOTPRINT.size / 2),
+  VERZIK_FOOTPRINT.position[1] + Math.floor(VERZIK_FOOTPRINT.size / 2),
+];
 export const VERZIK_PLAYER_START: Coordinate = [32, 20];
 export const VERZIK_IDLE_SEQ_ID = 8113;
 export const VERZIK_URNBOMB_SEQ_ID = 8114;
@@ -25,6 +32,8 @@ export const VERZIK_PHASE_TWO_SPOTS = {
   bloodSplash: 85,
 };
 export const VERZIK_IMPACT_AUDIO_EVENT = 'verzik_impact_audio';
+/** Said when her stat-drain immunity refuses a defence reduction (https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies?oldid=15434605). */
+export const VERZIK_DEFENCE_DRAIN_MESSAGE = 'Verzik Vitur absorbs the defence reduction!';
 export const VERZIK_NPC_HIT_AUDIO_EVENT = 'verzik_npc_hit_audio';
 export const VERZIK_TRANSITION_ID = 'verzik-phase-transition';
 export const VERZIK_TRANSITION_NPC_ID = 8373;
@@ -70,6 +79,16 @@ export const VERZIK_PHASE_THREE_SPOTS = {
   web: 1601,
   tornadoImpact: 1602,
 };
+/**
+ * Every projectile and graphic Verzik's fight cues: the attacks, pools, webs and their impacts. The
+ * render config preloads them; a practice jump drops the replaced fight's ones (`cueCutBeforeTick`).
+ */
+export const VERZIK_FIGHT_SPOT_ANIM_IDS: readonly number[] = [
+  VERZIK_URNBOMB_PROJECTILE_ID,
+  VERZIK_URNBOMB_IMPACT_ID,
+  ...Object.values(VERZIK_PHASE_TWO_SPOTS),
+  ...Object.values(VERZIK_PHASE_THREE_SPOTS),
+];
 
 export const VERZIK_TORNADO_ID = 'verzik-tornado';
 export const VERZIK_TORNADO_NPC_ID = 8386;

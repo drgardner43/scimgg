@@ -1686,7 +1686,7 @@ export class SimulationEngine {
       movementResult = { position: [...player.position] as Coordinate, stepTiles: [] };
     } else if (interactionLoc) {
       // The route is the engine's, not the click target's: the nearest approach tile from here.
-      movementResult = playerMoveToApproachTiles(player.position, interactionLoc.approachTiles, shouldRun);
+      movementResult = playerMoveToApproachTiles(player.position, interactionLoc.approachTiles, shouldRun, obstacle);
     } else if (interactionNpc) {
       // Already in a widened reach (a ranged Douse), the player stays put; cardinal contact keeps
       // the route, which is empty beside the NPC anyway.
@@ -4766,6 +4766,8 @@ export class SimulationEngine {
   }
 
   private runEncounterCommand(command: EncounterCommand): readonly EmittableGameEvent[] | null {
+    const removed = new Set<ActorId>();
+    let endTargeting = false;
     const result = this.encounter.executeCommand?.(
       command,
       {
@@ -4773,17 +4775,35 @@ export class SimulationEngine {
         tick: this.worldState.tick,
         world: this.worldState,
         releasePlayerMovementBind: () => this.releasePlayerMovementBind(),
+        endPlayerTargetingOfRemoved: () => {
+          endTargeting = true;
+        },
         // Encounter commands are the practice aids, so everything they spawn is tagged here, once,
         // for every encounter. Mechanic toggles then leave these instances alone.
         spawnNpc: (actor) => {
           actor.spawnOrigin = 'practice';
           this.spawnEncounterNpc(actor);
         },
-        despawnNpc: (npcId) => this.despawnEncounterNpc(npcId),
+        despawnNpc: (npcId) => {
+          removed.add(npcId);
+          this.despawnEncounterNpc(npcId);
+        },
       },
       this.mechanicsConfig,
     );
+    if (endTargeting) this.endPlayerTargetingOf(removed);
     return result ? (result.gameEvents ?? []) : null;
+  }
+
+  /** See {@link EncounterCommandContext.endPlayerTargetingOfRemoved}. */
+  private endPlayerTargetingOf(removed: ReadonlySet<ActorId>): void {
+    if (removed.size === 0) return;
+    const player = this.player();
+    if (player.attackTarget !== null && removed.has(player.attackTarget)) clearPlayerAttackIntent(player);
+    player.pendingInputOps = player.pendingInputOps.filter(
+      (op) => op.type !== 'attack_target' || op.targetId === null || !removed.has(op.targetId),
+    );
+    this.thrallSystem.forgetPlayerTargets(removed);
   }
 
   /**
