@@ -1205,8 +1205,10 @@ remain unresolved at the resolution of the public export. [Blert HP table, MIT, 
 
 ## Simulator checkpoints
 
-The direct `/verzik` route opens on solo Normal Mode Phase 3 at 2,625 HP. **Enrage** opens at 525 HP with a
-tornado anchored to the default player tile and the first basic at +5. An in-fight jump to Enrage
+A direct `/verzik` link without a phase opens on solo Normal Mode Phase 3 at 2,625 HP,
+regardless of the previously saved start. Links can select `?phase=phase-two-entry` or
+`?phase=enrage` explicitly. **Enrage** opens at 525 HP with a tornado anchored to the
+default player tile and the first basic at +5. An in-fight jump to Enrage
 places the tornado relative to the player's current tile. **P2** opens with the throne departure
 and pillar collapse, then starts the flying form at 2,625 HP with four-tick slots and continues into
 Phase 3 six ticks after defeat. It includes urnbombs, bounce, lightning,

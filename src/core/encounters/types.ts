@@ -808,7 +808,7 @@ export interface DebugFlagInfo {
 export interface EncounterRouteQueryCodec {
   /** Every parameter name it reads or writes. */
   readonly params: readonly string[];
-  /** The mechanics `search` asks for; null when it carries none of `params`. A bad value falls back to a valid one, and it never throws. */
+  /** The mechanics `search` asks for; null leaves the saved setup in charge. A bad value falls back to a valid one, and it never throws. */
   readonly read: (search: URLSearchParams) => Partial<MechanicsConfig> | null;
   /** The raw query, without `?`, for the saved `mechanics`; '' for the default setup, so the plain route stays plain. */
   readonly write: (mechanics: Readonly<Partial<MechanicsConfig>>) => string;
