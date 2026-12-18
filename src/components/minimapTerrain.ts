@@ -544,7 +544,9 @@ export function computeTileLights(mapData: MapSquareData, level: number): Int32A
  * (cache/src/main/java/net/runelite/cache/MapImageDumper.java at e30376689b): Verzik's floor,
  * overlay 100, is magenta with a secondary color. A color whose hue comes out negative (red-purples
  * such as her carpet, overlay 103) wraps within the 16-bit HSL, as the 3D terrain's
- * `adjustOverlayLight` mask and RuneLite's `JagexColor.packHSL` do, instead of reading as no color.
+ * `adjustOverlayLight` mask and RuneLite's `JagexColor.packHSL`
+ * (cache/src/main/java/net/runelite/cache/models/JagexColor.java at e30376689b) do, instead of
+ * reading as no color.
  */
 export function buildOverlayMinimapHsls(
   overlayLoader: OverlayTypeLoader,

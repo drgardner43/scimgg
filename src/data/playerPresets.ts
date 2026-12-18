@@ -2530,13 +2530,16 @@ EQUIPMENT_PRESETS.verzik = {
       boots: 31097, // Avernic treads (max)
       ring: 28307, // Ultor ring
     },
+    // The specials zig-zag down column 1 (dagger, then claws). The worn Scythe is two-handed and no
+    // switch carries an off-hand, so nothing drops and there is no free slot: the boosts fill row 1,
+    // then brews in columns 1-2 and restores in 3-4, the utilities bottom-right.
     inventory: parseInventoryFromSetup([
       { id: 5698 }, // Dragon dagger(p++)
-      null,
       { id: 23685 }, // Divine super combat potion(4)
       { id: 12695 }, // Super combat potion(4)
-      { id: 13652 }, // Dragon claws
       { id: 12625 }, // Stamina potion(4)
+      { id: 13652 }, // Dragon claws
+      { id: 6685 }, // Saradomin brew(4)
       { id: 3024 }, // Super restore(4)
       { id: 3024 },
       ...Array.from({ length: 2 }, () => [{ id: 6685 }, { id: 6685 }, { id: 3024 }, { id: 3024 }]).flat(),

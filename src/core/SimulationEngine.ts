@@ -524,6 +524,8 @@ export class SimulationEngine {
   private lastTickStunned = false;
   /** Run at the start of the next tick; see {@link queueEncounterCommand}. */
   private pendingEncounterCommands: EncounterCommand[] = [];
+  /** See {@link getHostileTargetResets}. Never reset: it only has to differ across a reset. */
+  private hostileTargetResets = 0;
   private completionOwnership: EncounterCompletionOwnership = 'encounter-owned';
   private pendingNpcDefeats: PendingNpcDefeat[] = [];
   private configuredStats: PlayerStats;
@@ -4787,8 +4789,19 @@ export class SimulationEngine {
     return result ? (result.gameEvents ?? []) : null;
   }
 
+  /**
+   * How many times an encounter command has reset the player's hostile targets
+   * ({@link EncounterCommandContext.resetPlayerHostileTargets}). A click aimed at an NPC before the
+   * count moved names the replaced fight, whatever now holds that id, so input still in flight
+   * outside the engine (the UI's input-lag buffer) compares it before it applies the click.
+   */
+  public getHostileTargetResets(): number {
+    return this.hostileTargetResets;
+  }
+
   /** See {@link EncounterCommandContext.resetPlayerHostileTargets}. */
   private resetPlayerHostileTargets(): void {
+    this.hostileTargetResets += 1;
     const player = this.player();
     clearPlayerAttackIntent(player);
     player.lastAttackTarget = undefined;

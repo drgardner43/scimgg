@@ -845,6 +845,25 @@ export class VerzikEncounter implements Encounter {
       : undefined;
   }
 
+  /**
+   * Her footprint on spin +0 during her own turn, before `processNpcTick` starts the spin and sets
+   * `webStart`: the web walk began on an earlier tick, she stands on the anchor so she takes no step,
+   * and her action is due, which is exactly when that turn starts the spin. It holds only before her
+   * step this tick, so it stays out of `spinFootprint`: the player's path reads that after the NPC
+   * turns, and on the tick she arrives at the anchor this test would already pass there, locking the
+   * player a tick before the spin.
+   */
+  private spinStartingFootprint(ctx: EncounterContext): typeof WEB_FOOTPRINT | undefined {
+    const boss = ctx.world.getNpc(VERZIK_PHASE_THREE_ID);
+    return this.webWalk !== null &&
+      this.webWalk.tick !== ctx.tick &&
+      boss?.alive &&
+      chebyshevDistance(boss.position, WEB_ANCHOR) === 0 &&
+      ctx.tick >= boss.combat.nextActionTick
+      ? WEB_FOOTPRINT
+      : undefined;
+  }
+
   private createTornado(ctx: EncounterContext, respawn: boolean): NpcActor {
     // Blert S4:t1108 and H12:t1238 extend the opening range to eight tiles from the
     // pre-move tile. Group captures put replacement spawns three to five tiles away. The uniform draw
@@ -856,7 +875,7 @@ export class VerzikEncounter implements Encounter {
     const minimum = respawn ? 3 : 2;
     const maximum = respawn ? 5 : 8;
     const playerTile = ctx.playerPos;
-    const locked = this.spinFootprint(ctx.tick, ctx.world);
+    const locked = this.spinFootprint(ctx.tick, ctx.world) ?? this.spinStartingFootprint(ctx);
     const candidates: Coordinate[] = [];
     for (let x = playerTile[0] - maximum; x <= playerTile[0] + maximum; x++) {
       for (let y = playerTile[1] - maximum; y <= playerTile[1] + maximum; y++) {

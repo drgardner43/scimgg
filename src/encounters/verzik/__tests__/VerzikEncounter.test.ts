@@ -2278,45 +2278,78 @@ describe('Verzik Phase 3', () => {
       expect(index).toBeGreaterThanOrEqual(0);
       return { draw: (index + 0.5) / band.length, tile: band[index] };
     };
-    const spawnAt = ({ elapsed, respawn }: { elapsed: number; respawn: boolean }) => {
+    const PLAYER: Coordinate = [32, 20];
+    const spawnAt = ({
+      elapsed,
+      respawn,
+      from = [29, 21],
+    }: {
+      elapsed: number;
+      respawn: boolean;
+      from?: Coordinate;
+    }) => {
+      const start = (roll: () => number) => {
+        const engine = setup({ tile: PLAYER, mechanics: { infiniteHealth: true }, roll });
+        engine['worldState'].getNpc(BOSS)!.position = [...from];
+        prepareNextSpecial(engine, 'webs');
+        return engine;
+      };
+      // The same run up to the spawn tick, so the spin tick is known before it comes.
+      const spin = approachWebSpin(start(() => 0.4));
       let random = 0.4;
-      const engine = setup({ mechanics: { infiniteHealth: true }, roll: () => random });
+      const engine = start(() => random);
       const encounter = engine['encounter'] as VerzikEncounter;
-      const spin = beginWebSpin(engine);
       const tick = spin + elapsed;
-      advance(engine, tick - 1);
+      advance(engine, tick - 1, PLAYER);
       const boss = engine['worldState'].getNpc(BOSS)!;
-      expect(boss.position).toEqual([29, 21]);
-      const player = engine.getState().playerPosition;
-      expect(inFootprint(player)).toBe(false);
+      const before = [...boss.position];
+      expect(inFootprint(PLAYER)).toBe(false);
       if (respawn) {
         encounter['enraged'] = true;
         encounter['tornadoRespawnAt'] = tick;
       } else {
         boss.vitals.hp = 525;
       }
-      const { draw, tile } = drawFor(player, respawn, inFootprint);
+      const { draw, tile } = drawFor(PLAYER, respawn, inFootprint);
       random = draw;
-      advance(engine, tick);
-      expect(boss.position).toEqual([29, 21]);
+      advance(engine, tick, PLAYER);
+      const spinning = cue(engine).some(({ animations }) => animations.some(({ clipId }) => clipId === 'web'));
+      expect(spinning).toBe(elapsed === 0);
       const tornado = engine['worldState'].getNpc(VERZIK_TORNADO_ID)!;
       expect(tornado.spawnTick).toBe(tick);
-      return { position: tornado.position, interior: tile };
+      return { position: tornado.position, interior: tile, before, after: [...boss.position] };
     };
 
     it.each([
-      { name: 'an opening', respawn: false },
-      { name: 'a replacement', respawn: true },
-    ])('keeps $name spawn out of her footprint through +29', ({ respawn }) => {
-      const { position } = spawnAt({ elapsed: 29, respawn });
+      { name: 'an opening', respawn: false, elapsed: 0 },
+      { name: 'a replacement', respawn: true, elapsed: 0 },
+      { name: 'an opening', respawn: false, elapsed: 29 },
+      { name: 'a replacement', respawn: true, elapsed: 29 },
+    ])('keeps $name spawn out of her footprint $elapsed ticks into the spin', ({ respawn, elapsed }) => {
+      // On +0 the spawn comes in her turn before the spin starts, with her already at the anchor.
+      const { position, before, after } = spawnAt({ elapsed, respawn });
+      expect(before).toEqual([29, 21]);
+      expect(after).toEqual([29, 21]);
       expect(inFootprint(position)).toBe(false);
     });
 
     it.each([
       { name: 'an opening', respawn: false },
       { name: 'a replacement', respawn: true },
+    ])('lets $name spawn inside the anchor footprint on her last walking step', ({ respawn }) => {
+      // She arrives at the anchor this tick and spins on the next, so nothing is locked yet.
+      const { position, interior, before, after } = spawnAt({ elapsed: -1, respawn, from: [30, 22] });
+      expect(before).toEqual([30, 22]);
+      expect(after).toEqual([29, 21]);
+      expect(position).toEqual(interior);
+    });
+
+    it.each([
+      { name: 'an opening', respawn: false },
+      { name: 'a replacement', respawn: true },
     ])('lets $name spawn inside her footprint again from +30 (inferred boundary)', ({ respawn }) => {
-      const { position, interior } = spawnAt({ elapsed: 30, respawn });
+      const { position, interior, after } = spawnAt({ elapsed: 30, respawn });
+      expect(after).toEqual([29, 21]);
       expect(position).toEqual(interior);
     });
   });
@@ -2329,8 +2362,11 @@ describe('Verzik Phase 3', () => {
   };
 
   it('walks a tornado straight through her footprint during the web spin', () => {
-    // Solo ff196fc1-fefe-4c13-8656-67d28890e2e2 t1158–1165: Verzik spins at (29,21), the player's
-    // pre-move tile is (36,24) from t1159, and the tornado goes (32,20), (33,21), (34,22), (35,23).
+    // Solo ff196fc1-fefe-4c13-8656-67d28890e2e2 t1158–1165: Verzik spins at (29,21) and the player's
+    // pre-move tile at t1159 is (36,24). The recorded tornado goes (32,20), (33,21), (34,22), then
+    // (34,23), (34,24), (34,25), (33,26), (32,27) as the player moves on. This test holds the player at
+    // (36,24): its first two steps are the observed prefix into her footprint, and (35,23) is a
+    // synthetic continuation toward the fixed player.
     const player: Coordinate = [36, 24];
     const engine = setup({ tile: player, mechanics: { infiniteHealth: true } });
     const spin = beginWebSpin(engine);

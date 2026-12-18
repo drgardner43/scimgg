@@ -169,12 +169,14 @@ export const ENCOUNTER_CATALOG: readonly EncounterCatalogEntry[] = [
   //     A center stomp goes south, and a bounced player can attack from reaction +4. A chasing
   //     Nylocas lights no new fuse after her death and dies at her bat morph; a blast reaches one band
   //     less far on its south-east diagonal. The poison transfer rolls 65–75, and the throne
-  //     departure double-steps at +3. An uncovered yellow rolls 50–80. Tornadoes spawn outside her
-  //     footprint during the web spin, and an Enrage practice jump draws its tornado from the combat
-  //     stream. A Nylocas reaching contact on her lethal tick lights no fuse. The engine rolls and
-  //     caps yellow and lightning damage, and web launch delays no longer draw from the combat
-  //     stream. Version 13 plays back only.
-  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 14 },
+  //     departure double-steps at +3. An uncovered yellow rolls 50–80. Version 13 plays back only.
+  // 15: Tornadoes spawn outside her footprint while the web spin locks it, from spin +0 through +29.
+  //     An Enrage practice jump draws its tornado from the combat stream, and a practice jump resets
+  //     every hostile target the player and their thrall held. Web launch delays no longer draw from
+  //     the combat stream. The engine rolls yellow and lightning damage as it lands, capped at the
+  //     previous tick's HP. A Nylocas reaching contact on her lethal tick lights no fuse. Version 14
+  //     plays back only.
+  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 15 },
 ];
 
 const ENTRY_BY_KIND: ReadonlyMap<string, EncounterCatalogEntry> = new Map(

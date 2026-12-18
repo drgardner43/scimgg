@@ -383,4 +383,11 @@ describe('buildOverlayMinimapHsls', () => {
     expect(hsl).toBe(packHsl(-31, 140, 80) & 0xffff);
     expect(hsl).toBeGreaterThanOrEqual(0);
   });
+
+  it('leaves a textured overlay without a texture loader unpainted unless it has a secondary color', () => {
+    const textured = (secondaryColor = -1) => ({ ...overlay({ color: 0x123456, secondaryColor }), texture: 7 });
+    const hsls = buildOverlayMinimapHsls(loaderOf([textured(), textured(0x222222)]), null);
+    expect(hsls.get(1)).toBe(-1);
+    expect(hsls.get(2)).toBe(packHsl(40, 50, 60));
+  });
 });

@@ -16,7 +16,10 @@ describe('Verzik loadouts', () => {
     expect(equipment.shield).toBeUndefined();
     expect(inventory).toHaveLength(28);
     const ids = inventory.map((item) => item?.id);
-    expect(ids.slice(0, 6)).toEqual([5698, undefined, 23685, 12695, 13652, 12625]);
+    // The worn Scythe is two-handed and no switch carries an off-hand, so nothing drops: no free slot.
+    expect(ids.filter((id) => id === undefined)).toEqual([]);
+    // The specials zig-zag down column 1 (slots 1 and 5); the boosts fill the rest of row 1.
+    expect(ids.slice(0, 8)).toEqual([5698, 23685, 12695, 12625, 13652, 6685, 3024, 3024]);
     expect(ids).not.toContain(7159);
     expect(getMeleeWeaponPoisonSeverity(ids[0])).toBeDefined();
     expect(ids.slice(25)).toEqual([22081, 25818, 27281]);
@@ -29,7 +32,7 @@ describe('Verzik loadouts', () => {
       COMBINATION_RUNE.aether,
     ]);
 
-    expect(ids.filter((id) => id === 6685)).toHaveLength(8);
+    expect(ids.filter((id) => id === 6685)).toHaveLength(9);
     expect(ids.filter((id) => id === 3024)).toHaveLength(6);
     expect(ids.filter((id) => id === 13441)).toHaveLength(5);
     for (const [slot, id] of ids.entries()) {
