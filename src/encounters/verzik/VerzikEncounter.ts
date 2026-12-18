@@ -95,7 +95,7 @@ export const VERZIK_START_KEY = 'verzikStart';
 const YELLOW_IMMUNE_MESSAGE = 'Verzik Vitur is currently immune!';
 const ARANEA_MESSAGE = 'Your Aranea boots let you avoid the spider-based attack.';
 const YELLOW_PROTECTED_MESSAGE = 'The power resonating here protects you from the blast.';
-type Start = 'phase-two-combat' | 'phase-two-entry' | 'phase-three' | 'enrage';
+type Start = 'phase-two-combat' | 'phase-two-entry' | 'phase-three' | 'webs' | 'enrage';
 /** The start a run takes without a setup, or with one this build does not know: the Phase 2 entry. */
 const DEFAULT_START = 'phase-two-entry' satisfies Start;
 
@@ -103,6 +103,7 @@ export const VERZIK_PHASE_JUMPS = {
   'phase-two-combat': { label: 'P2', hp: SOLO_HP },
   reds: { label: 'Reds', hp: PHASE_TWO_REDS_HP },
   'phase-three': { label: 'P3', hp: SOLO_HP },
+  webs: { label: 'Webs', hp: SOLO_HP },
   enrage: { label: 'Enrage', hp: ENRAGE_HP },
 } as const satisfies Record<VerzikPracticePhase, { label: string; hp: number }>;
 
@@ -111,6 +112,7 @@ export function readVerzikStart(value: unknown): Start {
   switch (value) {
     case 'phase-two-combat':
     case 'phase-three':
+    case 'webs':
     case 'enrage':
       return value;
     default:
@@ -124,10 +126,11 @@ export const VERZIK_CONTROLS: EncounterControls = {
     {
       key: VERZIK_START_KEY,
       label: 'Start',
-      info: 'P2 opens with the pillar collapse and continues into P3.',
+      info: 'P2 opens with the pillar collapse and continues into P3. Webs opens P3 with her walk to the web spin.',
       choices: [
         { value: 'phase-two-entry', label: 'P2' },
         { value: 'phase-three', label: 'P3' },
+        { value: 'webs', label: 'Webs' },
         { value: 'enrage', label: 'Enrage' },
       ],
       setup: true,
@@ -195,6 +198,21 @@ function createTornadoNpc(position: Coordinate, tick: number): NpcActor {
 const WEB_LAUNCH_SALT = 0x5eb1a7e5;
 function webLaunchDelay(tick: number, shot: number): number {
   return Math.floor((fmix32((Math.imul(tick, 3) + shot) ^ WEB_LAUNCH_SALT) / 0x100000000) * 11);
+}
+
+/**
+ * The unit step toward an offset under the 2:1 rule: each axis moves when it is more than half the
+ * other. A:t476, t480 and t483 settle the exact 2:1 boundary for tornadoes: on it, the step takes the
+ * next direction in increasing OSRS angle. Verzik's spin turns follow the same rule.
+ */
+function twoToOneStep(dx: number, dy: number): [number, number] {
+  const horizontal = Math.abs(dx);
+  const vertical = Math.abs(dy);
+  const sameSign = dx < 0 === dy < 0;
+  return [
+    2 * horizontal > vertical || (2 * horizontal === vertical && sameSign) ? Math.sign(dx) : 0,
+    2 * vertical > horizontal || (2 * vertical === horizontal && !sameSign) ? Math.sign(dy) : 0,
+  ];
 }
 
 function emitPlayerGraphic(ctx: EncounterContext, spotAnimId: number, height = 0): void {
@@ -293,8 +311,9 @@ export class VerzikEncounter implements Encounter {
     this.jumpTornadoDue = false;
     this.tornadoMovesAt = 1;
     this.pendingTornadoHeal = 0;
-    this.nextSpecial = 0;
-    this.basics = 0;
+    // The Webs start's first turn is the first web walk, with the first spin's rules (webSpins 0).
+    this.nextSpecial = this.start === 'webs' ? SPECIALS.indexOf('webs') : 0;
+    this.basics = this.start === 'webs' ? 4 : 0;
     this.previousProjectileStyle = null;
     this.webWalk = null;
     this.webStart = null;
@@ -566,10 +585,15 @@ export class VerzikEncounter implements Encounter {
     } else {
       this.throwWeb(boss, ctx);
     }
-    // During the spin Verzik turns without a combat target. Approximate the
-    // observed eight-way turns using the solo player's pre-movement tile.
-    faceTile(boss, ctx.playerPos);
-    boss.facing = (Math.round(boss.facing / 256) * 256) & 2047;
+    // During the spin Verzik turns without a combat target, toward the tornado's 2:1 step from her
+    // centre tile to the solo player's pre-move tile: Hard Mode 81/81 and Normal Mode 16/16 recorded
+    // turns, against 66/81 and 13/16 for the nearest octant (facts spec, Webs and yellow pools).
+    const half = Math.floor(boss.size / 2);
+    const [stepX, stepY] = twoToOneStep(
+      ctx.playerPos[0] - (boss.position[0] + half),
+      ctx.playerPos[1] - (boss.position[1] + half),
+    );
+    if (stepX !== 0 || stepY !== 0) boss.facing = exactBearing(stepX, stepY);
   }
 
   moveNpc(npc: NpcActor, ctx: EncounterContext): NpcMovementRequest[] {
@@ -613,18 +637,9 @@ export class VerzikEncounter implements Encounter {
 
     if (npc.id === VERZIK_TORNADO_ID) {
       if (ctx.tick < this.tornadoMovesAt || chebyshevDistance(npc.position, ctx.playerPos) === 0) return [];
-      // A:t476, t480 and t483 settle the exact 2:1 boundary. When the bearing
-      // is on that boundary, prefer the next direction in increasing OSRS angle.
       const [x, y] = npc.position;
-      const dx = ctx.playerPos[0] - x;
-      const dy = ctx.playerPos[1] - y;
-      const horizontal = Math.abs(dx);
-      const vertical = Math.abs(dy);
-      const sameSign = dx < 0 === dy < 0;
-      const step: Coordinate = [
-        x + (2 * horizontal > vertical || (2 * horizontal === vertical && sameSign) ? Math.sign(dx) : 0),
-        y + (2 * vertical > horizontal || (2 * vertical === horizontal && !sameSign) ? Math.sign(dy) : 0),
-      ];
+      const [stepX, stepY] = twoToOneStep(ctx.playerPos[0] - x, ctx.playerPos[1] - y);
+      const step: Coordinate = [x + stepX, y + stepY];
       // canNpcTakeStep checks the tile's walkability along with its collision flags.
       return canNpcTakeStep(npc.position, step, { width: 1, height: 1 })
         ? [{ npcId: npc.id, path: [step] }]
@@ -1122,13 +1137,11 @@ export class VerzikEncounter implements Encounter {
         }
       }
     } else {
-      // Ordinary volleys follow the player's pre-move tile.
-      for (let pad = 0; pad <= 1 && candidates.length < 3; pad++) {
-        candidates.length = 0;
-        for (let x = playerX - 3 - pad; x <= playerX + 2 + pad; x++) {
-          for (let y = playerY - 3 - pad; y <= playerY + 2 + pad; y++) {
-            if (isWalkableTile(x, y) && footprintDistance(boss, [x, y]) > 0) candidates.push([x, y]);
-          }
+      // Ordinary volleys target the [−3,+2] square around the player's pre-move tile, outside her
+      // footprint (Hard Mode 243/243 shots). It always holds at least nine tiles on the room floor.
+      for (let x = playerX - 3; x <= playerX + 2; x++) {
+        for (let y = playerY - 3; y <= playerY + 2; y++) {
+          if (isWalkableTile(x, y) && footprintDistance(boss, [x, y]) > 0) candidates.push([x, y]);
         }
       }
     }

@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { getArenaAllowUnboundedFallback, getArenaConfig, setArenaConfig } from '../../../core/constants';
 import { SimulationEngine } from '../../../core/SimulationEngine';
-import { VERZIK_PHASE_THREE_SPOTS } from '../../../encounters/verzik/constants';
+import {
+  VERZIK_PHASE_THREE_NPC_ID,
+  VERZIK_PHASE_THREE_SPOTS,
+  VERZIK_PHASE_TWO_NPC_ID,
+} from '../../../encounters/verzik/constants';
+import { VERZIK_RENDER_CONFIG } from '../../../encounters/verzik/renderConfig';
 import { VERZIK_START_KEY, VerzikEncounter } from '../../../encounters/verzik/VerzikEncounter';
 import { VerzikSceneCompositor } from '../verzikSceneBuilder';
 
@@ -70,5 +75,15 @@ describe('VerzikSceneCompositor stale cues', () => {
     engine.setBossHp(0);
     engine.advanceTick([32, 20]);
     expect(new VerzikSceneCompositor()['encounterEffectFilter'](engine.getState())).toBeUndefined();
+  });
+});
+
+describe('Verzik head bars', () => {
+  it('gives her Phase 2 and Phase 3 forms head bar type 20, as every capture does', () => {
+    const headBarTypes = new Map(
+      VERZIK_RENDER_CONFIG.preloadNpcTypes?.map(({ npcTypeId, headBarType }) => [npcTypeId, headBarType]),
+    );
+    expect(headBarTypes.get(VERZIK_PHASE_TWO_NPC_ID)).toBe(20);
+    expect(headBarTypes.get(VERZIK_PHASE_THREE_NPC_ID)).toBe(20);
   });
 });

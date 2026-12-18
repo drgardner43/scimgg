@@ -1398,6 +1398,34 @@ describe('Verzik Phase 3', () => {
     expect(boss.combat.targetId).toBe(engine['worldState'].getPlayer()!.id);
   });
 
+  it.each([
+    // tob-normal-mage-packet-data-1.txt t2618, t2625 and t2634; tob-hmt-5-packet-data-1(no-maiden).txt
+    // t7262 and t7267. The nearest octant would give south-west, north-west, north-west, south-west and
+    // north-west.
+    { offset: [-4, -2], facing: 512, name: 'west' },
+    { offset: [-12, 5], facing: 512, name: 'west' },
+    { offset: [-5, 10], facing: 1024, name: 'north' },
+    { offset: [-2, 4], facing: 1024, name: 'north' },
+    // Clear-cut and boundary cases of the same 2:1 rule.
+    { offset: [-4, -4], facing: 256, name: 'south-west' },
+    { offset: [4, 2], facing: 1536, name: 'east' },
+    { offset: [2, -4], facing: 0, name: 'south' },
+    { offset: [4, -2], facing: 1792, name: 'south-east' },
+  ] as const)('turns during the spin to face $name of her centre for a player at $offset', ({ offset, facing }) => {
+    // The turns fit the tornado's 2:1 step rule from her centre tile to the player's pre-move tile
+    // (Hard Mode 81/81, Normal Mode 16/16), not the nearest octant (66/81 and 13/16).
+    const engine = setup({ tile: [32, 20], mechanics: { infiniteHealth: true } });
+    const spin = beginWebSpin(engine);
+    const boss = engine['worldState'].getNpc(BOSS)!;
+    const tile: Coordinate = [32 + offset[0], 24 + offset[1]];
+    expect(isWalkableTile(...tile)).toBe(true);
+    advance(engine, spin + 4);
+    engine['worldState'].getPlayer()!.position = tile;
+    advance(engine, spin + 5, tile);
+    expect(boss.position).toEqual([29, 21]);
+    expect(boss.facing).toBe(facing);
+  });
+
   it.each(WEB_OPENINGS)('matches the web-spinning opener facing $facing after $previousSpins prior spins', (trace) => {
     const tile: Coordinate = [26, 21];
     const engine = setup({ tile, mechanics: { infiniteHealth: true } });
@@ -1571,6 +1599,107 @@ describe('Verzik Phase 3', () => {
     expect(engine.getState().npcs).toContainEqual(expect.objectContaining({ npcTypeId: 8376, position: trace.tile }));
     advance(engine, 15);
     expect(engine.getDamageHistory()).toEqual([]);
+  });
+
+  // The ordinary volley's candidate tiles around a pre-move tile, in the sampler's column-major order,
+  // with Verzik spinning at the anchor.
+  const webCandidates = ([px, py]: Coordinate): Coordinate[] => {
+    const tiles: Coordinate[] = [];
+    for (let x = px - 3; x <= px + 2; x++) {
+      for (let y = py - 3; y <= py + 2; y++) {
+        const inFootprint = x >= 29 && x <= 35 && y >= 21 && y <= 27;
+        if (isWalkableTile(x, y) && !inFootprint) tiles.push([x, y]);
+      }
+    }
+    return tiles;
+  };
+  // Combat draws that make one volley take `targets` in order, each drawn from what is left.
+  const webDraws = (player: Coordinate, targets: Coordinate[]): number[] => {
+    const left = webCandidates(player);
+    return targets.map((target) => {
+      const index = left.findIndex(([x, y]) => x === target[0] && y === target[1]);
+      expect(index).toBeGreaterThanOrEqual(0);
+      left.splice(index, 1);
+      return (index + 0.5) / (left.length + 1);
+    });
+  };
+  const webShots = (engine: SimulationEngine) =>
+    cue(engine)
+      .flatMap(({ projectiles }) => projectiles)
+      .filter(({ spotAnimId }) => spotAnimId === 1601);
+
+  it('binds a stationary player under a web from the spin volley and snaps it at expiry', () => {
+    const player: Coordinate = [32, 20];
+    const rolls: number[] = [];
+    // Otherwise each volley takes the last candidates, two columns east of the player.
+    const engine = setup({ tile: player, mechanics: { infiniteHealth: true }, roll: () => rolls.shift() ?? 0.999 });
+    const spin = beginWebSpin(engine);
+    advance(engine, spin + 4, player);
+    rolls.push(...webDraws(player, [player]));
+    advance(engine, spin + 5, player);
+    expect(webShots(engine)).toContainEqual(
+      expect.objectContaining({ target: { kind: 'tile', position: player }, endDelayCycles: 60 }),
+    );
+    const land = spin + 7;
+    advance(engine, land, player);
+    expect(engine.getState().npcs).toContainEqual(expect.objectContaining({ npcTypeId: 8376, position: player }));
+    const away: Coordinate = [30, 20];
+    for (let tick = land + 1; tick < land + 14; tick++) {
+      advance(engine, tick, away);
+      expect(engine.getState().playerPosition).toEqual(player);
+    }
+    expect(engine.getDamageHistory().filter(({ source }) => source === 'Verzik webs')).toEqual([]);
+    advance(engine, land + 14, player);
+    expect(engine.getDamageHistory().filter(({ source }) => source === 'Verzik webs')).toEqual([
+      expect.objectContaining({ tick: land + 14 }),
+    ]);
+    advance(engine, land + 15, away);
+    expect(engine.getState().playerPosition).toEqual(away);
+  });
+
+  it('lets a player run through active webs without binding them', () => {
+    // tob-normal-mage-packet-data-1.txt t2648–2649: the player runs from (33,34) to (31,34) across the
+    // web at (32,34), then on to (29,34) across the web at (30,34), and is not held.
+    const engine = setup({ tile: [33, 34], mechanics: { infiniteHealth: true } });
+    if (!engine['worldState'].getPlayer()!.isRunEnabled) engine.applyAction({ type: 'runToggle' });
+    const encounter = engine['encounter'] as VerzikEncounter;
+    engine['worldState'].getNpc(BOSS)!.combat.nextActionTick = 100;
+    encounter['webFlights'] = [
+      { tile: [32, 34], landTick: 1 },
+      { tile: [30, 34], landTick: 1 },
+    ];
+    advance(engine, 1, [33, 34]);
+    expect(engine.getState().npcs.filter(({ npcTypeId }) => npcTypeId === 8376)).toHaveLength(2);
+    advance(engine, 2, [31, 34]);
+    expect(engine.getState().playerPosition).toEqual([31, 34]);
+    advance(engine, 3, [29, 34]);
+    expect(engine.getState().playerPosition).toEqual([29, 34]);
+    expect(engine.getLastTickEvents()).not.toContainEqual(
+      expect.objectContaining({ overheadText: 'I was stuck in a web!' }),
+    );
+    advance(engine, 4, [27, 34]);
+    expect(engine.getState().playerPosition).toEqual([27, 34]);
+  });
+
+  it('can throw a volley that leaves a stationary player’s tile clear', () => {
+    // tob-hmt-5-packet-data-1(no-maiden).txt t7263: the player stands at (28,24) and all three webs
+    // land three tiles west, at (25,23), (25,26) and (25,24). The sampler has no mandatory web on the
+    // player's tile.
+    const player: Coordinate = [28, 24];
+    const targets: Coordinate[] = [
+      [25, 23],
+      [25, 26],
+      [25, 24],
+    ];
+    const rolls: number[] = [];
+    const engine = setup({ tile: player, mechanics: { infiniteHealth: true }, roll: () => rolls.shift() ?? 0.999 });
+    const spin = beginWebSpin(engine);
+    advance(engine, spin + 4, player);
+    rolls.push(...webDraws(player, targets));
+    advance(engine, spin + 5, player);
+    expect(webShots(engine).map(({ target }) => target)).toEqual(
+      targets.map((position) => ({ kind: 'tile', position })),
+    );
   });
 
   it('takes the snap after running onto a web on its last active tick', () => {
@@ -2706,12 +2835,67 @@ describe('Verzik Phase 2 combat', () => {
     expect(cue(engine)[0]?.projectiles[0].spotAnimId).toBe(spotAnimId);
   });
 
+  describe('the Webs practice start', () => {
+    const webShotTicks = (engine: SimulationEngine, from: number, to: number) => {
+      const ticks: number[] = [];
+      for (let tick = from; tick <= to; tick++) {
+        advance(engine, tick);
+        const shots = cue(engine)
+          .flatMap(({ projectiles }) => projectiles)
+          .filter(({ spotAnimId }) => spotAnimId === 1601);
+        if (shots.length > 0) ticks.push(tick);
+      }
+      return ticks;
+    };
+    // Her first boss cue is the spin: no basic attack comes before it.
+    const firstBossCue = (engine: SimulationEngine, from: number) => {
+      for (let tick = from; tick <= from + 20; tick++) {
+        advance(engine, tick);
+        const clip = cue(engine)
+          .flatMap(({ animations }) => animations)
+          .find(({ actorId }) => actorId === BOSS);
+        if (clip) return { tick, clipId: clip.clipId };
+      }
+      return expect.fail('Expected a Verzik cue');
+    };
+    const expectWebOpening = (engine: SimulationEngine, spawn: number) => {
+      const boss = engine['worldState'].getNpc(BOSS)!;
+      expect(boss).toMatchObject({ npcTypeId: 8374, position: [29, 23], vitals: { hp: 2625 } });
+      expect(boss.combat.attackSpeed).not.toBe(5);
+      // Her first turn, at +6, starts the web walk: two steps south to the anchor, then the spin.
+      const spin = firstBossCue(engine, spawn + 1);
+      expect(spin).toEqual({ tick: spawn + 8, clipId: 'web' });
+      expect(boss.position).toEqual([29, 21]);
+      expect(boss.history.get(spawn + 6)).toEqual([29, 22]);
+      // A first spin facing south, the way she walked: no far-side opener, near-player volleys from +4.
+      expect(boss.facing).toBe(0);
+      expect(webShotTicks(engine, spin.tick + 1, spin.tick + 6)).toEqual([spin.tick + 4, spin.tick + 5, spin.tick + 6]);
+    };
+
+    it('opens a full-health Phase 3 whose first turn walks to the webs', () => {
+      const engine = setup({ start: 'webs', tile: [32, 20], mechanics: { infiniteHealth: true } });
+      expect(engine.getState().playerPosition).toEqual([32, 20]);
+      expect(engine.getState().npcs.map(({ npcTypeId }) => npcTypeId)).toEqual([8374]);
+      expectWebOpening(engine, 0);
+    });
+
+    it('starts the same opening from a practice jump', () => {
+      const engine = setup({ start: 'phase-three', tile: [32, 20], mechanics: { infiniteHealth: true } });
+      advance(engine, 10);
+      expect(engine.queueEncounterCommand({ encounter: 'verzik', type: 'jump-to-phase', phase: 'webs' })).toBe(true);
+      advance(engine, 11);
+      expect(engine.getState().npcs.map(({ npcTypeId }) => npcTypeId)).toEqual([8374]);
+      expectWebOpening(engine, 11);
+    });
+  });
+
   it('offers playable starts and opens the plain route on P2 with the throne departure', () => {
     expect(VERZIK_CONTROLS.mechanicsToggles).toEqual([
       expect.objectContaining({
         choices: [
           { value: 'phase-two-entry', label: 'P2' },
           { value: 'phase-three', label: 'P3' },
+          { value: 'webs', label: 'Webs' },
           { value: 'enrage', label: 'Enrage' },
         ],
       }),
@@ -2767,6 +2951,7 @@ describe('Verzik Phase 2 combat', () => {
     expect(encounterCountsDownFightStart('verzik', {}, 'entry')).toBe(true);
     expect(encounterCountsDownFightStart('verzik', {}, 'restart')).toBe(false);
     expect(countsDown('phase-three', 'restart')).toBe(true);
+    expect(countsDown('webs', 'restart')).toBe(true);
     expect(countsDown('enrage', 'restart')).toBe(true);
   });
 

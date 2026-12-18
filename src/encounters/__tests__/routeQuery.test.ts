@@ -86,6 +86,7 @@ describe('Verzik start query', () => {
   it.each([
     ['phase-two-entry', 'phase-two-entry', ''],
     ['phase-three', 'phase-three', 'phase=phase-three'],
+    ['webs', 'webs', 'phase=webs'],
     ['enrage', 'enrage', 'phase=enrage'],
     // The test-only combat start opens the entry, which writes back as the plain address.
     ['phase-two-combat', 'phase-two-entry', ''],

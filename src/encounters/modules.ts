@@ -471,7 +471,7 @@ export const ENCOUNTER_CORE_MODULES: readonly EncounterCoreModule[] = [
     descriptor: {
       kind: 'verzik',
       displayName: 'Verzik Vitur',
-      description: 'Fight Verzik in solo Normal Mode from Phase 2, Phase 3, or enrage.',
+      description: 'Fight Verzik in solo Normal Mode from Phase 2, Phase 3, webs, or enrage.',
       mapSquare: VERZIK_MAP_SQUARE,
       playerStart: [...VERZIK_PLAYER_START],
       loadsMapLocs: true,

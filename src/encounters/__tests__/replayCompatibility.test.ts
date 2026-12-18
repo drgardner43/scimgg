@@ -1511,6 +1511,30 @@ const SCENARIOS: readonly Scenario[] = [
       expect(states[10].npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625, maxHp: 2625 })]);
     },
   },
+  {
+    id: 'verzik/webs',
+    kind: 'verzik',
+    mechanics: { [VERZIK_START_KEY]: 'webs', infiniteHealth: true },
+    seeds: {},
+    combatSeed: 8,
+    startPosition: [32, 20],
+    equipment: {},
+    ticks: 16,
+    script: {
+      14: { walk: [30, 20] },
+    },
+    verify: ({ states, events }) => {
+      expect(states[0].npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625, position: [29, 23] })]);
+      expect(states[7].npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, position: [29, 21] })]);
+      const cues = events.flat().filter(isEncounterVisualEvent);
+      const bossClips = cues.flatMap(({ tick, animations }) =>
+        animations.filter(({ actorId }) => actorId === VERZIK_PHASE_THREE_ID).map(({ clipId }) => ({ tick, clipId })),
+      );
+      expect(bossClips[0]).toEqual({ tick: 8, clipId: 'web' });
+      const volleys = cues.filter(({ projectiles }) => projectiles.some(({ spotAnimId }) => spotAnimId === 1601));
+      expect(volleys.map(({ tick }) => tick)).toEqual([12, 13, 14, 15, 16]);
+    },
+  },
 ];
 
 let arena = getArenaConfig();

@@ -502,7 +502,7 @@ export const ENCOUNTER_PRESENTATION_MODULES: readonly EncounterPresentationModul
     // The throne view for the Phase 2 entry, which is also what an unset or unknown start runs as
     // (`readVerzikStart`); the room view for every start that opens in the fight.
     defaultCamera: { yaw: 0, pitch: -38, zoom: 160 },
-    setupCameras: (['phase-three', 'enrage', 'phase-two-combat'] as const).map((verzikStart) => ({
+    setupCameras: (['phase-three', 'webs', 'enrage', 'phase-two-combat'] as const).map((verzikStart) => ({
       mechanics: { verzikStart },
       camera: VERZIK_FIGHT_CAMERA,
     })),
@@ -512,7 +512,7 @@ export const ENCOUNTER_PRESENTATION_MODULES: readonly EncounterPresentationModul
       tagline: 'Theatre of Blood · Normal Mode',
       setupContext: 'Verzik Vitur',
       entryName: 'Verzik Vitur',
-      blurb: 'Start at Phase 2, Phase 3 or enrage.',
+      blurb: 'Start at Phase 2, Phase 3, webs or enrage.',
       portrait: {
         npcTypeId: VERZIK_PHASE_THREE_NPC_ID,
         idleSeqId: VERZIK_PHASE_THREE_SEQS.idle,

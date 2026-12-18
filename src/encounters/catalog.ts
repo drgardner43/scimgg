@@ -176,7 +176,11 @@ export const ENCOUNTER_CATALOG: readonly EncounterCatalogEntry[] = [
   //     the combat stream. The engine rolls yellow and lightning damage as it lands, capped at the
   //     previous tick's HP. A Nylocas reaching contact on her lethal tick lights no fuse. Version 14
   //     plays back only.
-  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 15 },
+  // 16: During the web spin Verzik turns toward the tornado's 2:1 step from her centre to the player,
+  //     not the nearest octant, which also sets the death form's facing after a kill mid-spin. A
+  //     Webs practice start and jump open Phase 3 with her walk to the first web spin. Version 15
+  //     plays back only.
+  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 16 },
 ];
 
 const ENTRY_BY_KIND: ReadonlyMap<string, EncounterCatalogEntry> = new Map(

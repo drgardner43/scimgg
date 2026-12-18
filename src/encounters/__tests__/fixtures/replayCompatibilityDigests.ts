@@ -542,6 +542,7 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=13': '206216aa',
     'engine=32,verzik=14': '206216aa',
     'engine=32,verzik=15': '206216aa',
+    'engine=32,verzik=16': '206216aa',
   },
   'verzik/phase-two-center-stomp': {
     'engine=32,verzik=8': 'b8e4e3a2',
@@ -552,6 +553,7 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=13': '5c8301b7',
     'engine=32,verzik=14': '796d7b84',
     'engine=32,verzik=15': '796d7b84',
+    'engine=32,verzik=16': '796d7b84',
   },
   'verzik/phase-two-entry': {
     'engine=32,verzik=1': '5487927a',
@@ -569,6 +571,7 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=13': 'a33f27fb',
     'engine=32,verzik=14': '635c074e',
     'engine=32,verzik=15': '635c074e',
+    'engine=32,verzik=16': '635c074e',
   },
   'verzik/practice-enrage-after-bounce': {
     'engine=32,verzik=10': 'da571b31',
@@ -577,6 +580,7 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=13': '3a691491',
     'engine=32,verzik=14': '3a691491',
     'engine=32,verzik=15': '59d8f107',
+    'engine=32,verzik=16': '59d8f107',
   },
   'verzik/enrage': {
     'engine=32,verzik=1': 'a20617de',
@@ -594,6 +598,7 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=13': '25404d77',
     'engine=32,verzik=14': '25404d77',
     'engine=32,verzik=15': '25404d77',
+    'engine=32,verzik=16': '25404d77',
   },
   'verzik/practice-p3-jump': {
     'engine=32,verzik=1': 'ed8d4283',
@@ -611,6 +616,7 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=13': '06ffe9c3',
     'engine=32,verzik=14': '06ffe9c3',
     'engine=32,verzik=15': '06ffe9c3',
+    'engine=32,verzik=16': '06ffe9c3',
   },
   'verzik/practice-p3-from-full': {
     'engine=32,verzik=1': '68f896fc',
@@ -628,5 +634,9 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=13': '3d5dc07d',
     'engine=32,verzik=14': '3d5dc07d',
     'engine=32,verzik=15': '3d5dc07d',
+    'engine=32,verzik=16': '3d5dc07d',
+  },
+  'verzik/webs': {
+    'engine=32,verzik=16': '610df68c',
   },
 };

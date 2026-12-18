@@ -629,7 +629,7 @@ describe('encounter registration invariants', () => {
     expect(encounterDefaultCamera(untouched.encounter.kind, untouched.mechanicsConfig)).toEqual(throneView);
     const entry = run({ verzikStart: 'phase-two-entry' });
     expect(encounterDefaultCamera(entry.encounter.kind, entry.mechanicsConfig)).toEqual(throneView);
-    for (const verzikStart of ['phase-three', 'enrage', 'phase-two-combat']) {
+    for (const verzikStart of ['phase-three', 'webs', 'enrage', 'phase-two-combat']) {
       const state = run({ verzikStart });
       expect(encounterDefaultCamera(state.encounter.kind, state.mechanicsConfig), verzikStart).toEqual(phaseThreeView);
     }

@@ -271,6 +271,11 @@ In A–P, Verzik speaks overhead one tick into the throne departure on NPC 8371,
 on the tick the active Phase 3 form 8374 spawns. The Phase 2 setup also displays the opening
 line above 8371 on the opening frame. The initial load uses the configured countdown.
 On a restart, the throne departure itself serves as the Phase 2 lead-in. The Phase 3 jump plays its transition and dialogue.
+The Webs practice start, and the matching jump, open a full-health Phase 3 at (29,23) with webs
+as the next special and her first turn at +6 due, so that turn starts the walk to the anchor. She
+takes two steps south and spins at +8 under the first-spin rules: the walk faces south, so there
+is no far-side opener and the near-player volleys start at spin +4. It is a practice shortcut;
+real runs reach the first spin after 69 ticks of basics and the Nylocas special.
 
 The 5×5 transition form starts at southwest tile (30,35), with its center on the throne. It
 uses pose `8112` throughout the flight due south. Its southwest Y from +0 through +12 is 35, 34, 33,
@@ -882,8 +887,20 @@ A–P, fourteen open at +3 and six at +4. In all 16 first spins, the near-player
 at +4. The ten first spins that start facing due west or east also send a volley to the
 corresponding far side at +3, including B:t281 and O:t265. The other six first spins skip
 that volley. All four later spins open near a player at +3. The sim uses these timings
-and samples the far-side volley from a mirrored band covering the observed tiles. During
-the spin, it approximates the observed eight-way turns by facing toward the solo player.
+and samples the far-side volley from a mirrored band covering the observed tiles.
+
+From +3 to +29 Verzik turns without a combat target, and the turns follow the tornado's 2:1 step
+rule (see [Tornadoes](#tornadoes)): from her centre tile to the player's pre-move tile, an axis
+moves when it is more than half the other, with the exact 2:1 boundary taking the next direction
+in increasing OSRS angle. The rule fits all 81 recorded Hard Mode turns and all 16
+locally-compatible Normal Mode turns, against 66/81 and 13/16 for the nearest octant. The cases
+that separate them, as offsets from her centre, are tob-normal-mage-packet-data-1.txt t2618
+(−4,−2), t2625 (−12,+5) and t2634 (−5,+10), and tob-hmt-5-packet-data-1(no-maiden).txt t7262
+(−4,−2) and t7267 (−2,+4): she faces west, west, north, west and north, where the nearest octant
+gives south-west, north-west, north-west, south-west and north-west. Her turn on a tick also
+telegraphs the next tick's volley: in Normal Mode the volley follows the previous tick's facing in
+24/27 cases against 8/27 for the same tick's. The solo sim turns her with the 2:1 rule toward its
+one player each tick, after that tick's volley.
 All 539 volleys in A–P throw three projectiles to distinct tiles. All 11 spins with an
 observed next attack have 40 ticks between the spin cue and that attack. Verzik can start
 moving at +30, after the last volley. All 1,053 baseline web projectiles
@@ -907,8 +924,41 @@ edge at the exact center. No player occupies her footprint from windup through +
 In 528 of 529 ordinary volleys across A–P, all three destinations lie within the same
 six-by-six square from one player's pre-move tile, spanning offsets -3 to +2 on each axis.
 D:t631 fits the square around a player's post-move tile at (38,22). The solo sim samples
-around the pre-move tile and widens the square one tile if the boss footprint leaves fewer
-than three available destinations. The observed travel time is half the Chebyshev distance rounded down.
+uniformly from the walkable tiles of that square around the pre-move tile, outside her footprint.
+The square always keeps at least nine such tiles on the room floor, so the sim has no fallback
+for fewer than three. The observed travel time is half the Chebyshev distance rounded down.
+
+The packet captures confirm the targeting. Across tob-normal-mage-packet-data-1.txt and the three
+Hard Mode captures, 110 raw volleys throw 330 projectiles, all with the `floor(Chebyshev / 2)`
+flight. In Hard Mode, 243/243 shots land inside the `[−3,+2]` square around the targeted player's
+pre-move tile at launch; the alternatives fit far worse (`[−2,+3]` 27/81, ±2 27/81 and a
+Euclidean radius of three 34/81). No shot lands at a +3 offset, where about 60 would be expected
+under ±3, and none in her footprint, where about 75 would be expected if it were not excluded.
+Tiles with an active web can be targeted again: the overlaps per spin are 11, 11 and 14 against
+12.31 predicted, and 4, 3 and 7 shots land on a tile already active at launch against 4.84. Only
+5/81 shots hit the targeted player's exact tile against 10.03 expected, so nothing suggests the
+sampler forces hits. The Wiki's strategy guide says the webs come "three at a time if they are
+not on the same tile" and describes a bound player "requiring another player to free them"
+([Theatre of Blood/Strategies, oldid 15434605](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies?oldid=15434605#Sticky_webs)).
+
+| Situation | Outcome in the sim | Evidence |
+| --- | --- | --- |
+| A web lands on the player's tile and they stay | Bound until the web expires 14 ticks after landing (or the older web's deadline on a shared tile), then the snap | B:t285–299; 927/1,053 actors leave at +14 |
+| The player leaves the tile on the landing tick | Not bound | 50 cases, including C:t410 |
+| The player runs onto an active web and ends the tick there | Bound until its expiry | A:t388, A:t399 |
+| The player runs across a web tile and ends the tick elsewhere | Not bound; movement continues | tob-normal-mage-packet-data-1.txt t2648–2649: (33,34) to (31,34) across (32,34), then to (29,34) across (30,34) |
+| A teammate breaks the web | Released the next tick, no snap | A:t413–414 |
+| A solo player tries to free themselves | Refused: the sim does not let the player attack an NPC on their own tile, so a bound solo player waits for the snap | Wiki "requiring another player to free them" |
+| Bound when Verzik dies | The bind lasts and snaps at expiry | O:t298–301 |
+| Aranea boots | The snap is suppressed once every eight ticks | See below |
+
+For a player who stands still under this sampler, the chance that no web of a 27-volley first spin
+lands on their tile is 9.54% on open floor, 7.01% in the south-west corner, 5.81% in the north-west
+and south-east corners, 4.16% in the north-east corner, 2.72% beside her footprint to the south or
+west and 0.73% beside it to the north or east. In the Blert set, 92 of 94 Normal Mode solo spin
+trajectories are geometrically safe from the ordinary sampler, and no solo player stands still
+through a spin. Team run [6378e262](https://blert.io/raids/tob/6378e262-c108-4713-b227-7ac398551c67/verzik) has two players on (28,24) from t423 to t452, going from 99 to 63 HP at t438 and from 95 to 52 at
+t452, which fits consecutive snaps but does not prove them.
 The resulting arrival tick and tile match all 1,053 web actors after their teleport from the
 staging tile. In 92 cases an earlier web still occupies the same tile. Of those 1,053 actors,
 927 despawn 14 ticks after landing. B:t285–299 supplies a 14-tick case. Eight snap splats

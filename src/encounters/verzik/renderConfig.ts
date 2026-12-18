@@ -77,6 +77,9 @@ export const VERZIK_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
       deathDurationMs: 1200,
       bossDeathAnimationEnabled: true,
       depthBias: floorFace,
+      // tob-normal-mage-packet-data-1.txt and the three tob-hmt-5 captures give both her Phase 2 and
+      // Phase 3 forms head bar type 20 (Phase 1 has 11); her adds and the pillars have type 0.
+      headBarType: 20,
     },
     {
       npcTypeId: VERZIK_PHASE_THREE_NPC_ID,
@@ -92,6 +95,7 @@ export const VERZIK_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
       deathSeqId: VERZIK_PHASE_THREE_SEQS.death,
       holdDeathUntilRemoved: true,
       depthBias: floorFace,
+      headBarType: 20,
     },
     { npcTypeId: VERZIK_TORNADO_NPC_ID, depthBias: floorFace },
     { npcTypeId: VERZIK_WEB_NPC_ID },

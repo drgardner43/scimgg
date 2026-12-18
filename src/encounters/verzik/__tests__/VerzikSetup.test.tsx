@@ -3,8 +3,10 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MobilePracticeControls } from '../../../components/MobilePracticeControls';
 import { SimulationEngine } from '../../../core/SimulationEngine';
+import { DEFAULT_MECHANICS_CONFIG } from '../../../types/simulation';
 import { encounterControlsForKind } from '../../modules';
 import { VERZIK_PHASE_JUMPS, VERZIK_START_KEY, VerzikEncounter } from '../VerzikEncounter';
+import { VerzikSetup, verzikSetupSummary } from '../VerzikSetup';
 
 afterEach(() => {
   cleanup();
@@ -45,5 +47,21 @@ describe('Verzik mobile Practice', () => {
     );
     fireEvent.click(within(phases!).getByRole('button', { name: /to Enrage/ }));
     expect(execute).toHaveBeenCalledExactlyOnceWith({ encounter: 'verzik', type: 'jump-to-phase', phase: 'enrage' });
+  });
+});
+
+describe('Verzik setup', () => {
+  it('lists the Webs start in the fight setup and names it in the summary', () => {
+    const onChange = vi.fn();
+    render(
+      <VerzikSetup
+        config={{ ...DEFAULT_MECHANICS_CONFIG, [VERZIK_START_KEY]: 'phase-three' }}
+        onChange={onChange}
+        surface="rail"
+      />,
+    );
+    fireEvent.click(screen.getByText('Webs'));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ [VERZIK_START_KEY]: 'webs' }));
+    expect(verzikSetupSummary({ ...DEFAULT_MECHANICS_CONFIG, [VERZIK_START_KEY]: 'webs' })).toBe('Webs');
   });
 });
