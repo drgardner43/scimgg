@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { isGreatOlmSnapshot } from '../../../core/encounters/snapshot';
-import { emitEncounterVisual } from '../../../core/events/encounterVisual';
+import { type EncounterGraphicCue, emitEncounterVisual } from '../../../core/events/encounterVisual';
 import { TickEvents } from '../../../core/events/TickEvents';
 import { SimulationEngine } from '../../../core/SimulationEngine';
 import {
@@ -11,6 +11,7 @@ import {
   LANCE_GEAR,
   olmState,
   projectilesOf,
+  RisenOlmEncounter,
   restoreArenaGlobalsAfterEach,
   WATER_STRIKE_RUNES,
 } from '../../../encounters/greatOlm/__tests__/olmTestHelpers';
@@ -24,7 +25,6 @@ import {
   OLM_WALL_LOC_PLACEMENTS,
 } from '../../../encounters/greatOlm/constants';
 import { buildGreatOlmControls, OLM_SIDE_KEY, OLM_START_PHASE_KEY } from '../../../encounters/greatOlm/controls';
-import { GreatOlmEncounter } from '../../../encounters/greatOlm/GreatOlmEncounter';
 import { olmPresentationState } from '../../../encounters/greatOlm/presentationState';
 import {
   OLM_FIRE_WALL_NPC_ID,
@@ -62,6 +62,7 @@ import { DEFAULT_PLAYER_CONFIG } from '../../../types/player';
 import type { Coordinate } from '../../../types/simulation';
 import type { Projection2D } from '../../core/camera';
 import { createQueue } from '../../core/commands';
+import { FLOOR_EFFECT_DEPTH_BIAS } from '../../effects/spotAnimRenderPolicy';
 import {
   buildLocModelMatrix,
   DEFAULT_BOUNDARY_DISPLACEMENT,
@@ -254,7 +255,7 @@ function pickNpcAtWorldPoint(
 
 describe('OlmSceneCompositor clickbox substitution', () => {
   it('binds Head to posed LOC mesh while giving Left and Right Claws full 5×5 footprint boxes', async () => {
-    const engine = new SimulationEngine({ encounter: new GreatOlmEncounter(1) });
+    const engine = new SimulationEngine({ encounter: new RisenOlmEncounter(1) });
     engine.setMechanicsConfig({ [OLM_SIDE_KEY]: 'east', [OLM_START_PHASE_KEY]: '1' });
     const state = engine.getState();
 
@@ -410,7 +411,7 @@ describe('OlmSceneCompositor clickbox substitution', () => {
   });
 
   it('substitutes 5×5 claw boxes while clenched or crippled, and skips substitution when hidden or defeated', () => {
-    const engine = new SimulationEngine({ encounter: new GreatOlmEncounter(1) });
+    const engine = new SimulationEngine({ encounter: new RisenOlmEncounter(1) });
     engine.setMechanicsConfig({ [OLM_SIDE_KEY]: 'east', [OLM_START_PHASE_KEY]: '3' });
     const baseState = engine.getState();
     if (!isGreatOlmSnapshot(baseState.encounter)) {
@@ -475,7 +476,7 @@ describeWithCache('OlmSceneCompositor real-cache clickboxes', () => {
       const { mapLoader, npcModelLoader, locModelLoader } = await openOlmRealCacheLoaders();
 
       for (const side of ['east', 'west'] as const) {
-        const engine = new SimulationEngine({ encounter: new GreatOlmEncounter(42) });
+        const engine = new SimulationEngine({ encounter: new RisenOlmEncounter(42) });
         engine.setMechanicsConfig({ [OLM_SIDE_KEY]: side, [OLM_START_PHASE_KEY]: '1' });
         const state = engine.getState();
 
@@ -701,7 +702,7 @@ describeWithCache('OlmSceneCompositor real-cache clickboxes', () => {
       await compositor.loadLocs(locModelLoader, []);
 
       const engine = new SimulationEngine({
-        encounter: new GreatOlmEncounter(42),
+        encounter: new RisenOlmEncounter(42),
         startPos: [37, 48],
         objTypeLoader: createOlmTestObjTypeLoader(),
         mechanics: {
@@ -931,7 +932,7 @@ describeWithCache('OlmSceneCompositor real-cache clickboxes', () => {
 
 describe('OlmSceneCompositor stale cues', () => {
   it("drops the cues of a fight a phase chip replaced, and the hazards' at the head's death but not its autos", () => {
-    const engine = new SimulationEngine({ encounter: new GreatOlmEncounter(1) });
+    const engine = new SimulationEngine({ encounter: new RisenOlmEncounter(1) });
     engine.setMechanicsConfig({ [OLM_SIDE_KEY]: 'east', [OLM_START_PHASE_KEY]: '3' });
     const compositor = new OlmSceneCompositor();
     const filterOf = () => compositor['encounterEffectFilter'](engine.getState());
@@ -957,7 +958,7 @@ describe('OlmSceneCompositor stale cues', () => {
 
   it('paints the 2D hazard overlay of a recording made before the Acid phase, which lacks its fields', () => {
     const engine = new SimulationEngine({
-      encounter: new GreatOlmEncounter(456),
+      encounter: new RisenOlmEncounter(456),
       startPos: [32, 44],
       mechanics: { infiniteHealth: true, olmAttacks: false, olmSide: 'west', olmStartPhase: '1' },
     });
@@ -983,7 +984,7 @@ describe('OlmSceneCompositor stale cues', () => {
 
   it('paints the 2D hazard overlay of a recording made before the Flame phase, which lacks its fields', () => {
     const engine = new SimulationEngine({
-      encounter: new GreatOlmEncounter(456),
+      encounter: new RisenOlmEncounter(456),
       startPos: [32, 44],
       mechanics: { infiniteHealth: true, olmAttacks: false, olmSide: 'west', olmStartPhase: '1' },
     });
@@ -1010,7 +1011,7 @@ describe('OlmSceneCompositor stale cues', () => {
 
   it('paints the 2D hazard overlay of a recording made before the Crystal phase, which lacks its fields', () => {
     const engine = new SimulationEngine({
-      encounter: new GreatOlmEncounter(456),
+      encounter: new RisenOlmEncounter(456),
       startPos: [32, 44],
       mechanics: { infiniteHealth: true, olmAttacks: false, olmSide: 'west', olmStartPhase: '1' },
     });
@@ -1037,7 +1038,7 @@ describe('OlmSceneCompositor stale cues', () => {
 
   it('reads a frame from a replayVersion 1 or 2 recording, before the specials, as one without hazards', () => {
     const engine = new SimulationEngine({
-      encounter: new GreatOlmEncounter(456),
+      encounter: new RisenOlmEncounter(456),
       startPos: [32, 44],
       mechanics: { infiniteHealth: true, olmAttacks: false, olmSide: 'west', olmStartPhase: '1', olmShowFov: true },
     });
@@ -1065,7 +1066,7 @@ describe('OlmSceneCompositor stale cues', () => {
     ['west', [28, 40], [27, 40], 0],
   ] as const)('on the %s side, from %j, paints the alcove %j on the 2D Flame corridor %i times: only the active Shadow alcove', (side, stand, alcove, painted) => {
     const engine = new SimulationEngine({
-      encounter: new GreatOlmEncounter(456),
+      encounter: new RisenOlmEncounter(456),
       startPos: [...stand],
       mechanics: { infiniteHealth: true, olmAttacks: false, olmSide: side, olmStartPhase: '1' },
     });
@@ -1088,7 +1089,7 @@ describe('OlmSceneCompositor stale cues', () => {
 
   it("paints the Flame corridor and the Head's FOV from the arena's floor without rebuilding the arena", () => {
     const engine = new SimulationEngine({
-      encounter: new GreatOlmEncounter(456),
+      encounter: new RisenOlmEncounter(456),
       startPos: [32, 44],
       mechanics: { infiniteHealth: true, olmAttacks: false, olmSide: 'east', olmStartPhase: '1', olmShowFov: true },
     });
@@ -1125,7 +1126,7 @@ describe('OlmSceneCompositor stale cues', () => {
 
   it('paints the 2D Flame corridor under a crystal burst on the same tile', () => {
     const engine = new SimulationEngine({
-      encounter: new GreatOlmEncounter(456),
+      encounter: new RisenOlmEncounter(456),
       startPos: [32, 44],
       mechanics: { infiniteHealth: true, olmAttacks: false, olmSide: 'west', olmStartPhase: '1' },
     });
@@ -1147,7 +1148,7 @@ describe('OlmSceneCompositor stale cues', () => {
 
   it('paints a Crystal Bomb over the 2D Flame corridor on the same tile', () => {
     const engine = new SimulationEngine({
-      encounter: new GreatOlmEncounter(456),
+      encounter: new RisenOlmEncounter(456),
       startPos: [32, 44],
       mechanics: { infiniteHealth: true, olmAttacks: false, olmSide: 'west', olmStartPhase: '1' },
     });
@@ -1296,7 +1297,7 @@ describe('OlmSceneCompositor head bars', () => {
     '3d',
   ] as const)("draws the head's type 20 bar and a downed claw's gradual type 8 timer in %s without models", (renderMode) => {
     const engine = new SimulationEngine({
-      encounter: new GreatOlmEncounter(1),
+      encounter: new RisenOlmEncounter(1),
       mechanics: { olmSide: 'east', olmStartPhase: '3', olmAttacks: false },
     });
     const state = engine.getState();
@@ -1370,7 +1371,7 @@ describe('OlmSceneCompositor Deep Burn flame', () => {
 
   it('draws the burn on the player over the player, every part of it, and no other graphic', () => {
     const engine = new SimulationEngine({
-      encounter: new GreatOlmEncounter(1),
+      encounter: new RisenOlmEncounter(1),
       startPos: [35, 44],
       mechanics: { olmSide: 'east', olmStartPhase: '1', olmAttacks: false },
     });
@@ -1424,6 +1425,23 @@ describe('OlmSceneCompositor Deep Burn flame', () => {
         { spotAnimId: OLM_SPOTANIMS.lifeSiphonPool, part: 'opaque', drawOverActor: false },
         { spotAnimId: OLM_SPOTANIMS.lifeSiphonPool, part: 'translucent', drawOverActor: false },
       ]);
+    } finally {
+      compositor.dispose();
+    }
+  });
+
+  it('leaves floor tile graphics to the ground rule and keeps the floor bias on raised ones', () => {
+    const compositor = new OlmSceneCompositor();
+    const tile = { kind: 'tile', position: [33, 44] } as { kind: 'tile'; position: [number, number] };
+    try {
+      const style = (cue: Partial<EncounterGraphicCue>) =>
+        compositor['encounterGraphicStyle']({ spotAnimId: 1, target: tile, delayCycles: 0, height: 0, ...cue });
+      expect(style({ spotAnimId: OLM_SPOTANIMS.lifeSiphonPool })).toBeUndefined();
+      // Water Strike's douse splash, sent 32 up, reaches down to the floor.
+      expect(style({ spotAnimId: 95, height: 32 })).toEqual({ depthBias: FLOOR_EFFECT_DEPTH_BIAS });
+      expect(
+        style({ spotAnimId: OLM_SPOTANIMS.burnSpot, target: { kind: 'attached', actorId: 'player' }, height: 110 }),
+      ).toEqual({ drawOverActor: true });
     } finally {
       compositor.dispose();
     }

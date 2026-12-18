@@ -9,7 +9,6 @@ import monsters from '../osrs/monsters.json';
 /** NPCs without a Wiki infobox or used solely for presentation and therefore omitted from monster data. */
 const WITHOUT_MONSTER_DATA: Readonly<Record<number, string>> = {
   0: 'no NPC: the placeholder sweep target in playerEffectDescriptors.ts',
-  7520: 'Olmlet (pet used for Great Olm encounter picker portrait)',
   7556: 'unnamed Great Olm NPC: the regeneration bar over a downed Mage Hand, untargetable',
   7557: 'unnamed Great Olm NPC: the regeneration bar over a downed Melee Hand, untargetable',
   7558: 'Fire, a Great Olm Flame Wall tile (Douse target; no Wiki infobox)',
