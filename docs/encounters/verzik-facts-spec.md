@@ -296,9 +296,17 @@ Raiders call the ranged urnbombs cabbages. Verzik's floor dip and throw animatio
 the projectile toward the player's pre-movement tile. The knockback slam uses `8116` on a separate
 turn, and in 15 of 16 group recordings a cabbage goes out before the first knockback. Normal
 attack slots are four ticks apart. At the usual close range, a cabbage lands two ticks after
-windup and a pre-move can already leave the marked tile on the windup tick. Protect from
-Missiles is checked at impact. The reds subphase retains cabbages and lightning alongside
-the blood spell. [Phase 2 and Phase 2.5 strategy](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Verzik_Vitur_-_phase_2)
+windup and a pre-move can already leave the marked tile on the windup tick. The reds subphase
+retains cabbages and lightning alongside the blood spell.
+
+Phase 2's two prayable attacks check prayer at different times. Protect from Missiles against a
+cabbage counts if it is on by the landing tick, so a player can turn it on after the throw: O:t16–18
+and P:t16–18 switch from Magic to Missiles in flight and take 16 and 24. Protect from Magic against the blood spell must already be on at the
+windup, before the projectile leaves at +21 cycles. M:t172 and E:t240 drain Prayer on the windup
+tick, and in J:t172–175 a player who turns Magic on in flight takes 38 ([Blood spell](#blood-spell)).
+The sim reads the overhead once per attack, after that tick's inputs: on the landing tick for a
+cabbage, and on the windup tick for blood. That windup read decides the damage, the drain and the
+heal, and a prayer change after it has no effect. [Phase 2 and Phase 2.5 strategy](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Verzik_Vitur_-_phase_2)
 
 | Mechanic | Observation | Evidence |
 | --- | --- | --- |
@@ -573,7 +581,8 @@ tick later.
 The Wiki describes checking Protect from Magic during the cast and checking Protect from Missiles
 for urnbombs at landing. Among blood impacts with an isolated target splat, all 118 under steady
 Protect from Magic show 0 damage. In J:t172–175 the player activates Magic after windup and before
-landing, takes 38, and Verzik heals 19. In nine cases with one observed damaged target splat
+landing, takes 38, and Verzik heals 19. The sim therefore reads the overhead once, on the windup
+tick after that tick's inputs, and uses it for the damage, the drain and the heal. In nine cases with one observed damaged target splat
 and one simultaneous boss heal, the heal equals half the splat rounded down. Mod Ash describes
 halving the roll for prayer and then halving the result for healing. The solo sim therefore
 heals up to 11 on a protected cast and up to 22 on an unprotected cast. Across A–P, isolated

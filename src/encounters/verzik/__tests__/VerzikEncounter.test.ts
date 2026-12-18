@@ -3410,6 +3410,121 @@ describe('Verzik Phase 2 combat', () => {
     );
     expect(engine.getState().npcs.find(({ id }) => id === VERZIK_ACTOR_ID)?.hp).toBe(900 + capture.healing);
   });
+
+  describe('prayer timing', () => {
+    /** Protect from Magic as each tick's input band leaves it, keyed by tick; unlisted ticks keep it. */
+    type Schedule = Readonly<Record<number, PrayerType | null>>;
+    const run = (engine: SimulationEngine, last: number, schedule: Schedule) => {
+      while (engine.currentTick < last) {
+        const tick = engine.currentTick + 1;
+        if (Object.hasOwn(schedule, tick)) engine.queueProtectionPrayer(schedule[tick]);
+        advance(engine, tick);
+      }
+    };
+    const hit = (engine: SimulationEngine, source: string) =>
+      engine.getDamageHistory().filter((entry) => entry.source === source);
+
+    // The 0.46 draws cast blood on tick 15 (the projectile leaves 21 cycles in) to land on 17, rolling 21.
+    const BLOOD_WINDUP = 15;
+    const BLOOD_IMPACT = 17;
+    const blood = (schedule: Schedule) => {
+      const engine = setup({ start: 'phase-two-combat', mechanics: { infiniteHealth: true }, roll: () => 0.46 });
+      engine.setBossHp(900);
+      // The encounter's drains, apart from the prayers' own upkeep.
+      const drains: [tick: number, points: number][] = [];
+      const applyDelta = engine['applyPrayerPointsDelta'].bind(engine);
+      engine['applyPrayerPointsDelta'] = (delta: number) => {
+        drains.push([engine.currentTick, -delta]);
+        applyDelta(delta);
+      };
+      run(engine, BLOOD_WINDUP, schedule);
+      expect(cue(engine).flatMap(({ projectiles }) => projectiles)).toContainEqual(
+        expect.objectContaining({ spotAnimId: 1591, startDelayCycles: 21 }),
+      );
+      run(engine, BLOOD_IMPACT, schedule);
+      const [splat] = hit(engine, 'Verzik blood spell');
+      return {
+        drains,
+        damage: splat?.effectiveDamage,
+        prayedCorrectly: splat?.prayedCorrectly,
+        tick: splat?.tick,
+        healing: engine.getState().npcs.find(({ id }) => id === VERZIK_ACTOR_ID)!.hp - 900,
+      };
+    };
+    const [protectedBlood, unprotectedBlood] = BLOOD_IMPACTS;
+
+    it.each([
+      ['on before the windup, off after the launch', { 10: PrayerType.ProtectMagic, 16: null }],
+      ['on during the windup tick, off on the impact tick', { 15: PrayerType.ProtectMagic, 17: null }],
+    ] as const)('protects from blood with Protect from Magic %s', (_, schedule) => {
+      expect(blood(schedule)).toEqual({
+        drains: [[BLOOD_WINDUP, protectedBlood.prayerDrain]],
+        damage: protectedBlood.damage,
+        prayedCorrectly: true,
+        tick: BLOOD_IMPACT,
+        healing: protectedBlood.healing,
+      });
+    });
+
+    it.each([
+      ['turned on after the launch', { 16: PrayerType.ProtectMagic }],
+      ['turned on on the impact tick', { 17: PrayerType.ProtectMagic }],
+      ['turned off during the windup tick', { 10: PrayerType.ProtectMagic, 15: null }],
+      [
+        'swapped from Protect from Missiles after the launch',
+        { 10: PrayerType.ProtectRange, 16: PrayerType.ProtectMagic },
+      ],
+    ] as const)('does not protect from blood with Protect from Magic %s', (_, schedule) => {
+      expect(blood(schedule)).toEqual({
+        drains: [],
+        damage: unprotectedBlood.damage,
+        prayedCorrectly: false,
+        tick: BLOOD_IMPACT,
+        healing: unprotectedBlood.healing,
+      });
+    });
+
+    // The 0.9 draws throw an urn at (32,21) on tick 3 to land on 6, rolling 48 (24 behind Protect from Missiles).
+    const URN_WINDUP = 3;
+    const URN_IMPACT = 6;
+    const urn = (schedule: Schedule) => {
+      const engine = setup({
+        start: 'phase-two-combat',
+        tile: [32, 21],
+        mechanics: { infiniteHealth: true },
+        roll: () => 0.9,
+      });
+      run(engine, URN_WINDUP, schedule);
+      expect(cue(engine).flatMap(({ projectiles }) => projectiles)).toContainEqual(
+        expect.objectContaining({ spotAnimId: 1583, startDelayCycles: 21 }),
+      );
+      run(engine, URN_IMPACT, schedule);
+      return hit(engine, 'Verzik urnbomb').map(({ tick, effectiveDamage, prayedCorrectly }) => ({
+        tick,
+        effectiveDamage,
+        prayedCorrectly,
+      }));
+    };
+
+    it.each([
+      ['turned on after the launch', { 4: PrayerType.ProtectRange }],
+      ['turned on on the impact tick', { 6: PrayerType.ProtectRange }],
+      ['swapped from Protect from Magic after the launch', { 1: PrayerType.ProtectMagic, 5: PrayerType.ProtectRange }],
+    ] as const)('halves an urn with Protect from Missiles %s', (_, schedule) => {
+      expect(urn(schedule)).toEqual([{ tick: URN_IMPACT, effectiveDamage: 24, prayedCorrectly: true }]);
+    });
+
+    it.each([
+      ['on at the launch, off after it', { 3: PrayerType.ProtectRange, 5: null }],
+      ['on before the launch, off on the impact tick', { 1: PrayerType.ProtectRange, 6: null }],
+      [
+        'on before the launch, swapped to Protect from Magic in flight',
+        { 1: PrayerType.ProtectRange, 4: PrayerType.ProtectMagic },
+      ],
+    ] as const)('takes a full urn with Protect from Missiles %s', (_, schedule) => {
+      expect(urn(schedule)).toEqual([{ tick: URN_IMPACT, effectiveDamage: 48, prayedCorrectly: false }]);
+    });
+  });
 });
 
 describe('Verzik practice jumps after a scripted kill', () => {
