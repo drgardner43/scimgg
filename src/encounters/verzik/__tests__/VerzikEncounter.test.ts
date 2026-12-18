@@ -17,6 +17,7 @@ import { createThrallActor } from '../../../core/thralls/thrall';
 import { THRALL_VARIANTS } from '../../../core/thralls/thrallData';
 import { createVerzikNpc, footprintDistance } from '../../../npcs/verzik/actors';
 import { createVerzikNylocas, isVerzikNylocas } from '../../../npcs/verzik/nylocas';
+import { GROUND_GRAPHIC_TIE_BREAK_DEPTH_BIAS } from '../../../render/effects/spotAnimRenderPolicy';
 import { UIOverlayRenderer } from '../../../render/overlay/UIOverlayRenderer';
 import { CollisionFlag } from '../../../rs/collision/CollisionFlag';
 import { createCollisionMap } from '../../../rs/collision/WalkabilityAnalyzer';
@@ -1406,6 +1407,7 @@ describe('Verzik Phase 3', () => {
     expect(draw()).toEqual([
       expect.objectContaining({
         classification: 'groundDecal',
+        style: { depthBias: GROUND_GRAPHIC_TIE_BREAK_DEPTH_BIAS },
         data: expect.objectContaining({ locId: 32734, localX, localY }),
       }),
     ]);

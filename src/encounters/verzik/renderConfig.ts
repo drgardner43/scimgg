@@ -1,3 +1,4 @@
+import { GROUND_GRAPHIC_TIE_BREAK_DEPTH_BIAS } from '../../render/effects/spotAnimRenderPolicy';
 import type { AuthoredEncounterRenderConfig } from '../../render/scene/encounterRenderConfig';
 import {
   VERZIK_ATHANATOS_NPC_ID,
@@ -32,6 +33,13 @@ import {
 } from './phaseTwoOpening';
 import { VerzikSceneObjectController } from './sceneObjects';
 
+/**
+ * Verzik's forms and her Nylocas lay a translucent shadow level with their feet, where it ties with
+ * the room's floor tiles; the tie-break settles that (floorDepthBias.cache.test.ts). The throne,
+ * standing at bridge height, and the pillars take none.
+ */
+const floorFace = GROUND_GRAPHIC_TIE_BREAK_DEPTH_BIAS;
+
 export const VERZIK_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
   locRender: { bounds: { minX: 21, maxX: 43, minY: 12, maxY: 39 }, levels: [0] },
   createSceneObjectController: () => new VerzikSceneObjectController(),
@@ -51,6 +59,7 @@ export const VERZIK_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
       idleSeqId: VERZIK_THRONE_DEPARTURE.pose,
       walkSeqId: -1,
       idlePlayMode: 'loopFrameStep',
+      depthBias: floorFace,
     },
     { npcTypeId: VERZIK_THRONE.npcTypeId, heightOffset: VERZIK_THRONE_BRIDGE_HEIGHT },
     { npcTypeId: VERZIK_FALLING_PILLAR.npcTypeId, spawnSeqId: VERZIK_FALLING_PILLAR.sequenceId },
@@ -67,6 +76,7 @@ export const VERZIK_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
       deathSeqId: VERZIK_PHASE_TWO_SEQS.death,
       deathDurationMs: 1200,
       bossDeathAnimationEnabled: true,
+      depthBias: floorFace,
     },
     {
       npcTypeId: VERZIK_PHASE_THREE_NPC_ID,
@@ -81,17 +91,19 @@ export const VERZIK_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
       },
       deathSeqId: VERZIK_PHASE_THREE_SEQS.death,
       holdDeathUntilRemoved: true,
+      depthBias: floorFace,
     },
-    { npcTypeId: VERZIK_TORNADO_NPC_ID },
+    { npcTypeId: VERZIK_TORNADO_NPC_ID, depthBias: floorFace },
     { npcTypeId: VERZIK_WEB_NPC_ID },
-    { npcTypeId: VERZIK_DEATH_FORM_NPC_ID, idleSeqId: VERZIK_DEATH_FORM_SEQ_ID },
-    { npcTypeId: VERZIK_TRANSITION_NPC_ID, spawnSeqId: VERZIK_PHASE_TWO_SEQS.transition },
+    { npcTypeId: VERZIK_DEATH_FORM_NPC_ID, idleSeqId: VERZIK_DEATH_FORM_SEQ_ID, depthBias: floorFace },
+    { npcTypeId: VERZIK_TRANSITION_NPC_ID, spawnSeqId: VERZIK_PHASE_TWO_SEQS.transition, depthBias: floorFace },
     // The Nylocas exit sequences have a one-frame loop tail in cache 2772. Keep that pose until despawn.
     {
       npcTypeId: VERZIK_ATHANATOS_NPC_ID,
       spawnSeqId: VERZIK_ATHANATOS_SPAWN_SEQ_ID,
       attackClips: { poison: 8078 },
       loopingAttackClips: ['poison'],
+      depthBias: floorFace,
     },
     {
       npcTypeId: VERZIK_MATOMENOS_NPC_ID,
@@ -100,6 +112,7 @@ export const VERZIK_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
       loopingAttackClips: ['absorb'],
       deathSeqId: VERZIK_MATOMENOS_ABSORB_SEQ_ID,
       deathDurationMs: 1200,
+      depthBias: floorFace,
     },
     ...VERZIK_NYLOCAS.map(({ npcTypeId, explodeSeqId, deathSeqId }) => ({
       npcTypeId,
@@ -108,6 +121,7 @@ export const VERZIK_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
       // A direct kill's clip, held until the encounter removes it two ticks in.
       deathSeqId,
       holdDeathUntilRemoved: true,
+      depthBias: floorFace,
     })),
   ],
   spotAnimIds: [...VERZIK_FIGHT_SPOT_ANIM_IDS],
