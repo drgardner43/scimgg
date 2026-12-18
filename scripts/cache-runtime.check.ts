@@ -79,7 +79,7 @@ import {
 import { VERZIK_START_KEY } from '../src/encounters/verzik/VerzikEncounter';
 import { COLOSSEUM_SPOTANIMS } from '../src/npcs/colosseum/constants';
 import { DUKE_NPC_ID, WARDEN_ID } from '../src/npcs/duke/duke';
-import { OLM_CRYSTAL_BOMB_LOC_ID, OLM_FIRE_WALL_NPC_ID } from '../src/npcs/olm/constants';
+import { OLM_CRYSTAL_BOMB_LOC_ID, OLM_FIRE_WALL_NPC_ID, OLM_HEAD_ACTOR_ID } from '../src/npcs/olm/constants';
 import type { AnimationSequence } from '../src/render/core/animation';
 import type { RenderQueue } from '../src/render/core/commands';
 import { sharedModelTextureIndex } from '../src/render/core/modelTextures';
@@ -1786,6 +1786,10 @@ async function runOlmDouse(): Promise<void> {
           .npcs.find(
             (npc) => npc.npcTypeId === OLM_FIRE_WALL_NPC_ID && npc.position[0] === x && npc.position[1] === row,
           );
+      // A P1 start opens with empty wall pockets and Olm rises on tick 1; Flame Wall needs the head.
+      const headUp = () => engine.getState().npcs.some((npc) => npc.id === OLM_HEAD_ACTOR_ID);
+      for (let tick = 0; tick < 10 && !headUp(); tick++) play(session, 1);
+      scenario.require(headUp(), 'the Great Olm rose');
       engine.queueEncounterCommand({ encounter: 'great_olm', type: 'trigger-flame-wall' });
       for (let tick = 0; tick < 10 && !fireOn(y + 1); tick++) play(session, 1);
       // The walls stand on the rows either side of the player: one Fire each way.

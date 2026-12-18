@@ -425,6 +425,7 @@ export const ENCOUNTER_CORE_MODULES: readonly EncounterCoreModule[] = [
           { name: 'Gorzoid', github: 'Gorzoid' },
           { name: 'Mango', github: 'Mangodrink' },
         ],
+        thanks: [{ name: 'jerm' }, { name: 'Crecket', github: 'Crecket' }, { name: 'Ashey' }],
       },
       mapSquare: OLM_MAP_SQUARE,
       playerStart: [...OLM_PLAYER_START],
