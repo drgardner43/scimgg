@@ -160,7 +160,17 @@ export const ENCOUNTER_CATALOG: readonly EncounterCatalogEntry[] = [
   //     last step + 2) and it is removed two ticks into the clip. An ordinary kill keeps its kill-tick
   //     step; an overkill promoted by the hit queue loses it. Phase 3 has no melee option for a turn
   //     that started with the player underneath, even when her step leaves them cardinal.
-  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 13 },
+  // 14: Phase 3 has no melee option for a player who was clear of her footprint as her turn began,
+  //     even when her step on the windup tick leaves them cardinal, and melees half of eligible
+  //     enraged windups. Enrage keeps an attack already due and otherwise restarts the five-tick
+  //     timer once she can move, yellow recovery included. The opening purple uses the ordinary one
+  //     in three. A solo Phase 3 Nylocas spawns north-east when she is near the north anchor, and an
+  //     add without contact explodes at age 26. The death morph waits five ticks after her last step.
+  //     A center stomp goes south, and a bounced player can attack from reaction +4. A chasing
+  //     Nylocas lights no new fuse after her death and dies at her bat morph; a blast reaches one band
+  //     less far on its south-east diagonal. The poison transfer rolls 65–75, and the throne
+  //     departure double-steps at +3. An uncovered yellow rolls 50–80. Version 13 plays back only.
+  { kind: 'verzik', variantKinds: [], slug: 'verzik', registered: true, unlisted: true, replayVersion: 14 },
 ];
 
 const ENTRY_BY_KIND: ReadonlyMap<string, EncounterCatalogEntry> = new Map(

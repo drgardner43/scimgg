@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { deriveVictoryStats } from '../../../components/VictoryModalStats';
 import { isNpcTargetable, type NpcActor } from '../../../core/actors/NpcActor';
+import { chebyshevDistanceToRect } from '../../../core/combat/chebyshevDistance';
 import {
   clearResolvedArenaConfigs,
   getArenaAllowUnboundedFallback,
@@ -466,6 +467,61 @@ describe('Verzik mistake tracker', () => {
         ]);
       }
     });
+
+    it.each([
+      [0.4, 'melee'],
+      [0.55, 'magic'],
+    ] as const)('melees an eligible tank on half of enraged windups (draw %s gives %s)', (roll, style) => {
+      // Blert.io, 250 Normal Mode recordings reaching Verzik, 50 per scale, archived 2026-12-18:
+      // solo and duo enraged windups with an eligible tank melee 27/48 times.
+      const engine = setup({ start: 'enrage', tile: [32, 22], mechanics: { infiniteHealth: true }, roll: () => roll });
+      const boss = engine['worldState'].getNpc(BOSS)!;
+      const first = boss.spawnTick! + 5;
+      advance(engine, first);
+      expect(cue(engine).flatMap(({ animations }) => animations.filter(({ actorId }) => actorId === BOSS))).toEqual([
+        expect.objectContaining({ clipId: style }),
+      ]);
+    });
+
+    describe('stepping out of reach', () => {
+      // From (32,22), cardinal to her south edge, a step south leaves the player two tiles from her
+      // footprint. She steps after them on her next turn, whatever the tick.
+      const next = windup + 7;
+      const stepOut = (stepTick: number, roll: number, lastTick = next) => {
+        const engine = setup({ tile: [32, 22], roll: () => roll });
+        const ticks = record(engine, lastTick, (tick) => (tick === stepTick ? [32, 21] : undefined));
+        expect(engine.getState().playerPosition).toEqual([32, 21]);
+        return { engine, ticks, attack: ticks.find(({ tick }) => tick === lastTick)! };
+      };
+
+      it.each([
+        ['the opening attack', windup],
+        ['a later attack', next],
+      ])('never melees a player who stepped two tiles clear the tick before %s', (_, attackTick) => {
+        for (const roll of [0, 0.1, 0.16, 0.5, 0.9]) {
+          const { engine, ticks, attack } = stepOut(attackTick - 1, roll, attackTick);
+          const boss = engine['worldState'].getNpc(BOSS)!;
+          // Her step on the windup tick closes the gap; the player, out of reach as her turn began, is not exposed.
+          expect(chebyshevDistanceToRect(32, 21, ...boss.previousPosition, boss.size), `roll ${roll}`).toBe(2);
+          expect(footprintDistance(boss, [32, 21]), `roll ${roll}`).toBe(1);
+          expect(attack.styles, `roll ${roll}`).toHaveLength(1);
+          expect(attack.styles, `roll ${roll}`).not.toContain('melee');
+          expect(
+            meleeLines(ticks).filter(([tick]) => tick === attackTick),
+            `roll ${roll}`,
+          ).toEqual([]);
+        }
+      });
+
+      it.each([
+        ['two ticks early, so her chase arrives first', next - 2],
+        ['on the windup tick, after her check', next],
+      ])('says it for a step %s', (_, stepTick) => {
+        const { ticks, attack } = stepOut(stepTick, 0.9);
+        expect(attack.styles).toEqual(['range']);
+        expect(meleeLines(ticks).filter(([tick]) => tick === next)).toEqual([[next, MESSAGES.meleeChanced]]);
+      });
+    });
   });
 
   describe('webs', () => {
@@ -713,7 +769,8 @@ describe('Verzik Phase 3', () => {
     const start = enraged ? 'enrage' : 'phase-three';
     const windup = enraged ? 5 : CAPTURES.opening.first;
     const cap = enraged ? 34 : 33;
-    const rolls = [magic ? 0.4 : 0.9, 0, 0.9999];
+    // A tank beside her: the style draw clears melee's 1/6 (1/2 enraged) and picks the projectile.
+    const rolls = [magic ? (enraged ? 0.6 : 0.4) : 0.9, 0, 0.9999];
     const engine = setup({ start, roll: () => rolls.shift() ?? 0.4 });
     advance(engine, windup - 1);
     expect(cue(engine)).toEqual([]);
@@ -1124,21 +1181,104 @@ describe('Verzik Phase 3', () => {
     });
   });
 
-  it('explodes after a timeout when bound out of reach', () => {
+  it.each([
+    // Blert.io solo summons with Verzik's footprint two tiles or closer to the north anchor (31,32):
+    { boss: [26, 26], tile: [29, 25], spawn: [41, 31], run: 'ec102d3a-8b18-4f56-b0de-ce985706e294 t1150' },
+    { boss: [29, 24], tile: [32, 23], spawn: [41, 31], run: 'ae5e8bc1-4d1d-4d41-ad5d-28d34fa7b0bc t937' },
+    { boss: [27, 24], tile: [30, 23], spawn: [41, 31], run: '4f2e6f61-8629-4a9a-a456-f598e5551020 t1807' },
+    // Three tiles or more: the north anchor, as in all 93 such solo summons.
+    { boss: [29, 23], tile: [32, 22], spawn: [31, 32], run: 'three tiles away' },
+  ] as const)('summons the Phase 3 Nylocas at $spawn with Verzik at $boss ($run)', ({ boss, tile, spawn }) => {
+    const engine = setup({ tile: [...tile], mechanics: { infiniteHealth: true }, roll: () => 0.9 });
+    engine['worldState'].getNpc(BOSS)!.position = [...boss];
+    prepareNextSpecial(engine, 'nylocas');
+    advance(engine, CAPTURES.opening.first);
+    expect(engine['worldState'].getNpc(BOSS)!.position).toEqual(boss);
+    expect(engine.getState().npcs.filter(({ npcTypeId }) => npcTypeId >= 8381 && npcTypeId <= 8383)).toEqual([
+      expect.objectContaining({ position: spawn }),
+    ]);
+  });
+
+  it.each([
+    // South-east exterior diagonal: one band further than the nearest edge (Blert.io, 17/17 Normal Mode).
+    { name: 'south-east', offset: [2, -1], damage: 24 },
+    { name: 'south-east', offset: [3, -2], damage: 7 },
+    { name: 'south-east', offset: [4, -3], damage: undefined },
+    // The other exterior diagonals and the axes keep the nearest-edge Chebyshev band.
+    { name: 'north-east', offset: [2, 2], damage: 40 },
+    { name: 'north-east', offset: [3, 3], damage: 24 },
+    { name: 'north-east', offset: [4, 4], damage: 7 },
+    { name: 'north-west', offset: [-1, 2], damage: 40 },
+    { name: 'north-west', offset: [-2, 3], damage: 24 },
+    { name: 'north-west', offset: [-3, 4], damage: 7 },
+    { name: 'south-west', offset: [-1, -1], damage: 40 },
+    { name: 'south-west', offset: [-2, -2], damage: 24 },
+    { name: 'south-west', offset: [-3, -3], damage: 7 },
+    { name: 'axial', offset: [2, 0], damage: 40 },
+    { name: 'axial', offset: [0, -2], damage: 24 },
+    { name: 'axial', offset: [4, 0], damage: 7 },
+    { name: 'axial', offset: [1, -4], damage: undefined },
+    { name: 'inside', offset: [1, 0], damage: 56 },
+  ] as const)('blasts a player at $name offset $offset from its southwest tile for $damage', ({ offset, damage }) => {
+    const sw: Coordinate = [40, 26];
+    const tile: Coordinate = [sw[0] + offset[0], sw[1] + offset[1]];
+    const engine = setup({ tile, mechanics: { infiniteHealth: true } });
+    const id = 'verzik-nylo-blast';
+    const nylo = nylocas(id, 8381, sw, -10);
+    nylo.debuffs = { boundUntilTick: 30 };
+    nylo.state.explodesAt = 3;
+    engine['worldState'].registerNpc(nylo);
+    advance(engine, 3);
+    expect(engine.getState().playerPosition).toEqual(tile);
+    expect(
+      engine
+        .getDamageHistory()
+        .filter(({ source }) => source === 'Verzik Nylocas')
+        .map(({ effectiveDamage }) => effectiveDamage),
+    ).toEqual(damage === undefined ? [] : [damage]);
+  });
+
+  it('explodes at age 26 and leaves at 29 without contact', () => {
+    // Blert.io, 250 Normal Mode recordings reaching Verzik, 50 per scale, archived 2026-12-18: all 31
+    // adds removed at age 29 first stepped at +3. Duo 9d74e7b8-8913-409e-acdf-e7cc74e54228: spawn t715,
+    // first step t718, last step t739, removed t744.
     const engine = setup({ mechanics: { infiniteHealth: true } });
     const id = 'verzik-nylo-timeout';
     const nylo = nylocas(id, 8381, [43, 22], 0);
     nylo.debuffs = { boundUntilTick: 30 };
     engine['worldState'].registerNpc(nylo);
-    advance(engine, 24);
-    expect(engine.getState().npcs).toContainEqual(expect.objectContaining({ id, alive: true }));
-    advance(engine, 25);
-    expect(cue(engine).flatMap(({ animations }) => animations)).toContainEqual(
-      expect.objectContaining({ actorId: id, clipId: 'explode' }),
-    );
+    const explodes = () =>
+      cue(engine)
+        .flatMap(({ animations }) => animations)
+        .some(({ actorId, clipId }) => actorId === id && clipId === 'explode');
+    for (let tick = 1; tick <= 25; tick++) {
+      advance(engine, tick);
+      expect(explodes(), `tick ${tick}`).toBe(false);
+    }
+    advance(engine, 26);
+    expect(explodes()).toBe(true);
     expect(engine.getDamageHistory().find(({ source }) => source === 'Verzik Nylocas')).toBeUndefined();
     advance(engine, 28);
+    expect(engine.getState().npcs).toContainEqual(expect.objectContaining({ id }));
+    advance(engine, 29);
     expect(engine.getState().npcs.find((actor) => actor.id === id)).toBeUndefined();
+  });
+
+  it('takes its last step without contact at age 24, two ticks before the blast', () => {
+    const engine = setup({ mechanics: { infiniteHealth: true } });
+    const id = 'verzik-nylo-timeout-steps';
+    const nylo = nylocas(id, 8381, [43, 22], 0);
+    // Held until its 24th tick, far from the player.
+    nylo.debuffs = { boundUntilTick: 24 };
+    engine['worldState'].registerNpc(nylo);
+    const positions: Coordinate[] = [];
+    for (let tick = 23; tick <= 26; tick++) {
+      advance(engine, tick);
+      positions.push([...engine['worldState'].getNpc(id)!.position] as Coordinate);
+    }
+    expect(positions[1]).not.toEqual(positions[0]);
+    expect(positions[2]).toEqual(positions[1]);
+    expect(positions[3]).toEqual(positions[1]);
   });
 
   it('finishes a late Nylocas contact fuse across the timeout tick', () => {
@@ -1655,24 +1795,63 @@ describe('Verzik Phase 3', () => {
     expect(attacks).toEqual(trace.basics);
   });
 
-  it('interrupts a normal attack due on the tick Enrage starts', () => {
+  /** Ticks from `from` through `to` on which Phase 3 Verzik starts an attack or special. */
+  const bossAttacks = (engine: SimulationEngine, from: number, to: number) => {
+    const ticks: number[] = [];
+    for (let tick = from; tick <= to; tick++) {
+      advance(engine, tick);
+      if (cue(engine).some(({ animations }) => animations.some(({ actorId }) => actorId === BOSS))) ticks.push(tick);
+    }
+    return ticks;
+  };
+
+  it('keeps a normal attack due on the tick Enrage starts, then attacks five ticks later', () => {
+    // Blert.io solo 73846f37-2aca-4c57-9458-4d75fe4615d7: an attack at t1159, the due ranged attack at
+    // t1166 on the first-tornado tick, and the next at t1171.
     const engine = setup({ mechanics: { infiniteHealth: true }, roll: () => 0.9 });
     advance(engine, CAPTURES.opening.first);
     engine.setBossHp(526);
     const boss = engine['worldState'].getNpc(BOSS)!;
     const enrage = boss.combat.nextActionTick;
     queuePlayerHit(engine, boss, enrage, 1);
-    advance(engine, enrage);
-
+    expect(bossAttacks(engine, CAPTURES.opening.first + 1, enrage + 5)).toEqual([enrage, enrage + 5]);
     expect(engine.getState().npcs).toContainEqual(expect.objectContaining({ id: VERZIK_TORNADO_ID }));
-    expect(cue(engine).flatMap(({ animations }) => animations)).toEqual([]);
-    expect(boss.combat.nextActionTick).toBe(enrage + 5);
-    advance(engine, enrage + 4);
-    expect(cue(engine).flatMap(({ animations }) => animations)).toEqual([]);
-    advance(engine, enrage + 5);
-    expect(cue(engine).flatMap(({ animations }) => animations)).toContainEqual(
-      expect.objectContaining({ actorId: BOSS }),
-    );
+  });
+
+  it('restarts a five-tick timer when Enrage starts between attacks', () => {
+    const engine = setup({ mechanics: { infiniteHealth: true }, roll: () => 0.9 });
+    const enrage = CAPTURES.opening.first + 3;
+    advance(engine, enrage - 1);
+    engine.setBossHp(525);
+    expect(bossAttacks(engine, enrage, enrage + 10)).toEqual([enrage + 5, enrage + 10]);
+  });
+
+  it.each([
+    // Blert.io duo 6bf521d1-4d18-4fcb-b2e4-a0146b2dc165: yellows t488, tornadoes t508 (+20), attack t513.
+    { enrageAt: 17, attacks: [22, 27] },
+    { enrageAt: 20, attacks: [25, 30] },
+    // Enrage on the recovery's last tick keeps the attack due on it.
+    { enrageAt: 21, attacks: [21, 26] },
+  ])('restarts the timer when Enrage starts at yellows +$enrageAt, once she can move', ({ enrageAt, attacks }) => {
+    const engine = setup({ tile: [32, 20], mechanics: { infiniteHealth: true }, roll: () => 0.9 });
+    prepareNextSpecial(engine, 'yellows');
+    const yellow = CAPTURES.opening.first;
+    advance(engine, yellow);
+    expect(cue(engine).some(({ animations }) => animations.some(({ clipId }) => clipId === 'yellow'))).toBe(true);
+    advance(engine, yellow + enrageAt - 1);
+    engine.setBossHp(525);
+    const ticks = bossAttacks(engine, yellow + enrageAt, yellow + attacks[1]);
+    expect((engine['encounter'] as VerzikEncounter)['enraged']).toBe(true);
+    expect(ticks.map((tick) => tick - yellow)).toEqual(attacks);
+  });
+
+  it('keeps the yellow recovery when Enrage starts during the charge', () => {
+    const engine = setup({ tile: [32, 20], mechanics: { infiniteHealth: true }, roll: () => 0.9 });
+    prepareNextSpecial(engine, 'yellows');
+    const yellow = CAPTURES.opening.first;
+    advance(engine, yellow + 9);
+    engine.setBossHp(525);
+    expect(bossAttacks(engine, yellow + 10, yellow + 26).map((tick) => tick - yellow)).toEqual([21, 26]);
   });
 
   it.each([
@@ -1921,6 +2100,21 @@ describe('Verzik Phase 3', () => {
     );
   });
 
+  it.each([
+    [0, 50],
+    [0.9999, 80],
+  ])('rolls an uncovered yellow blast in 50–80 (draw %s deals %s)', (roll, damage) => {
+    // Blert.io: the 14 uncovered Normal Mode exposures starting at 70 HP or more all lost 50–78.
+    const trace = YELLOW_BLAST_HIT;
+    const engine = setup({ tile: [...trace.tile], roll: () => roll });
+    prepareNextSpecial(engine, 'yellows');
+    const impact = CAPTURES.opening.first + trace.impact - trace.windup;
+    advance(engine, impact);
+    expect(engine.getDamageHistory().filter(({ source }) => source === 'Verzik power blast')).toEqual([
+      expect.objectContaining({ tick: impact, effectiveDamage: damage }),
+    ]);
+  });
+
   it.each(NYLO_NORTH_SPAWN.npcTypeIds)('spawns solo Nylocas %s on the north tile', (npcTypeId) => {
     const engine = setup({
       tile: [32, 29],
@@ -2119,7 +2313,7 @@ describe('Verzik Phase 3', () => {
     const splat = CAPTURES.opening.first + 4;
     const death = splat - (PHASE_THREE_FLIGHT_AFTER_DEATH.splats[0] - PHASE_THREE_FLIGHT_AFTER_DEATH.death);
     advance(engine, death - 1);
-    engine.setBossHp(0);
+    queuePlayerHit(engine, engine['worldState'].getNpc(BOSS)!, death);
     advance(engine, death);
     expect(engine.getLastTickEvents()).toContainEqual(
       expect.objectContaining({
@@ -2127,7 +2321,8 @@ describe('Verzik Phase 3', () => {
         position: [29, 23],
       }),
     );
-    const morph = death + 3;
+    // She never stepped, so the bat comes two ticks after the kill.
+    const morph = death + 2;
     advance(engine, morph - 1);
     expect(engine.getState().npcs[0].npcTypeId).toBe(8374);
     advance(engine, morph);
@@ -2137,9 +2332,61 @@ describe('Verzik Phase 3', () => {
     advance(engine, morph + 5);
     expect(engine.getState().encounterOutcome.phase).toBe('resolving');
     advance(engine, morph + 6);
-    expect(engine.getDamageHistory()).toEqual([expect.objectContaining({ tick: splat, attackType: 'magic' })]);
+    expect(engine.getDamageHistory().filter(({ targetId }) => targetId === 'player')).toEqual([
+      expect.objectContaining({ tick: splat, attackType: 'magic' }),
+    ]);
     expect(engine.getState().npcs).toEqual([]);
     expect(engine.getState().encounterOutcome.phase).toBe('victory');
+  });
+
+  describe('death morph timing', () => {
+    /** Kills Verzik with a hit landing on `death` and returns the bat's spawn tick and tile. */
+    const killOn = (engine: SimulationEngine, death: number) => {
+      const boss = engine['worldState'].getNpc(BOSS)!;
+      queuePlayerHit(engine, boss, death);
+      for (let tick = engine.currentTick + 1; tick <= death + 8; tick++) {
+        advance(engine, tick);
+        const bat = engine.getState().npcs.find(({ npcTypeId }) => npcTypeId === VERZIK_DEATH_FORM_NPC_ID);
+        if (bat) return { tick, position: bat.position, bossTile: boss.position };
+      }
+      return expect.fail('Expected the death form');
+    };
+    /** Advances to `last`, returning the ticks on which Verzik stepped. */
+    const steps = (engine: SimulationEngine, last: number) => {
+      const boss = engine['worldState'].getNpc(BOSS)!;
+      const moved: number[] = [];
+      while (engine.currentTick < last) {
+        const before = boss.position;
+        advance(engine, engine.currentTick + 1);
+        if (boss.position !== before && String(boss.position) !== String(before)) moved.push(engine.currentTick);
+      }
+      return moved;
+    };
+
+    it('morphs two ticks after a kill when she has stood still, away from the web anchor', () => {
+      // Blert.io solo 67ecdab6-1b6e-4d53-8985-58273a0e801a: Verzik at (28,22) casts at t1326, dies on
+      // t1327 and morphs at t1329.
+      const engine = setup({ tile: SIDE, mechanics: { infiniteHealth: true }, roll: () => 0.9 });
+      expect(steps(engine, 10)).toEqual([]);
+      const { tick, position, bossTile } = killOn(engine, 12);
+      expect(tick).toBe(14);
+      expect(position).toEqual([bossTile[0] + 2, bossTile[1] + 2]);
+    });
+
+    it.each([
+      // tob-normal-mage-packet-data-1.txt: last step t2787, death t2788, bat t2792.
+      [1, 4],
+      [2, 3],
+    ])('morphs five ticks after her last step, %i tick(s) before the kill', (sinceStep, afterDeath) => {
+      const approach = () => setup({ tile: [41, 20], mechanics: { infiniteHealth: true }, roll: () => 0.9 });
+      // A first run finds her last step on the approach; a second kills her `sinceStep` ticks after it.
+      const last = steps(approach(), 20).at(-1)!;
+      expect(last).toBeGreaterThan(CAPTURES.opening.first);
+      const engine = approach();
+      const death = last + sinceStep;
+      expect(steps(engine, death - 1).at(-1)).toBe(last);
+      expect(killOn(engine, death).tick).toBe(death + afterDeath);
+    });
   });
 
   it('clears pending basic damage and the tornado when Verzik morphs', () => {
@@ -2151,7 +2398,8 @@ describe('Verzik Phase 3', () => {
     const splat = windup + observed.canceledImpact - observed.cast;
     const morph = splat - (observed.canceledImpact - observed.morph);
     expect(Math.ceil(flight!.endDelayCycles / 30)).toBe(splat - windup);
-    advance(engine, morph - (observed.morph - observed.death));
+    const death = morph - (observed.morph - observed.death);
+    advance(engine, death - 1);
     engine['worldState'].registerNpc(
       createVerzikNpc({
         id: VERZIK_TORNADO_ID,
@@ -2162,13 +2410,14 @@ describe('Verzik Phase 3', () => {
         tick: engine.currentTick,
       }),
     );
-    engine.setBossHp(0);
+    // An ordinary kill lands in her turn, before her step: she last stepped on the cast tick.
+    queuePlayerHit(engine, engine['worldState'].getNpc(BOSS)!, death);
     advance(engine, morph - 1);
     expect(engine.getState().npcs.some(({ id }) => id === VERZIK_TORNADO_ID)).toBe(true);
     advance(engine, morph);
     expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: VERZIK_DEATH_FORM_NPC_ID })]);
     advance(engine, splat);
-    expect(engine.getDamageHistory()).toEqual([]);
+    expect(engine.getDamageHistory().filter(({ targetId }) => targetId === 'player')).toEqual([]);
   });
 });
 
@@ -2279,18 +2528,13 @@ describe('Verzik Phase 2 combat', () => {
     expect(timers()).toEqual([{ nextAttackTick: 76, attackSpeed: 4 }]);
   });
 
-  it('can summon on the first attack with a roll below one in five', () => {
-    const engine = setup({ start: 'phase-two-entry', tile: [35, 26], roll: () => 0.19 });
+  it.each([
+    [0.3, 1586],
+    [0.34, 1583],
+  ])('summons on the first attack with the ordinary one-in-three chance (draw %s)', (roll, spotAnimId) => {
+    const engine = setup({ start: 'phase-two-entry', tile: [35, 26], roll: () => roll });
     advance(engine, 16);
-    expect(cue(engine)[0]?.projectiles[0].spotAnimId).toBe(1586);
-  });
-
-  it('uses the higher summon chance after the opening attack', () => {
-    const engine = setup({ start: 'phase-two-entry', tile: [35, 26], roll: () => 0.25 });
-    advance(engine, 16);
-    expect(cue(engine)[0]?.projectiles[0].spotAnimId).toBe(1583);
-    advance(engine, 20);
-    expect(cue(engine)[0]?.projectiles[0].spotAnimId).toBe(1586);
+    expect(cue(engine)[0]?.projectiles[0].spotAnimId).toBe(spotAnimId);
   });
 
   it('offers playable starts and opens the plain route on P2 with the throne departure', () => {
@@ -2327,6 +2571,22 @@ describe('Verzik Phase 2 combat', () => {
     expect(engine.getLastTickEvents()).not.toContainEqual(departure);
     advance(engine, 13);
     expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8372, hp: 2625 })]);
+  });
+
+  it('flies the throne departure south with a double step at +3, holding Y24 from +10', () => {
+    // tob-normal-mage-packet-data-1.txt t2282–2295 and 248/248 Normal Mode transitions on Blert.io:
+    // the southwest Y by tick from +0, the active form at +13.
+    const engine = setup({ start: 'phase-two-entry' });
+    const ys: number[] = [];
+    for (let tick = 0; tick <= 12; tick++) {
+      advance(engine, tick);
+      const departure = engine.getState().npcs.find(({ id }) => id === 'verzik-throne-departure');
+      expect(departure?.position[0], `tick ${tick}`).toBe(30);
+      ys.push(departure!.position[1]);
+    }
+    expect(ys).toEqual([35, 34, 33, 31, 30, 29, 28, 27, 26, 25, 24, 24, 24]);
+    advance(engine, 13);
+    expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8372, position: [31, 25] })]);
   });
 
   it('uses the throne departure in place of the countdown on a Phase 2 restart', () => {
@@ -2570,7 +2830,7 @@ describe('Verzik Phase 2 combat', () => {
     advance(engine, 1, player);
     expect(world.getNpc(id)?.position).not.toEqual(from);
     let fuse: number | undefined;
-    // Spawned at -7, a stalled Nylocas only explodes at its age-25 timeout on tick 18.
+    // Spawned at -7, a stalled Nylocas only explodes at its age-26 timeout on tick 19.
     for (let tick = 2; tick <= 12 && fuse === undefined; tick++) {
       advance(engine, tick, player);
       const clips = cue(engine).flatMap(({ animations }) => animations.filter(({ actorId }) => actorId === id));
@@ -2639,10 +2899,12 @@ describe('Verzik Phase 2 combat', () => {
     ]);
   });
 
-  it('knocks a player off the center tile and releases movement after the stomp', () => {
+  it('stomps a player on the center tile south, whichever way they came in, and releases movement', () => {
+    // Blert.io: all five Normal Mode center stomps land on (32,21), including duo
+    // 8e07d4af-3aae-40d4-83d3-c11b06fbcaa2 t457 and t477. This player comes in from the east.
     const center: Coordinate = [32, 26];
-    const landing: Coordinate = [37, 26];
-    const escapeTile: Coordinate = [37, 27];
+    const landing: Coordinate = [32, 21];
+    const escapeTile: Coordinate = [33, 21];
     const engine = setup({
       start: 'phase-two-combat',
       tile: [36, 26],
@@ -2661,7 +2923,7 @@ describe('Verzik Phase 2 combat', () => {
     expect(engine.getLastTickEvents()).toContainEqual(
       expect.objectContaining({ type: 'player_forced_move', from: center, to: landing, sequenceId: 1157 }),
     );
-    expect(engine.getState()).toMatchObject({ playerPosition: landing, playerFacingAngle: 1536 });
+    expect(engine.getState()).toMatchObject({ playerPosition: landing, playerFacingAngle: 0 });
 
     advance(engine, 13, escapeTile);
     expect(engine.getState().playerPosition).toEqual(landing);
@@ -2725,18 +2987,30 @@ describe('Verzik Phase 2 combat', () => {
     expect(engine.getDamageHistory().some(({ source }) => source === 'Verzik urnbomb')).toBe(false);
   });
 
-  it('can attack a red Nylocas in reach five ticks after knockback', () => {
-    // H:t101/106 attacks a Matomenos on +5 without moving off the landing tile.
-    const engine = setup({ start: 'phase-two-combat', tile: [30, 25], roll: () => 0.99 });
-    advance(engine, 4);
+  it.each([
+    { tick: 19, attacks: false },
+    { tick: 20, attacks: true },
+  ])('lets a knocked-back player attack from reaction +4, not before (tick $tick)', ({ tick, attacks }) => {
+    // Blert.io: 17 victims across scales attack at windup +5 and none earlier, e.g. solo
+    // ff196fc1-fefe-4c13-8656-67d28890e2e2 (windup t470, reaction t471, attack t475). Here the reds
+    // summon at t3, the bounce winds up at t15 and lands at t16, beside the Matomenos at (27,26).
+    const engine = setup({
+      start: 'phase-two-combat',
+      tile: [30, 25],
+      mechanics: { infiniteHealth: true },
+      roll: () => 0.99,
+    });
     engine.setBossHp(900);
-    advance(engine, 8);
-    engine.applyAction({ type: 'attackTarget', targetId: 'verzik-matomenos-7' });
-    advance(engine, 9);
+    advance(engine, 16);
     expect(engine.getState().playerPosition).toEqual([27, 25]);
-    expect(engine.getLastTickEvents()).toContainEqual(
-      expect.objectContaining({ type: 'attack_started', sourceId: 'player', targetId: 'verzik-matomenos-7' }),
-    );
+    advance(engine, tick - 1);
+    engine.applyAction({ type: 'attackTarget', targetId: 'verzik-matomenos-3' });
+    advance(engine, tick);
+    expect(engine.getState().playerPosition).toEqual([27, 25]);
+    const started = engine
+      .getLastTickEvents()
+      .some((event) => event.type === 'attack_started' && event.sourceId === 'player');
+    expect(started).toBe(attacks);
   });
 
   it.each([5698, 12006, 26484, 29796])('transfers weapon %d poison on the next boss attack', (weapon) => {
@@ -2793,7 +3067,8 @@ describe('Verzik Phase 2 combat', () => {
     expect(engine.getLastTickEvents()).toContainEqual(
       expect.objectContaining({ type: 'hitsplat_spawned', targetId: 'verzik-phase-two', hitsplatType: 'poison' }),
     );
-    expect(engine.getState().npcs.find(({ id }) => id === 'verzik-phase-two')?.hp).toBe(2625 - 68);
+    // The lowest roll of the 65–75 transfer (Blert.io: 37 of 110 solo transfers fall below 68).
+    expect(engine.getState().npcs.find(({ id }) => id === 'verzik-phase-two')?.hp).toBe(2625 - 65);
     advance(engine, poison.exitAnimation + offset);
     expect(cue(engine).flatMap(({ animations }) => animations)).toContainEqual(
       expect.objectContaining({ actorId: 'verzik-athanatos', clipId: 'poison' }),
@@ -2974,6 +3249,26 @@ describe('Verzik Phase 2 combat', () => {
     expect(cue(engine).flatMap(({ projectiles }) => projectiles)).toContainEqual(
       expect.objectContaining({ spotAnimId: 1586 }),
     );
+  });
+
+  it.each([
+    [0.3, true],
+    [0.34, false],
+  ])('casts the opening purple on a one-in-three draw (%s)', (roll, purple) => {
+    // Blert.io, 250 Normal Mode recordings reaching Verzik, 50 per scale, archived 2026-12-18: the first
+    // eligible turn is purple in 19/49 solo and 20/50 duo openings.
+    const engine = setup({
+      start: 'phase-two-combat',
+      tile: [35, 26],
+      mechanics: { infiniteHealth: true },
+      roll: () => roll,
+    });
+    advance(engine, 3);
+    expect(
+      cue(engine)
+        .flatMap(({ projectiles }) => projectiles.map(({ spotAnimId }) => spotAnimId))
+        .includes(1586),
+    ).toBe(purple);
   });
 
   it('allows a repeat purple cast after twenty intervening attacks', () => {
@@ -3660,7 +3955,7 @@ describe('Verzik Athanatos', () => {
       attackContext(engine),
     );
     advance(engine, 19);
-    expect(engine.getState().npcs.find(({ id }) => id === VERZIK_ACTOR_ID)?.hp).toBe(transfers ? 2625 - 68 : 2625);
+    expect(engine.getState().npcs.find(({ id }) => id === VERZIK_ACTOR_ID)?.hp).toBe(transfers ? 2625 - 65 : 2625);
   });
 
   it('regenerates only on its own ten-tick cycle, without the default NPC regeneration', () => {
@@ -3795,7 +4090,7 @@ describe('Verzik adds committed to their exit', () => {
     const engine = setup({ mechanics: { infiniteHealth: true } });
     const world = engine['worldState'];
     const id = 'verzik-nylo-exiting';
-    const nylo = nylocas(id, 8381, [43, 22], 0);
+    const nylo = nylocas(id, 8381, [43, 22], -1);
     nylo.debuffs = { boundUntilTick: 30 };
     world.registerNpc(nylo);
     advance(engine, 25);
@@ -3850,7 +4145,8 @@ describe('Verzik adds committed to their exit', () => {
     // verzik-normal.txt: Nylocas #44697 explodes at t2786, Verzik dies at t2788 and the del is at t2789.
     const engine = setup({ mechanics: { infiniteHealth: true } });
     const world = engine['worldState'];
-    const exploding = nylocas('verzik-nylo-exploding', 8383, [43, 22], 0);
+    // Spawned at -1, so its age-26 timeout blast lands on tick 25.
+    const exploding = nylocas('verzik-nylo-exploding', 8383, [43, 22], -1);
     exploding.debuffs = { boundUntilTick: 30 };
     world.registerNpc(exploding);
     advance(engine, 24);
@@ -3861,10 +4157,77 @@ describe('Verzik adds committed to their exit', () => {
     advance(engine, 26);
     engine.setBossHp(0);
     advance(engine, 27);
-    expect(world.getNpc(chasing.id)).toBeNull();
+    // A chasing add stays through her death animation (see below).
+    expect(world.getNpc(chasing.id)).toBe(chasing);
     expect(world.getNpc(exploding.id)).toBe(exploding);
     advance(engine, 28);
     expect(world.getNpc(exploding.id)).toBeNull();
+  });
+
+  describe('a chasing Nylocas through Verzik’s death', () => {
+    // Blert.io: chasing adds keep moving through her death animation and play their ordinary death
+    // clip at the later of the morph and one tick after their last step, leaving two ticks into it.
+    // Solo 28351297-6c72-49f2-b53d-5bac49536fd6: last step t1291, bat t1294, removed t1296. Five
+    // e76277d2-671f-4108-80a0-064007ff3bee: last step t592, bat t593, removed t595.
+    const DEATH = 10;
+    const MORPH = DEATH + 2; // She stands still beside the player, so the bat comes two ticks after the kill.
+    const run = ({ from = [43, 21] as Coordinate, holdFromMorph = false, neverSteps = false } = {}) => {
+      const engine = setup({ tile: SIDE, mechanics: { infiniteHealth: true }, roll: () => 0.9 });
+      const world = engine['worldState'];
+      // Spawned at 0 and held until her death, so it is chasing, unfused, as she dies.
+      const nylo = nylocas('verzik-nylo-chasing', 8381, from, 0);
+      nylo.debuffs = { boundUntilTick: neverSteps ? 100 : DEATH };
+      world.registerNpc(nylo);
+      advance(engine, DEATH - 1);
+      queuePlayerHit(engine, world.getNpc(BOSS)!, DEATH);
+      const steps: number[] = [];
+      const explodes: number[] = [];
+      let removed: number | undefined;
+      for (let tick = DEATH; tick <= MORPH + 4; tick++) {
+        if (holdFromMorph && !neverSteps && tick === MORPH) nylo.debuffs = { boundUntilTick: 100 };
+        const before = String(nylo.position);
+        advance(engine, tick);
+        if (String(nylo.position) !== before) steps.push(tick);
+        const clips = cue(engine).flatMap(({ animations }) => animations);
+        if (clips.some(({ actorId, clipId }) => actorId === nylo.id && clipId === 'explode')) explodes.push(tick);
+        if (removed === undefined && world.getNpc(nylo.id) === null) removed = tick;
+      }
+      expect((engine['encounter'] as VerzikEncounter)['deathMorph']).toBeNull();
+      return { nylo, steps, explodes, removed };
+    };
+
+    it('keeps chasing through the morph tick, then dies one tick later and leaves two after that', () => {
+      const { nylo, steps, removed, explodes } = run();
+      expect(steps).toEqual([DEATH, DEATH + 1, MORPH]);
+      expect(nylo.alive).toBe(false);
+      expect(nylo.deathAnimationTick).toBe(MORPH + 1);
+      expect(removed).toBe(MORPH + 3);
+      expect(explodes).toEqual([]);
+    });
+
+    it('dies on the morph when its last step was before it', () => {
+      const { nylo, steps, removed } = run({ holdFromMorph: true });
+      expect(steps).toEqual([DEATH, DEATH + 1]);
+      expect(nylo.deathAnimationTick).toBe(MORPH);
+      expect(removed).toBe(MORPH + 2);
+    });
+
+    it('dies on the morph when it never stepped (simulator choice)', () => {
+      const { nylo, steps, removed } = run({ holdFromMorph: true, neverSteps: true });
+      expect(steps).toEqual([]);
+      expect(nylo.lastStepTick).toBeUndefined();
+      expect(nylo.deathAnimationTick).toBe(MORPH);
+      expect(removed).toBe(MORPH + 2);
+    });
+
+    it('lights no new fuse after her death (simulator choice)', () => {
+      // Three tiles east of the player as she dies: its first step reaches contact.
+      const { nylo, steps, explodes, removed } = run({ from: [SIDE[0] + 3, SIDE[1]] });
+      expect(steps).toContain(DEATH);
+      expect(explodes).toEqual([]);
+      expect(nylo.alive).toBe(false);
+      expect(removed).toBeDefined();
+    });
   });
 
   it('lets a Nylocas already dying finish its death clip through Verzik’s death', () => {
@@ -3998,7 +4361,7 @@ describe('Verzik adds committed to their exit and periodic damage', () => {
   it('lets a 1-HP exploding Nylocas finish its exit through a burn pulse', () => {
     const engine = setup({ mechanics: { infiniteHealth: true } });
     const world = engine['worldState'];
-    const nylo = nylocas('verzik-nylo-burning', 8381, [43, 22], 0);
+    const nylo = nylocas('verzik-nylo-burning', 8381, [43, 22], -1);
     nylo.debuffs = { boundUntilTick: 30 };
     world.registerNpc(nylo);
     advance(engine, 24);

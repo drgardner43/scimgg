@@ -52,7 +52,9 @@ export const VERZIK_DEATH_FORM_NPC_ID = 8375;
 export const VERZIK_DEATH_FORM_SEQ_ID = 8129;
 export const VERZIK_DEATH_SOUND_ID = 4008;
 export const VERZIK_DEATH_SOUND_EVENT = 'verzik_death_sound';
-export const VERZIK_DEATH_MORPH_TICKS = 4;
+/** The bat replaces her at max(death + 2, last step + 5) (facts spec, Death sequence). */
+export const VERZIK_DEATH_MORPH_AFTER_DEATH_TICKS = 2;
+export const VERZIK_DEATH_MORPH_AFTER_STEP_TICKS = 5;
 export const VERZIK_DEATH_FORM_TICKS = 6;
 export const VERZIK_PHASE_THREE_POSITION: Coordinate = [29, 23];
 export const VERZIK_PHASE_THREE_SIZE = 7;
@@ -114,3 +116,5 @@ export const VERZIK_NPC_HIT_SOUNDS: ReadonlyMap<number, number> = new Map([
 ]);
 // Solo recordings use the north anchor in both phases.
 export const VERZIK_SOLO_NYLO_SPAWN: Coordinate = [31, 32];
+// The solo Phase 3 fallback when Verzik stands within two tiles of the north anchor.
+export const VERZIK_SOLO_NYLO_FALLBACK_SPAWN: Coordinate = [41, 31];

@@ -35,10 +35,12 @@ import { createVerzikNpc, footprintDistance, stepToTile, VERZIK_ADD_STATS } from
 import {
   advanceVerzikNylocas,
   createVerzikNylocas,
+  dismissVerzikNylocas,
   isVerzikNylocas,
   isVerzikNylocasExploding,
   isVerzikNylocasRemovalDue,
   moveVerzikNylocas,
+  startVerzikNylocasDismissalIfDue,
   verzikNylocasDefinition,
 } from '../../npcs/verzik/nylocas';
 import type { Coordinate, MechanicsConfig } from '../../types/simulation';
@@ -50,7 +52,8 @@ import {
   VERZIK_DEATH_FORM_ID,
   VERZIK_DEATH_FORM_NPC_ID,
   VERZIK_DEATH_FORM_TICKS,
-  VERZIK_DEATH_MORPH_TICKS,
+  VERZIK_DEATH_MORPH_AFTER_DEATH_TICKS,
+  VERZIK_DEATH_MORPH_AFTER_STEP_TICKS,
   VERZIK_DEATH_SOUND_EVENT,
   VERZIK_DEFENCE_DRAIN_MESSAGE,
   VERZIK_FOOTPRINT,
@@ -66,6 +69,7 @@ import {
   VERZIK_PHASE_THREE_SPOTS,
   VERZIK_PHASE_TWO_NPC_ID,
   VERZIK_PLAYER_START,
+  VERZIK_SOLO_NYLO_FALLBACK_SPAWN,
   VERZIK_SOLO_NYLO_SPAWN,
   VERZIK_TORNADO_ID,
   VERZIK_TORNADO_NPC_ID,
@@ -81,7 +85,7 @@ import { createPhaseThreeBoss, ENRAGE_HP, ENRAGE_INTERVAL, MELEE_PLAN, projectil
 import {
   advancePhaseTwoOpening,
   createPhaseTwoOpening,
-  VERZIK_DEPARTURE_DESTINATION_Y,
+  moveThroneDeparture,
   VERZIK_PHASE_TWO_OPENING_IDS,
   VERZIK_PHASE_TWO_PLAYER_START,
   VERZIK_THRONE_DEPARTURE,
@@ -489,7 +493,9 @@ export class VerzikEncounter implements Encounter {
         // G:t405 shows the graphic and sound on a player hit while stepping away.
         emitPlayerGraphic(ctx, VERZIK_PHASE_THREE_SPOTS.yellowHit, 120);
         ctx.tickEvents.emit({ type: VERZIK_IMPACT_AUDIO_EVENT, impact: 'yellow', position: ctx.playerPos });
-        const rolledDamage = resolveDamage([0, 80], ctx.rollCombat ?? (() => 0));
+        // 50–80, an empirical estimate (Blert.io: the 14 uncovered Normal Mode exposures from 70 HP or
+        // more lost 50–78). The caps below keep a tick-eat's heal.
+        const rolledDamage = resolveDamage([50, 80], ctx.rollCombat ?? (() => 0));
         const hp = player.vitals.hp;
         result.push({
           source: 'Verzik power blast',
@@ -518,7 +524,9 @@ export class VerzikEncounter implements Encounter {
   }
 
   removeNpcIfDue(npc: NpcActor, ctx: EncounterContext): void {
-    if (isVerzikNylocas(npc) && isVerzikNylocasRemovalDue(npc, ctx.tick)) ctx.despawnNpc(npc.id);
+    if (!isVerzikNylocas(npc)) return;
+    startVerzikNylocasDismissalIfDue(npc, ctx.tick);
+    if (isVerzikNylocasRemovalDue(npc, ctx.tick)) ctx.despawnNpc(npc.id);
   }
 
   prepareNpcBand(ctx: EncounterContext): void {
@@ -547,9 +555,7 @@ export class VerzikEncounter implements Encounter {
   }
 
   moveNpc(npc: NpcActor, ctx: EncounterContext): NpcMovementRequest[] {
-    if (npc.id === VERZIK_THRONE_DEPARTURE.id && npc.position[1] > VERZIK_DEPARTURE_DESTINATION_Y) {
-      return [{ npcId: npc.id, path: [[npc.position[0], npc.position[1] - 1]] }];
-    }
+    if (npc.id === VERZIK_THRONE_DEPARTURE.id) return moveThroneDeparture(npc, ctx.tick);
     if (npc.id === VERZIK_PHASE_THREE_ID) {
       this.updateEnrage(npc, ctx);
       if (ctx.tick < (npc.spawnTick ?? 0) + (this.start === 'enrage' ? ENRAGE_INTERVAL : 6)) return [];
@@ -618,7 +624,9 @@ export class VerzikEncounter implements Encounter {
       this.phaseTwo.resolveAthanatosTransfer(npc, ctx);
       return NO_DAMAGE;
     }
-    if (npc.id !== VERZIK_PHASE_THREE_ID) return isVerzikNylocas(npc) ? advanceVerzikNylocas(npc, ctx) : NO_DAMAGE;
+    if (npc.id !== VERZIK_PHASE_THREE_ID) {
+      return isVerzikNylocas(npc) ? advanceVerzikNylocas(npc, ctx, this.deathMorph === null) : NO_DAMAGE;
+    }
     if (this.yellow !== null && ctx.tick >= this.yellow.recoverTick) this.yellow = null;
     if (this.webStart !== null && ctx.tick >= this.webStart + WEB_DURATION) this.webStart = null;
     if (ctx.tick < npc.combat.nextActionTick) return NO_DAMAGE;
@@ -684,16 +692,29 @@ export class VerzikEncounter implements Encounter {
     }
     if (defeat.npcId !== VERZIK_PHASE_THREE_ID) return;
     // verzik-normal.txt t2786–2789: a Nylocas already exploding finishes its clip and goes at its
-    // usual +3; the others go with her. One already dying finishes its death clip as well.
+    // usual +3, and one already dying finishes its death clip. One still chasing keeps going until
+    // her bat (processPostTick). One whose fuse is lit but has not yet blown goes with her, as before:
+    // the recordings have no such case.
     for (const npc of ctx.world.getNpcs()) {
-      if (isVerzikNylocas(npc) && npc.alive && !isVerzikNylocasExploding(npc, defeat.tick)) ctx.despawnNpc(npc.id);
+      if (
+        isVerzikNylocas(npc) &&
+        npc.alive &&
+        npc.state.explodesAt !== null &&
+        !isVerzikNylocasExploding(npc, defeat.tick)
+      ) {
+        ctx.despawnNpc(npc.id);
+      }
     }
     this.yellow = null;
     const boss = ctx.world.getNpc(defeat.npcId);
-    // The seven deaths at the web anchor morph at +2, including K–M after an auto.
-    // F:t553 dies with the web recovery still running, away from the anchor, and morphs at +4.
-    const atWebAnchor = boss && chebyshevDistance(boss.position, WEB_ANCHOR) === 0;
-    const morphTick = defeat.tick + (atWebAnchor ? 2 : VERZIK_DEATH_MORPH_TICKS);
+    // Her last step holds the bat back, anchor or not: the four packet captures fit
+    // max(death + 2, last step + 5) exactly, and Blert.io's 200 Normal Mode clears support last
+    // step + 5 as a floor (its HP readings are estimates, so they do not pin the death tick).
+    const lastStep = defeated.lastStepTick;
+    const morphTick = Math.max(
+      defeat.tick + VERZIK_DEATH_MORPH_AFTER_DEATH_TICKS,
+      lastStep === undefined ? Number.NEGATIVE_INFINITY : lastStep + VERZIK_DEATH_MORPH_AFTER_STEP_TICKS,
+    );
     if (boss) {
       const [x, y] = boss.position;
       ctx.tickEvents.emit({ type: VERZIK_DEATH_SOUND_EVENT, position: [x, y] });
@@ -758,6 +779,9 @@ export class VerzikEncounter implements Encounter {
       ctx.world.removePendingHitsBySource(VERZIK_PHASE_THREE_ID);
       ctx.despawnNpc(VERZIK_TORNADO_ID);
       ctx.despawnNpc(VERZIK_PHASE_THREE_ID);
+      for (const npc of ctx.world.getNpcs()) {
+        if (isVerzikNylocas(npc)) dismissVerzikNylocas(npc, ctx.tick);
+      }
       ctx.spawnNpc({
         ...createVerzikNpc({
           id: VERZIK_DEATH_FORM_ID,
@@ -793,7 +817,9 @@ export class VerzikEncounter implements Encounter {
 
   private createTornado(playerTile: Coordinate, tick: number, respawn = false, roll = () => 0.5): NpcActor {
     // Blert S4:t1108 and H12:t1238 extend the opening range to eight tiles from the
-    // pre-move tile. Group captures put replacement spawns three to five tiles away.
+    // pre-move tile. Group captures put replacement spawns three to five tiles away. The uniform draw
+    // is a known approximation: Blert.io's Normal Mode openings rarely reach eight tiles (7/570) and
+    // favor the owner's west (86.8%). See the open questions.
     const minimum = respawn ? 3 : 2;
     const maximum = respawn ? 5 : 8;
     const candidates: Coordinate[] = [];
@@ -812,10 +838,15 @@ export class VerzikEncounter implements Encounter {
       boss.combat.attackSpeed = ENRAGE_INTERVAL;
       // A:t469 and B:t336 show the taunt on the first tornado's spawn tick.
       emitVerzikDialogue(ctx.tickEvents, boss.id, "I'm not finished with you just yet!");
-      const webSpinActive = this.webStart !== null && ctx.tick < this.webStart + WEB_SPIN;
-      // H:t313 and J:t310 keep the due attack when Enrage lands on the last tick of web recovery.
-      const webRecoveryEnds = this.webStart !== null && ctx.tick === this.webStart + WEB_DURATION;
-      if (!webSpinActive && !webRecoveryEnds && this.yellow === null && this.webWalk === null) {
+      // An action already due goes ahead on the enrage tick (Blert.io, 20/20 including H:t313 and
+      // J:t310 at the end of web recovery). Otherwise a mobile Verzik restarts on the five-tick timer,
+      // including during yellow recovery once she can move (13/13). The yellow charge and the web walk
+      // and spin keep their scheduled recovery. See the facts spec, Tornadoes.
+      const immobile =
+        (this.yellow !== null && ctx.tick < this.yellow.impactTick) ||
+        this.webWalk !== null ||
+        (this.webStart !== null && ctx.tick < this.webStart + WEB_SPIN);
+      if (!immobile && ctx.tick < boss.combat.nextActionTick) {
         boss.combat.nextActionTick = ctx.tick + ENRAGE_INTERVAL;
       }
     }
@@ -833,16 +864,21 @@ export class VerzikEncounter implements Encounter {
     if (!ctx.rollCombat || !player?.alive) return NO_DAMAGE;
     const roll = ctx.rollCombat();
     // The windup uses Verzik's updated footprint and the player's tile before player movement: a late
-    // step under from cardinal (and a diagonal approach she ends cardinal) is still in reach. A turn
-    // that started with the player underneath has no melee option, as for every NPC
+    // step under or away from cardinal is still in reach, and so is a diagonal she ends cardinal
+    // (E:t487, H:t318). Her step does not bring a player who was clear of her footprint as the turn
+    // began into reach: every recorded melee had the tank touching the footprint before her move. A
+    // turn that started with the player underneath has no melee option either, as for every NPC
     // (`canNpcAttack`), even when her step leaves them cardinal (tob-normal-mage-packet-data-1.txt
     // t2603–2604 casts magic there). One predicate for the style roll and the tracker's line.
     const meleeEligible =
       boss.combat.targetId === player.id &&
       !boss.combat.startedTurnOverlappingTarget &&
+      chebyshevDistanceToRect(...ctx.playerPos, ...boss.previousPosition, boss.size) <= 1 &&
       footprintDistance(boss, ctx.playerPos) === 1;
-    // Estimate from 12/85 eligible melee windups before enrage and 14/37 after it in A–P and solo replays.
-    const meleeChance = meleeEligible ? (this.enraged ? 1 / 3 : 1 / 6) : 0;
+    // Pooled calibrations, not a recovered formula: without the dominant solo player, eligible solo
+    // and duo windups melee 20/105 before enrage and 27/45 after it (Blert.io; facts spec, Basic
+    // attacks and rotation). The eligibility geometry above fits 238/238.
+    const meleeChance = meleeEligible ? (this.enraged ? 1 / 2 : 1 / 6) : 0;
     // Solo repeats the previous projectile style in 461/602 adjacent slots and
     // 60/83 after specials. A:t321–328 also carries the ranged preference across melee.
     const magicChance =
@@ -1128,8 +1164,14 @@ export class VerzikEncounter implements Encounter {
 
   private summonNylo(ctx: EncounterContext): void {
     const variant = VERZIK_NYLOCAS[Math.floor((ctx.rollCombat?.() ?? 0) * VERZIK_NYLOCAS.length)];
-    ctx.spawnNpc(
-      createVerzikNylocas({ id: `verzik-nylo-${ctx.tick}`, variant, position: VERZIK_SOLO_NYLO_SPAWN, tick: ctx.tick }),
-    );
+    // An empirical solo rule (Blert.io): Phase 3 summons go north-east while her footprint, after her
+    // step, is within two tiles of the north anchor tile (4/4), and north otherwise (93/93). Phase 2's
+    // fixed footprint is three tiles away, so its summons stay north (169/169). Solo Normal Mode only;
+    // not generalised to Hard Mode or larger parties.
+    const boss = ctx.world.getNpc(VERZIK_PHASE_THREE_ID);
+    const nearNorth =
+      boss?.alive === true && chebyshevDistanceToRect(...VERZIK_SOLO_NYLO_SPAWN, ...boss.position, boss.size) <= 2;
+    const position = nearNorth ? VERZIK_SOLO_NYLO_FALLBACK_SPAWN : VERZIK_SOLO_NYLO_SPAWN;
+    ctx.spawnNpc(createVerzikNylocas({ id: `verzik-nylo-${ctx.tick}`, variant, position, tick: ctx.tick }));
   }
 }

@@ -51,8 +51,9 @@ import { emitVerzikMistake } from './mistakes';
 
 const ATTACK_INTERVAL = 4;
 const ATTACKS_BETWEEN_PURPLE = 20;
-// The first attack summons in 4 of 22 solo runs. Later eligible turns before the first summon are 18 of 58.
-const OPENING_PURPLE_CAST_CHANCE = 1 / 5;
+// Every eligible turn, the opening included. A pooled calibration, not a recovered rule: 81/223 first
+// eligible Normal Mode turns cast it on Blert.io, 66/197 without the dominant solo player, and solo
+// players differ (facts spec, Lightning and Nylocas).
 const PURPLE_CAST_CHANCE = 1 / 3;
 const RED_HP_FRACTION = 0.35;
 export const PHASE_TWO_REDS_HP = Math.floor(SOLO_HP * RED_HP_FRACTION);
@@ -449,13 +450,12 @@ export class PhaseTwoCombat {
       return;
     }
 
-    const purpleCastChance = boss.combat.lastAttackTick === null ? OPENING_PURPLE_CAST_CHANCE : PURPLE_CAST_CHANCE;
     if (
       this.nextRed === null &&
       this.attacksUntilPurple === 0 &&
       // A corpse left by a direct kill does not hold the next cast back (onAddDefeated).
       !ctx.world.getNpc(PURPLE_ID)?.alive &&
-      roll() < purpleCastChance
+      roll() < PURPLE_CAST_CHANCE
     ) {
       summonCombatNylo();
       // A:t28 lands at +9 from five tiles. All fourteen casts from three or four tiles land at +6.
@@ -567,7 +567,7 @@ export class PhaseTwoCombat {
         case 'bounce': {
           const boss = ctx.world.getNpc(VERZIK_ACTOR_ID);
           if (!boss?.alive || !ctx.world.getPlayer()?.alive) break;
-          this.knockBack(hit.tile, boss.facing, ctx);
+          this.knockBack(hit.tile, ctx);
           result.push({
             source: 'Verzik bounce',
             attackType: 'melee',
@@ -693,7 +693,9 @@ export class PhaseTwoCombat {
       targetId: boss.id,
       attackKind: 'typeless',
       style: 'typeless',
-      rolledDamage: [68, 75],
+      // An empirical estimate, not proven endpoints: Blert.io's 110 inferred solo transfers spread
+      // over 65–75, and the packet captures show 65 and 67 (Hard Mode) and 70 and 74 (Normal Mode).
+      rolledDamage: [65, 75],
       accuracySucceeded: true,
       hitsplatType: 'poison',
       sourceDeathPolicy: 'persist',
@@ -769,11 +771,11 @@ export class PhaseTwoCombat {
     return this.redExitAnimationAt;
   }
 
-  private knockBack(tile: Coordinate, bossFacing: number, ctx: EncounterContext): void {
+  private knockBack(tile: Coordinate, ctx: EncounterContext): void {
     const [offsetX, offsetY] = [tile[0] - VERZIK_PHASE_TWO_CENTER[0], tile[1] - VERZIK_PHASE_TWO_CENTER[1]];
-    // A:t21 and E:t45 fit rounding the outward bearing up to an octant.
-    // The center has no outward bearing, so use Verzik's facing. See the open questions.
-    const bearing = offsetX === 0 && offsetY === 0 ? bossFacing : exactBearing(offsetX, offsetY);
+    // A:t21 and E:t45 fit rounding the outward bearing up to an octant. The center has no outward
+    // bearing: all five Normal Mode center stomps on Blert.io go south, to (32,21), whatever her facing.
+    const bearing = offsetX === 0 && offsetY === 0 ? 0 : exactBearing(offsetX, offsetY);
     const octant = Math.ceil(bearing / 256) % BOUNCE_DIRECTIONS.length;
     const [dx, dy] = BOUNCE_DIRECTIONS[octant];
     // N:t132–133 travels five tiles from inside the footprint. Adjacent bounces travel three.
@@ -798,9 +800,11 @@ export class PhaseTwoCombat {
     emitVerzikMistake(ctx.tickEvents, 'bounce');
     const player = ctx.world.getPlayer();
     if (player) player.facing = targetFacing;
-    // A:t61/63 ate during recovery. H:t101/106 attacks a red Nylocas at +5.
-    this.stunUntil = ctx.tick + 5;
-    // In A:t21–27, walk clicks on +5 leave the player on the marked tile. D:t49–56 steps away at +6.
+    // A:t61/63 ate during recovery. Attacks resume at reaction +4 (windup +5): 17 Blert.io victims
+    // attack then and none earlier, e.g. ff196fc1-fefe-4c13-8656-67d28890e2e2 t470/471/475.
+    this.stunUntil = ctx.tick + 4;
+    // In A:t21–27, walk clicks on +5 leave the player on the marked tile. D:t49–56 steps away at +6,
+    // and all 25 Blert.io solo victims first move at windup +7 or later.
     ctx.bindPlayerMovementUntil(ctx.tick + 6);
   }
 

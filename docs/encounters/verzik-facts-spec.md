@@ -60,6 +60,17 @@ Eleven additional runs from the same leaderboard serve as a separate check.
 | H7–H11 | [H7](https://blert.io/raids/tob/5adddde9-f55e-4ca6-9e26-f4d5b901a1cf/verzik) · [H8](https://blert.io/raids/tob/a3d88d37-47ed-488b-ae63-f8bed85eccd9/verzik) · [H10](https://blert.io/raids/tob/7f26def0-ef27-4014-9e1d-8fddc58c3bab/verzik) · [H11](https://blert.io/raids/tob/6c381364-372f-4939-9379-2a9563858217/verzik) |
 | H12–H14 | [H12](https://blert.io/raids/tob/bd915acc-bd1c-4263-8b43-bceeea1e347b/verzik) · [H13](https://blert.io/raids/tob/23a41ffd-de86-49c9-b449-7f0d876f4653/verzik) · [H14](https://blert.io/raids/tob/6104228f-f28e-4bf3-974d-3cc9f5485422/verzik) |
 
+The **Blert set** is a wider sample: Blert.io, 250 Normal Mode recordings reaching Verzik, 50 per
+scale from solo to five players (40 completions and 10 wipes each), archived 2026-12-18. Its counts
+use Blert's recorded actor tiles, attack labels, NPC spawns and HP changes, with no projectile or
+explosion sequences. Runs are cited by their recording link and Blert tick, as in
+[solo 73846f37](https://blert.io/raids/tob/73846f37-2aca-4c57-9458-4d75fe4615d7/verzik) t1166. The 50 Normal Mode runs per scale have 4, 24,
+36, 43 and 32 distinct rosters for scales 1 to 5, so solo rates lean on a few players. A few
+counts also use Blert's Hard Mode recordings (31, 50, 50, 50 and 50 runs for scales 1 to 5) and say
+so; Hard Mode is corroboration only and is never pooled into Normal Mode rates. Blert's actor
+position is the southwest tile of the footprint: 200/200 bat positions, 4,920/4,920 attack
+coordinates and 238/238 melee windups fit that anchor.
+
 ## Cache assets
 
 The tables below pair capture events with definitions decoded from Scim.GG's full pinned cache,
@@ -236,7 +247,8 @@ low-defence approximation, as the webs' do.
 | Death form disappears and the completion message appears | 498 | 396 | 601 |
 
 The 8371 morph preserves the observed NPC index. The Phase 2 → 3 handoff uses two new NPC
-indices. In all ten runs, the first Phase 2 attack is at t16, three ticks after the morph.
+indices. In all ten runs, the first Phase 2 attack is at t16, three ticks after the morph. The
+Blert set's solo and duo openings agree in all 50: active at +13 and the first attack at +16.
 D:t16 is a bounce with 8116. The other nine open with 8114. The Phase 2 death sequence precedes
 the transition actor by two ticks, the transition actor lasts four ticks, and the first Phase 3
 attack is six ticks after the active actor spawns. In 12 of 16 group runs the recorder starts a
@@ -249,7 +261,14 @@ line above 8371 on the opening frame. The initial load uses the configured count
 On a restart, the throne departure itself serves as the Phase 2 lead-in. The Phase 3 jump plays its transition and dialogue.
 
 The 5×5 transition form starts at southwest tile (30,35), with its center on the throne. It
-uses pose `8112` throughout the flight due south. In A–P it keeps that pose through t12, after
+uses pose `8112` throughout the flight due south. Its southwest Y from +0 through +12 is 35, 34, 33,
+31, 30, 29, 28, 27, 26, 25, 24, 24, 24, with the active form at +13. In
+tob-normal-mage-packet-data-1.txt it appears at t2282, teleports to Y34 at t2283 with the dialogue,
+to Y33 at t2284 and two tiles to Y31 at t2285 as the throne disappears, then walks one tile a tick to
+Y24 at t2292 and morphs at t2295. All 248 Normal Mode transitions in the Blert set and 224 complete
+Hard Mode ones follow the same table, e.g. [f1717d11](https://blert.io/raids/tob/f1717d11-75eb-4819-873e-e5bc52d90d25/verzik) t457–469. The sim
+draws the teleports as steps, the +3 one as two tiles in a tick, because it has no NPC teleport
+presentation. In A–P it keeps that pose through t12, after
 its last true-tile step. The sim runs the same clip continuously until the form changes at t13.
 At +3 the throne actor leaves and A records varbit 6400 switching to 1. Cache LOC `32736`
 resolves to throne `32686` in that state. It uses the same model `35190` at bridge level 1,
@@ -257,7 +276,9 @@ anchored at (30,36). The bridge at (32,37) is 96 height units above the arena fl
 2772. In L and N, all six pillars start `8052` at tick 0,
 change to rubble with `8104` at +4, and disappear at +6. A, I and O show rubble at +5 and
 removal at +7. The sim plays the six-pillar sequence from L and N and opens the player at
-(35,26), two tiles east of the Phase 2 footprint.
+(35,26), two tiles east of the Phase 2 footprint. All six standing is a constructed entry state:
+Blert's Normal Mode solo transitions start with five pillars 40 times, four 9 times and three once,
+and duo ones with five 38 times and six 12 times.
 
 ## Phase 1
 
@@ -310,7 +331,7 @@ heal, and a prayer change after it has no effect. [Phase 2 and Phase 2.5 strateg
 
 | Mechanic | Observation | Evidence |
 | --- | --- | --- |
-| Attack slots | The 528 observed 8114, 8116 and 8117 cues all fall on the four-tick grid starting at t16. Of 518 gaps, 466 are four ticks, 21 are eight and 31 are twelve. | A–J |
+| Attack slots | The 528 observed 8114, 8116 and 8117 cues all fall on the four-tick grid starting at t16, as do the Blert set's Phase 2 attacks. Of 518 gaps, 466 are four ticks, 21 are eight and 31 are twelve. | A–J |
 | Urnbomb target lock | All 910 projectile 1583 destinations match a party member’s tile at the start of the windup tick. The projectile event is logged on windup +1, so that position comes from the snapshot two ticks before the projectile event. | 238 volleys. Matching destination tiles with their multiplicity gives 910 at windup −1 and 264 at windup |
 | Urnbomb facing | In all 238 urn volleys, the commanded heading matches the bearing from the boss center to a party member’s pre-move tile. Two casts face a player on a tile the new volley does not mark. | A:t16 turns toward (28,29), heading 721, as that player moves to (30,27) |
 | Urnbomb destination reuse | All 353 volleys mark distinct tiles. The three occupied tiles with an earlier urn landing on the windup tick are all skipped. Four tiles are reused one tick after landing and 372 two ticks after. Two players on the same unmarked tile draw one urn. | Same-tick exclusions at B:t44/48 and I:t28/32. One-tick reuse at C:t28/32, H:t52/56, K:t56/60 and N:t56/60. Shared mark at G:t156 |
@@ -358,7 +379,17 @@ about 80 respectively. The adjacent bounces in A–P reach 40. N:t132–133 show
 stomp that hits 53 through Protect from Missiles and knocks the recorder five tiles east from
 (33,26) to (38,26). Verzik speaks overhead on the stomp windup in N:t132. The adjacent
 bounce plays without this line. The captures still have no Protect from Melee sample.
+In the Blert set's solo runs, 21 of 25 bounce reactions cost no net HP (20 of them at Defence 118)
+and the others lost 1, 2, 17 and 22, which supports the crush accuracy roll. All 25 bounces had the
+selected player in range, and none of 5,103 turns with that player clear bounced.
 [Wiki guide](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Verzik_Vitur_-_phase_2)
+
+A player on her exact center tile (32,26) has no outward bearing. All five Normal Mode center
+stomps in the Blert set send the player south to (32,21):
+[duo 8e07d4af](https://blert.io/raids/tob/8e07d4af-3aae-40d4-83d3-c11b06fbcaa2/verzik) t457 and t477,
+[trio f670a559](https://blert.io/raids/tob/f670a559-c4d3-459c-8af1-aefc9841438f/verzik) t124 and
+[five d54f4307](https://blert.io/raids/tob/d54f4307-d1fe-4f0d-90ea-de9ce07f6fd6/verzik) t287 and t299. The sim uses OSRS bearing 0 (south)
+for that tile, whatever her facing.
 
 The bounce changes the true tile when player sequence 1157 begins. In all 26 recorder samples,
 the displayed model is still at its previous position on that tick. It reaches the new tile by
@@ -370,10 +401,17 @@ outward bearing from (32,26) up to the next 256-angle octant gives the correct t
 destination in all 76 adjacent cases in A–P. N:t133 uses the same direction rule with a five-tile
 slide from underneath. A:t21 slides southeast from (34,25), and E:t45 slides due west
 from (30,25). A:t61/63 shows food taking effect during the bounce animation, and E:t165/167
-shows an overhead changing at the same offset. H:t101/106 shows a successful attack against a
-red Nylocas five ticks after the bounce. In A:t21–27, walk clicks on +5 leave the player on the
+shows an overhead changing at the same offset. H:t101/106 shows an attack against a red
+Nylocas five ticks after the bounce, later than the earliest possible. In the Blert set, 17
+victims (nine Normal solo, two duo, three larger Normal and three Hard Mode) attack at windup +5,
+one tick after their reaction +4, and none earlier:
+[solo ff196fc1](https://blert.io/raids/tob/ff196fc1-fefe-4c13-8656-67d28890e2e2/verzik) winds up at t470, reacts at t471 (to (31,31)) and attacks at t475, as do
+[c3f82b4a](https://blert.io/raids/tob/c3f82b4a-ef76-4d01-91c8-a7bd0aa667dd/verzik) t622/623/627, [815568fb](https://blert.io/raids/tob/815568fb-1221-4408-9c6e-0675d146713c/verzik) t835/836/840 (on a Matomenos),
+[23ca8f55](https://blert.io/raids/tob/23ca8f55-b36f-4cb1-b842-c49e1bd8fe63/verzik) t713/714/718 and [671ffadd](https://blert.io/raids/tob/671ffadd-a155-47a5-8975-78e43fcba2c4/verzik) t638/639/643. All 25 solo victims
+first move at windup +7 or later, and in A:t21–27 walk clicks on +5 leave the player on the
 marked tile through the cabbage hit. The simulator allows supplies and prayer changes during
-recovery, attacks in reach at +5 and the first movement step at +6.
+recovery, attacks in reach from reaction +4 (windup +5) and the first movement step at reaction
++6 (windup +7).
 The movement lock starts on the windup. A:t20 and E:t44 show walk clicks before that
 tick's snapshot with the player still on the original tile. All 59 selected players
 hold their tile through the windup, and 19 of the recorder's 26 windups show a walk or
@@ -421,8 +459,8 @@ the late eat and leaves the earliest successful eat in the current fight open.
 | Lightning launch | All 54 first legs of projectile 1585 launch from Verzik's center at +21 client cycles from an 8114 windup. The captures have 38 chains of two legs and 16 of three. The first legs fit the urnbomb arrival formula, and all 70 continuation legs fly for at least one tick with the same distance formula measured from their launch tile. First-leg hits are 3–7 in the team recordings. | A–J. D:t142 is a terminal player hit of 45 |
 | Lightning absorption | 53 chains end with a tile-directed leg into the 3×3 footprint. Several coincide with an isolated damage splat in the published 15–20 range. | A:t40–43 ends at (31,25) and Verzik takes 17 at t43. D:t136–142 instead ends at a player |
 | Common Nylocas and purple projectile | Across 22 group casts, the common Nylocas spawn on windup. Summons range from one up to the number of players present in that capture, with a maximum of five. In all 36 S1–S11 casts, one spawns at (31,32). Projectile 1586 marks the pre-movement tile. The Athanatos centers on that tile on arrival after three times the urnbomb delay. The formula fits all 36 S1–S11 flights, extending the observed range to ten tiles. | A:t28–37 is a +9 flight. S11:t586–604 is +18. G:t112–118 has a 55 splat on the marked tile |
-| Purple cast windows | All 55 repeat summons across A–P and the 22 solo replays follow at least 20 intervening offensive turns, including lightning and bounces. S1's first purple follows ten regular turns. A summon can occur on an eligible ranged attack slot, including the phase's opening attack. | C:t52–136 and S11:t418–502 show the minimum. The twenty turns in S11 include the missed urn mark at t498. S1:t291–331 shows the long opener |
-| Athanatos poison transfer | In all 22 cases in A–P, graphic 1590 appears on the Athanatos at height 64. Verzik takes the poison transfer on the first attack slot strictly after the aura, including when the slot is a bounce or lightning. Projectile 1588 starts within five client cycles of the poison splat, which ranges from 68 to 75. Sequence 8078 starts at +1 in 20 cases where the Athanatos has a higher NPC index than Verzik, and +2 in both cases where it has a lower index. Removal follows the sequence by two ticks in all 22. | K:t43–47 transfers on a bounce. M:t38–43 shows a blowpipe launch with the aura, a normal splat two ticks later and the transfer on that same attack slot. N:t75–80 and t148–156 distinguish the NPC order |
+| Purple cast windows | All 55 repeat summons across A–P and the 22 solo replays follow at least 20 intervening offensive turns, including lightning and bounces. S1's first purple follows ten regular turns. A summon can occur on an eligible ranged attack slot, including the phase's opening attack. | C:t52–136 and S11:t418–502 show the minimum. The twenty turns in S11 include the missed urn mark at t498. S1:t291–331 shows the long opener. In the Blert set all 247 repeats, solo 119/119 and duo 48/48, come at least 84 ticks (20 intervening turns) after the previous cast |
+| Athanatos poison transfer | In all 22 cases in A–P, graphic 1590 appears on the Athanatos at height 64. Verzik takes the poison transfer on the first attack slot strictly after the aura, including when the slot is a bounce or lightning. Projectile 1588 starts within five client cycles of the poison splat. The A–P splats range from 68 to 75; the Blert set's 110 inferred solo transfers spread over 65–75 (65 to 75 in turn: 12, 12, 13, 10, 7, 6, 11, 7, 12, 12 and 8), 37 of them below 68, as in [67ecdab6](https://blert.io/raids/tob/67ecdab6-1b6e-4d53-8985-58273a0e801a/verzik) t603 (818 to 753) and [cdd299a4](https://blert.io/raids/tob/cdd299a4-019d-49ed-884b-05c4e844eb0c/verzik) t363 (2,346 to 2,280). The packet captures show 65 (tob-hmt-5-packet-data-1(no-maiden).txt t7060) and 67 (tob-hmt-5-packet-data-3.txt t11377) in Hard Mode, and 74 (t2310) and 70 (t2394) in tob-normal-mage-packet-data-1.txt. The sim rolls 65–75, an empirical estimate rather than proven endpoints. Sequence 8078 starts at +1 in 20 cases where the Athanatos has a higher NPC index than Verzik, and +2 in both cases where it has a lower index. Removal follows the sequence by two ticks in all 22. | K:t43–47 transfers on a bounce. M:t38–43 shows a blowpipe launch with the aura, a normal splat two ticks later and the transfer on that same attack slot. N:t75–80 and t148–156 distinguish the NPC order |
 | Add spawn clips | Athanatos starts 8079 on landing. Its spawn packet faces the nearest octant toward Verzik in the 20 later-index cases, and it settles on her exact center one tick later. The two earlier-index cases spawn facing south and settle after two ticks. Matomenos starts 8098 on spawn. Both clips clear after two ticks. | A:t37–38, B:t34–36, N:t46–48 and A:t152–154 |
 | Athanatos healing | All 91 projectiles 1587 with slope 2 coincide with a Verzik attack slot and a heal. There are 33 heals of 9, 32 of 10, and 26 of 11. The first eligible slot is at least two ticks after landing. Red summons and their recovery pause these heals. A poison transfer suppresses the heal on that tick. | A:t37–48 and t152–164. B:t34–44 shows two heals and then a poison transfer on the next attack slot |
 | Red absorption | A surviving Matomenos sends 1587 from the center of its southwest tile, with slope 8 and a 30-cycle flight. Verzik heals on launch. In A–P, all 34 adds with an NPC index above Verzik's transfer at +40. All 14 with a lower index transfer at +41. The solo sim registers its add after Verzik and transfers at +40. The add starts 8097 on the later of the launch tick and three ticks after its last step, then disappears two ticks after the animation starts. | All 48 transfers in A–P. A:t240–284 shows the t280 transfers and the animations at t281 and t282 |
@@ -434,13 +472,21 @@ solo runs. In G and H the common Nylocas spawns at t16 and the Athanatos appears
 the purple projectile lands. Eight of 16 group runs summon within the first three offensive
 turns, including any bounces. Fifteen of 22 solo runs summon by the third attack slot. The 22
 solo runs record 4 summons on the opening attack and 18 on
-58 later eligible attacks before the first summon. The sim estimates the opening chance at one in
-five and the chance on later eligible ranged attacks at one in three.
+58 later eligible attacks before the first summon. The Blert set's first eligible turn summons
+in 19/49 solo and 20/50 duo openings, and 81/223 across Normal Mode (36.3%, 95% CI 30.3–42.8%).
+Normal Mode solo has only four players, with 26, 12, 8 and 4 runs. The dominant player opens with
+purple 15/26 times and the other three 4/23 (about 25.7% weighting each player equally), and 11/17
+against 3/17 when only openings four tiles away are counted. Excluding that player, Normal Mode
+gives 66/197, and weighting each of the 122 rosters equally gives 34.6%. Hard Mode solo and duo
+give 25/81. These pooled openings show no clearly lower rate, so the sim uses one in three on every
+eligible turn, the opening included, keeping the cooldown and the active-Athanatos restriction
+below. One in three is a pooled calibration, not a recovered rule, and whether the opener and
+later turns share the same roll is open.
 
 All 16 first red casts follow the previous offensive action by four ticks. E:t132 falls below
 35% on the bounce tick and summons at t136. The sim reads the threshold before that tick's
 NPC hit queue, so a hit during the turn leaves the pending attack in place. All 29 repeat
-red casts occur 44 ticks after the last red and eight ticks after the previous offensive
+red casts (277/277 in the Blert set) occur 44 ticks after the last red and eight ticks after the previous offensive
 action. The preceding attack slot is reserved at +40, whether there is health left to
 absorb or no add remains. A:t188, t192 and t196 show the last blood cast, the quiet
 absorption tick and the next summon. All 45 casts have a 12-tick recovery until the next
@@ -566,7 +612,7 @@ in the room.
 ### Blood spell
 
 After the first red summon, A–P record 184 blood casts, 53 cabbage volleys and nine lightning
-casts. Blood accounts for 74.8% of these 246 projectile turns, consistent with Mod Ash's 75%
+casts. Blood accounts for 74.8% of these 246 projectile turns, and 1,278/1,708 in the Blert set, consistent with Mod Ash's 75%
 chance. The sim rolls for blood on eligible turns after the summon. The other outcome advances
 the cabbage and lightning rotation. [Phase 2.5 strategy and Mod Ash's explanation](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Phase_2.5)
 
@@ -633,16 +679,16 @@ magic or ranged damage on impact. [Wiki mechanics](https://oldschool.runescape.w
 
 | Mechanic | Observation | Evidence |
 | --- | --- | --- |
-| Basic attack cues | Sequence 8124 precedes the magic projectile by two ticks. Sequence 8125 precedes the ranged projectile by three ticks. Regular stretches show seven-tick spacing before tornadoes and five-tick spacing afterwards. | B:t211/t218 and t367/t372/t377 |
+| Basic attack cues | Sequence 8124 precedes the magic projectile by two ticks. Sequence 8125 precedes the ranged projectile by three ticks. Regular stretches show seven-tick spacing before tornadoes and five-tick spacing afterwards, as do 1,230/1,230 pre-enrage and 306/307 enraged Blert set intervals. | B:t211/t218 and t367/t372/t377 |
 | Basic projectile flight | Magic releases at +53 client cycles and flies for 15 cycles per tile of Chebyshev distance, capped at 126. Ranged releases at +62 with the same rate and a 117-cycle cap. Both use start height 400, end height 100, slope 20 and start offset 100. Measure from the boss center and target tile before their movement on the windup tick. | All 915 projectiles in A–P match. A:t474 and B:t211 distinguish the previous and current boss anchors |
 | Magic impact graphic | 425 of 426 magic flights in A–P schedule 1581 at height 0 on the recipient at the projectile's end cycle. | E:t473–476 |
-| Projectile style persistence | Across adjacent ordinary attack slots the style repeats in 162/210 group pairs and 461/602 solo pairs. Immediately after webs, yellows or green, it repeats in 21/31 group pairs and 60/83 solo pairs. After melee it repeats in 10/13 group pairs and 5/5 solo pairs. The solo model estimates a 75% repeat chance from the previous projectile style and uses an even roll for the first projectile basic. | A:t370–420 and t441–469 retain ranged across webs and yellows. A:t321–328 and E:t492–509 retain ranged across melee and green respectively |
+| Projectile style persistence | Across adjacent ordinary attack slots the style repeats in 162/210 group pairs and 461/602 solo pairs. Immediately after webs, yellows or green, it repeats in 21/31 group pairs and 60/83 solo pairs. After melee it repeats in 10/13 group pairs and 5/5 solo pairs. The solo model estimates a 75% repeat chance from the previous projectile style and uses an even roll for the first projectile basic. The Blert set repeats it in 1,130/1,522 solo and 576/779 duo pairs, close to 75%. | A:t370–420 and t441–469 retain ranged across webs and yellows. A:t321–328 and E:t492–509 retain ranged across melee and green respectively |
 | Basic protection check | All 595 isolated pre-death splats with matching prayer one tick earlier stay within the protected cap for their phase. Five splats exceed that cap when the matching overhead appears on the same tick as the splat. | E:t364–369 and F:t315–319 show late Missiles. E:t473–476 shows late Magic. B:t325–330 shows a successful previous-tick switch |
 | Basic hits after death | Thirteen basic magic flights have a target splat on or after the death cue, including six strictly after it. Living recipients have splats through the morph tick. The only recorded flight due after the morph has no splat on its living target. | A:t484–490, B:t382–387, G:t422–428 and J:t361–366 |
-| Melee selection | At all 19 melee windups in A–P, Verzik's primary target is cardinally adjacent when comparing her footprint after her move with the target's tile before theirs. In two baseline windups, the player was diagonal to the previous footprint. | E:t487 and H:t318 |
-| Melee frequency | With that reach check satisfied, melee accounts for 10/49 group windups and 2/36 solo windups before enrage, compared with 9/28 group windups and 5/9 solo windups during enrage. The sim estimates one in six before enrage and one in three during it. | A–P, S1–S11 and H1–H14 |
+| Melee selection | At all 19 melee windups in A–P, Verzik's primary target is cardinally adjacent when comparing her footprint after her move with the target's tile before theirs. In two baseline windups, the player was diagonal to the previous footprint. All 238 Normal Mode melee windups in the Blert set also had the tank touching her footprint before her move and no turn starting underneath. Stepping in from two or more tiles gives 0/254 melees (solo 0/49, duo 0/45; 95% upper bound about 1.5%), and a turn starting underneath gives 0/35 | E:t487 and H:t318. [Duo 9d56ec36](https://blert.io/raids/tob/9d56ec36-b24e-4176-8c80-09980160ba0a/verzik) t651 steps from (30,20) to (31,20) and melees the tank, who goes from (37,27) to (39,25) |
+| Melee frequency | With that reach check satisfied, the Blert set's eligible windups melee 12/66 solo and 10/68 duo before enrage (22/134, 16.4%), and 5/11 solo and 22/37 duo after it (27/48, 56.3%, 95% CI 42–69%). Across Normal Mode enraged windups melee 107/218 (49.1%, CI 42.5–55.7%). The eligibility geometry is strongly supported (238/238 above), but the sim's one in six before enrage and one in two during it are pooled calibrations, not a recovered formula. Normal Mode solo and duo without the dominant solo player give 20/105 (19.0%) before enrage and 27/45 (60%) during it, and all Normal Mode scales 107/218 enraged. The exact solo rates, and whether they depend on party size, are open. Before enrage the rate rises with party size (3s 23.7%, 4s 35.4%, 5s 41.2%), so it may depend on scale. The counts exclude the duplicate ranged label Blert records on green casts | Blert set. Earlier samples: A–P, S1–S11 and H1–H14 |
 | Melee impact | In the baseline, ten splats at +2 land after a player moves away or steps underneath from a cardinally adjacent windup tile. Across A–P, 39 adjacent exposures have one splat and no recorded competing impact. Sixteen show zero, and the largest is 59. The published 63 remains the cap. | E:t357–359 takes 50 after stepping away. E:t424–426 shows 59. A:t321–323 shows 33 underneath, and J:t226–228 shows 0 |
-| Special rotation | Across the observed transitions the order is combat Nylocas, webs, yellow pools, then green ball. Four basic attacks precede the first special and separate consecutive specials. The add slot also fires a basic attack. The first add spawn is +34 from the active form in all 16 group attempts, with one to four 8381–8383 actors. | C, D, F and H reach a second add slot. D reaches a second green windup before the final hit |
+| Special rotation | Across the observed transitions the order is combat Nylocas, webs, yellow pools, then green ball. Four basic attacks precede the first special and separate consecutive specials. The add slot also fires a basic attack. The first add spawn is +34 from the active form in all 16 group attempts, with one to four 8381–8383 actors. The Blert set keeps the rotation with four basics between specials in all 351 solo and 181 duo cases. | C, D, F and H reach a second add slot. D reaches a second green windup before the final hit |
 
 At normal speed, magic is airborne for 0.30 to 2.52 seconds. The most common flight is
 60 client cycles (1.20 seconds, 182 of 426 captures). Cached sequence 7571 plays one pose
@@ -660,12 +706,21 @@ adjacent. This reports exposure at the melee selection check. A step underneath 
 windup tick is late because the player's movement follows that check.
 
 A tank who was underneath Verzik when her turn started is never eligible for melee, even when
-her step off leaves them cardinal; she still casts a projectile. This is a simulator policy that
-follows the engine's rule for every NPC, which refuses an attack from a turn that started with the
-footprints overlapping. No capture settles it either way. tob-normal-mage-packet-data-1.txt
-t2603–2604 shows this geometry with a magic attack, which one draw cannot separate from a
-melee chance. A diagonal tank she ends cardinal (E:t487, H:t318) and a cardinal tank who steps
-under on the windup tick remain eligible, and the tracker speaks for exactly the eligible windups.
+her step off leaves them cardinal; she still casts a projectile. This follows the engine's rule for
+every NPC, which refuses an attack from a turn that started with the
+footprints overlapping. tob-normal-mage-packet-data-1.txt t2603–2604 shows this geometry with a
+magic attack, and the Blert set has no melee in 35 turns that started with the tank underneath.
+A diagonal tank she ends cardinal (E:t487, H:t318) and a cardinal tank who steps under on the
+windup tick remain eligible, and the tracker speaks for exactly the eligible windups.
+
+Her step on the windup tick does not bring a tank who was clear of her footprint into reach. A
+cardinal tank who steps one tile away on the tick before her windup is two tiles out when her
+turn begins. She closes the gap on the windup tick, but has no melee option and the tracker stays
+silent. The Blert set confirms it: all 238 Normal Mode melee windups had the tank touching her
+footprint, cardinal or diagonal, before her move, and none of 254 windups where she closed from two
+or more tiles is a melee (solo 0/49, duo 0/45). A step two ticks early lets her chase arrive on the tick before,
+so the windup finds the tank cardinal and eligible. A step on the windup tick follows her check and is
+late, as the Melee impact row shows.
 
 In B:t225, Verzik switches to another player while her previous target is beneath her.
 In C:t536, the previous target is outside the footprint when she switches. The exact
@@ -674,8 +729,19 @@ group selection rule remains open. The solo model targets its one player.
 In group captures, common Nylocas use six southwest anchors in both phases: (21,23), (21,27),
 (31,32), (40,27), (41,31) and (43,22). A volley can repeat a type across distinct anchors.
 All 47 solo Phase 3 waves in the public recordings spawn a single Nylocas at (31,32), with
-all three types represented. The solo sim uses the north anchor in both phases and rolls
-the type. NPC Highlights tags each type's 2×2 true tile by default.
+all three types represented. The Blert set's solo summons stay at the north anchor (31,32) in all
+169 Phase 2 waves. In Phase 3 they go north in all 93 waves with Verzik's footprint three or more
+tiles from that anchor tile, and to (41,31) in all four at two tiles or closer:
+[solo ec102d3a](https://blert.io/raids/tob/ec102d3a-8b18-4f56-b0de-ce985706e294/verzik) t1150 and
+[solo b0c3faac](https://blert.io/raids/tob/b0c3faac-00b0-44df-829d-c0c07d04738f/verzik) t1537 with her at (26,26),
+[solo ae5e8bc1](https://blert.io/raids/tob/ae5e8bc1-4d1d-4d41-ad5d-28d34fa7b0bc/verzik) t937 at (29,24) and
+[solo 4f2e6f61](https://blert.io/raids/tob/4f2e6f61-8629-4a9a-a456-f598e5551020/verzik) t1807 at (27,24). Measuring from the 2×2
+footprint instead of the anchor tile fits these four as well. Within Normal Mode solo the rule is
+robust: the four near cases come from three players other than the dominant one, and the far
+cases still go north 40/40 without that player. The sim applies this empirical solo rule after her
+step on the summon tick and rolls the type. It is not generalised to Hard Mode or larger parties:
+Hard Mode solo near-north summons go to (41,31) 19/22 times, but some far ones go there too, and
+larger parties have exceptions, so the exact selection algorithm stays open. NPC Highlights tags each type's 2×2 true tile by default.
 The first step occurs at +3 for all 88 adds with an NPC index above Verzik's and
 at +4 for the eight with a lower index. H:t406, K:t215 and N:t124 include the later starts.
 The solo sim processes adds after Verzik and takes the first step at +3 in both phases.
@@ -703,18 +769,45 @@ Like a transferring Athanatos, an exploding add takes a hit still in flight as 0
 by it, and its burn and poison end as it commits (simulator choice). Verzik's death does not cut the clip short: in `verzik-normal.txt`
 Nylocas #44697 explodes at t2786, Verzik dies at t2788 and the add is removed at t2789. The solo
 model keeps an add that is already exploding to its usual +3. An add already dying from a direct
-kill also finishes its ordinary death clip (simulator choice). Chasing adds, and adds whose fuse has
-not yet reached its explosion, are removed with her.
+kill also finishes its ordinary death clip (simulator choice). An add still chasing keeps moving
+through her death animation and plays its ordinary death clip at the later of the bat morph and one
+tick after its last step, leaving two ticks into it. In the Blert set, adds that last stepped on the
+tick before the bat leave at bat +2 (11 Normal, 10 Hard Mode) and adds that stepped on the bat tick at
+bat +3 (2 Normal, 11 Hard Mode):
+[duo 8c4a499f](https://blert.io/raids/tob/8c4a499f-527a-4c40-899b-147fd9800904/verzik) spawns one with the kill at t596, which first steps on the t599 morph and
+leaves at t602; [solo 28351297](https://blert.io/raids/tob/28351297-6c72-49f2-b53d-5bac49536fd6/verzik) (boss zero t1290, last step t1291, bat t1294, removed
+t1296); [duo 9d56ec36](https://blert.io/raids/tob/9d56ec36-b24e-4176-8c80-09980160ba0a/verzik) (t657, t657, t660, t662); and
+[five e76277d2](https://blert.io/raids/tob/e76277d2-671f-4108-80a0-064007ff3bee/verzik) (t589, t592, t593, t595).
+tob-hmt-5-packet-data-1(no-maiden).txt #46462 steps at t7404 after the t7403 death sequence, starts
+7998 at the t7405 morph and leaves at t7407. An add that never stepped dies on the morph itself, and
+none lights a new fuse after her death; both are simulator choices. An add whose fuse is lit but has
+not yet blown is removed with her, as before.
 The three explosion sequences last 60 client cycles in cache 2772, with a one-frame loop tail.
 The renderer uses that tail to hold the final pose until despawn. The poison and absorption
 exits for Athanatos and Matomenos use the same one-frame tail.
-In A:t348–350 a player outruns the blast after the fuse starts. The solo model also detonates
-an add that has spent 25 ticks without reaching its target. The boss article describes an
-explosion on timeout and the strategy guide gives the approximate 15-second lifetime.
+In A:t348–350 a player outruns the blast after the fuse starts. In the Blert set 35 Normal Mode
+adds are removed at age 29 or 30: the 31 at age 29 first stepped at +3 and the four at age 30 at +4,
+so all 35 leave 26 ticks after their first step. On their final step, 29 of them had no cardinal or
+overlapping contact with any player. Fifteen of those 29, from 12 runs with 12 different rosters and
+no roster supplying more than two, moved on every tick for 22 steps with no recorded direct attack
+on them, and 12 of the 15 had no contact from age 5 through their last step. Four of the 29 touched
+a party member earlier, possibly not their target:
+[8544e3ee](https://blert.io/raids/tob/8544e3ee-99c9-46fc-9b58-080bff87789f/verzik) t731/735,
+[49c5ef30](https://blert.io/raids/tob/49c5ef30-7207-47d0-8d59-00d639d5624a/verzik) t402–405,
+[e369c4c1](https://blert.io/raids/tob/e369c4c1-bb6d-4ff1-8a73-e9f53a116c4f/verzik) t561/563 and
+[bca37692](https://blert.io/raids/tob/bca37692-f6fe-4225-a31f-23d0d28762a6/verzik) t357. With the three-tick exit the packet captures show, the blast is 23 ticks
+after the first step. Blert records no explosion sequence, so that tick is inferred.
+[Duo 9d74e7b8](https://blert.io/raids/tob/9d74e7b8-8913-409e-acdf-e7cc74e54228/verzik) spawns an add at t715 that first steps at t718,
+last steps at t739 and leaves at t744. [Solo 8413d257](https://blert.io/raids/tob/8413d257-e899-4045-bb6d-219955371987/verzik) spawns one at t1369 that
+first steps at t1373, last steps at t1394 and leaves at t1399. The solo model's adds always first
+step at +3, so one that never reaches the player lights its fuse at age 24, explodes at 26 and
+leaves at 29. Like a contact fuse, the timeout fuse holds it still, so its last step is two ticks
+before the blast. Hard Mode keeps its own timing. The boss article describes an explosion on
+timeout and the strategy guide gives the approximate 15-second lifetime.
 [Verzik mechanics](https://oldschool.runescape.wiki/w/Verzik_Vitur#Mechanics) · [Nylocas strategy](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Nylocas)
 
 The shared fuse rule fits all 45 complete solo Phase 3 explosions. In S6:t1044–1073,
-the add starts the fuse at age 24, keeps it through the timeout and explodes at age 26.
+the add arms on contact at age 24 and explodes at age 26, the same ticks as the timeout fuse.
 
 Measure exposure in Chebyshev distance from the closest tile of the 2×2 footprint before the
 player's movement on the explosion tick. N:t55, A:t44 and O:t29 record two-tile hits of 24, 27
@@ -723,6 +816,39 @@ three-player damage values pending solo captures at those distances (56 inside t
 40 at one tile, 24 at two). Five solo exposures in Phase 2 and two in Phase 3 deal 7 at three
 tiles. The model clears the blast at four tiles from the footprint. H14:t912 shows a 7-HP loss
 at four tiles on the expected impact tick of a magic cast from t908.
+
+The south-east exterior diagonal reaches one band less far. With signed offsets from the add's
+southwest tile, the sim uses band `dx` for `2 ≤ dx ≤ 4` and `dy = 1 − dx`, instead of the
+nearest-edge distance `dx − 1`; every other tile, inside the footprint included, keeps the
+Chebyshev band. This is an empirical exterior correction measured on Blert, not a recovered server
+formula. The strict filter excludes attacks on the add, an unstable last three frames, deaths and HP
+caps, simultaneous adjacent adds, overlapping projectile timing and potion changes.
+
+| Offset | Nearest-edge band | Observed band | Normal Mode | Hard Mode |
+| --- | ---: | ---: | --- | --- |
+| (2,−1) | 1 | 2 | 3/3 | — |
+| (3,−2) | 2 | 3 | 4/4 | 8/8 |
+| (4,−3) | 3 | none | 10/10 lose nothing | 2/2 |
+
+It holds whatever the add's last step direction (E, S, W, SW, SE, NE and NW), with Verzik in
+several quadrants, for all three types and in both phases. The 17 Normal Mode cases come from 11
+local players; without the largest contributor (7 cases) the rest are 10/10. The 10 Hard Mode cases
+come from eight players. Of the strict sample's 702 Normal Mode exterior observations, the full
+square fits 671; omitting the south-west, north-west or north-east corner fits 663, 665 and 665, and
+omitting only the south-east exterior corner 688. Hard Mode's 530 give 500, 485, 496, 493 and 510 in
+the same order. None of the 14 Normal and 20 Hard Mode residual disagreements is on a changed
+offset; they remain open, as does the inside of the footprint, where the sim keeps the borrowed 56
+but [duo 213783b9](https://blert.io/raids/tob/213783b9-5df1-4bb5-a1b5-2c08a0c594ca/verzik) t284 at (1,0) lost 24.
+Examples: [ee45b760](https://blert.io/raids/tob/ee45b760-d107-4f8e-8ac2-b84c27c33b9c/verzik) t146 (Phase 2, lost 24),
+[e11f8efe](https://blert.io/raids/tob/e11f8efe-cca3-40d9-8470-07774f3875d9/verzik) t234 (lost 27), [8b4c3f8c](https://blert.io/raids/tob/8b4c3f8c-5195-4c25-ba67-fb8d1b9ec228/verzik) t590 (Phase 3,
+lost 32), [f1717d11](https://blert.io/raids/tob/f1717d11-75eb-4819-873e-e5bc52d90d25/verzik) t500 (southwest (32,31), player (35,29), lost 7),
+[8c2c8507](https://blert.io/raids/tob/8c2c8507-82a9-458c-9003-a24cd3db5d84/verzik) t714 and t806 (lost 0) and [74c77770](https://blert.io/raids/tob/74c77770-fc4d-436a-98ca-f17cfb026c64/verzik) t343
+(Phase 3, lost 7). The other directions still take the ordinary band: north-west (−3,+4) loses 7 in
+[18e533d0](https://blert.io/raids/tob/18e533d0-e4e7-457c-8a9e-8fae34bcbc1a/verzik) t274, south-west (−2,−2) 24 in [197c3d5d](https://blert.io/raids/tob/197c3d5d-2db9-48f7-a0cf-de2ef54f28c4/verzik) t158
+and south-west (−3,−3) 7 in [ae5e8bc1](https://blert.io/raids/tob/ae5e8bc1-4d1d-4d41-ad5d-28d34fa7b0bc/verzik) t951 (pre-move player (28,19), southwest
+tile (31,22), 19 to 12 HP). Two Hard Mode packet cases agree: north-east, tob-hmt-5-packet-data-2.txt
+t9168 has the player at (38,27), (+3,+3) from an add at (35,24), taking 39, and tob-hmt-5-packet-data-3.txt t11365 has the player at (38,25) south-east (+4,−3) of an
+add at (34,28) with no hit.
 
 The infobox's 33 applies to the base magic and ranged maximum. The strategy guide describes
 an increase to 34 on enrage. After excluding observable overlapping hazards, 313 pre-enrage
@@ -809,7 +935,9 @@ repeat at +2, +5, +8 and +11. Each cast spawns one pool per targeted player, inc
 single survivor in D:t688. All 40 pool placements are at least two tiles from both Verzik's
 footprint and the nearest surviving player at the start of windup. Pools from the same cast are
 at least three tiles apart. The solo model draws one tile from walkable floor that satisfies
-the first two distances. Verzik holds her true tile from windup through +13.
+the first two distances. Those distances are not a hard rule: the Blert set has real pools
+closer than two tiles in 3/90 solo and 1/90 duo casts, including
+[solo ff196fc1](https://blert.io/raids/tob/ff196fc1-fefe-4c13-8656-67d28890e2e2/verzik) t1005 and [duo 9056f097](https://blert.io/raids/tob/9056f097-6bcb-452f-ad10-4eb8d39a5647/verzik) t541. Verzik holds her true tile from windup through +13.
 All 40 projectiles 1596 in A–P first appear in the log at +9, with a 144-client-cycle flight
 and an impact at +14 ticks. All 32 players already on a pool at the start of the impact tick
 avoid damage and play 1597 at height 0, including A:t462. All eight unprotected hits play graphic
@@ -831,6 +959,26 @@ windup tick and blocks hits landing during the charge through +14. The strategy 
 80 as the unprotected maximum.
 The eight recorded splats range from 34 to 75 and include lethal hits. G:t405
 shows a 52 splat on the recorder with 52 HP remaining.
+
+The sim rolls 50–80, an empirical estimate. The Blert set has 22 uncovered Normal Mode exposures
+across 13 local players, all with 99 base HP. The 14 that started at 70 HP or more all lost 50–78:
+51, 70, 58, 63, 72, 78, 65, 53, 71, 50, 55, 57, 60 and 60. Excluding exposures with tornado-heal
+labels, 11/11 still lost 50 or more, and so did 9/9 (7 players) with no brew-like stat-drop
+signature. Under a uniform 0–80 roll, all 14 reaching 50 has a probability of about 1.4 × 10⁻⁶.
+Examples:
+[78978e54](https://blert.io/raids/tob/78978e54-cf22-4b43-a156-69dc479441a9/verzik) t506 to t520 (86 to 36),
+[5c94fd50](https://blert.io/raids/tob/5c94fd50-6450-4548-8f8d-e5618606f663/verzik) t672 to t686 (97 to 19, after stepping onto the pool on impact) and
+[5cde8f34](https://blert.io/raids/tob/5cde8f34-4a56-4fa1-baa6-bb0d1566a52f/verzik) t552 to t566 (101 to 31). The low-HP cases, 30 to 16, 35 to 16, 42 to
+16, 53 to 16 twice and 53 to 20, all end on a brew or shark heal amount, consistent with a tick-eat
+cap. That includes [930208dd](https://blert.io/raids/tob/930208dd-9060-4e8e-a0f7-d93e704a54e4/verzik) t479 (53 to 20), which has no brew signature;
+Blert records no food events, so food cannot be ruled out there. None of the exposures shows a
+concurrent source on the same player, Redemption or an active Nylocas, though the absence of an
+observable source does not prove there was none.
+
+The limits: the exact minimum is unproven and lies somewhere around 45–50. Every player had 99 base
+HP, so a roll scaled by base or max HP cannot be told apart from a fixed range. The A–P 34 splat
+cannot be rechecked against its starting HP. Hard Mode's 36 (with a brew signature) and 40 are net
+HP losses, not individual hits, and are not pooled.
 
 The strategy guide shows a successful tick-eat while the projectile is above the player.
 The solo model samples the damage cap after the previous tick and applies it on landing.
@@ -882,10 +1030,22 @@ or 525 out of 2,625 in solo Normal Mode. When she enrages between ordinary turns
 attack starts five ticks later, including F:t439–444 and D:t587–592. A:t469 is both the end
 of yellows and an enrage tick.
 H:t313 and J:t310 are both the first turn after webs and the enrage tick. All three release
-the basic attack that is already due, then attack again five ticks later. The sim keeps a due
-recovery turn and uses the faster cadence from that turn onward. If Enrage coincides with a
-normal attack slot, the sim starts a new five-tick timer on the Enrage tick. The order of
-specials stays the same.
+the basic attack that is already due, then attack again five ticks later. The Blert set has 20
+enrage ticks with an action already due (one solo, nine duo and ten larger), nine of them yellow
+specials, and all 20 go ahead on the enrage tick.
+[Solo 73846f37](https://blert.io/raids/tob/73846f37-2aca-4c57-9458-4d75fe4615d7/verzik) attacks at t1159, fires the due ranged attack at t1166 on the
+first-tornado tick and attacks again at t1171. [Duo da5d9085](https://blert.io/raids/tob/da5d9085-2872-462e-bc34-dafa3667260a/verzik) attacks at t500, t507
+and t512. [Duo 8c4a499f](https://blert.io/raids/tob/8c4a499f-527a-4c40-899b-147fd9800904/verzik) attacks at t516, starts yellows on the enrage tick t523 and
+attacks next at t544.
+
+The sim sets the five-tick speed on the enrage tick and keeps an action already due. Otherwise a
+mobile Verzik restarts her timer at enrage +5. The yellow charge and the web walk and spin keep
+their scheduled recovery; once she can move again, the reset applies. That includes yellow
+recovery from +14: in all 13 Blert set cases where the old +21 and enrage +5 predict different
+attacks, +5 wins. Enrage at yellows +16, +17, +18, +19 and +20 gives the next attack at +21, +22,
++23, +24 and +25, and both enrages at +21 keep the attack due then.
+[Duo 6bf521d1](https://blert.io/raids/tob/6bf521d1-4d18-4fcb-b2e4-a0146b2dc165/verzik) starts yellows at t488, enrages at t508 and attacks at t513 and
+t518. The order of specials stays the same.
 K, L and M cross 20% during the web spin. Their tornadoes appear immediately and the next
 attack stays 40 ticks after the spin starts. O and P also enrage mid-spin and die before the
 next attack.
@@ -894,7 +1054,9 @@ In S1, S7, S9 and H12, the first tornado appears 31 ticks into the second web sp
 the boss can move again. The next four basics and the yellow windup follow the new
 five-tick cadence. S10 reaches enrage at spin +36 and attacks at +41, one tick after the
 original recovery would have ended. The simulator resets the attack timer once pursuit
-can resume at +30. The captures leave an enrage on the final volley tick unresolved.
+can resume at +30. The captures leave an enrage on the final volley tick unresolved. The
+Blert set's duo web recoveries end 41 ticks after she reaches the anchor in all 47, the next
+tick's spin plus the 40 ticks above.
 
 All 20 boss heals after enrage coincide with a player splat one third the heal and a
 disappearing tornado that occupied that player's true tile in the preceding frame. B:t358
@@ -922,12 +1084,20 @@ All 37 opening tornadoes start moving one tick after spawn. All 18 replacements 
 their spawn tile at +1 and move at +2. Eight tracked owners die with their tornado still
 active. In all eight cases their tornado holds position for the next eight ticks and then
 despawns. Together these explain all 82 stationary ticks. Inferred owner distances at spawn
-are 2–7 tiles for group opening tornadoes and 3–5 for replacements. The 22 solo opening
+are 2–7 tiles for group opening tornadoes and 3–5 for replacements. The Blert set's Normal Mode
+opening spawns at distances 2 to 8 number 65, 84, 88, 116, 105, 105 and 7: eight tiles is rare (7/570
+against about 111 expected from a uniform draw) but occurs, as in
+[duo 4bb029e4](https://blert.io/raids/tob/4bb029e4-7817-46cb-a0c3-542047b01f21/verzik) t589. Spawns are west of their owner in 495/570 Normal Mode cases
+(86.8%), 31/44 solo, and 529/667 in Hard Mode. The 22 solo opening
 spawns are 2–8 tiles from the pre-movement player tile. S4:t1108 and H12:t1238 are eight
-tiles away. The solo sim samples walkable tiles in the observed distance bands. The exact
-spawn distribution remains open.
+tiles away. The solo sim samples walkable tiles uniformly in the observed distance bands, a known
+approximation that over-weights eight tiles and has no westward bias. The exact spawn distribution
+remains open.
 
-The same direction rule matches all 1,662 moving ticks in the 22 solo traces. Both
+The same direction rule matches all 1,662 moving ticks in the 22 solo traces, and all 3,466
+solo and 3,653 duo tornado steps in the Blert set, which also shows the +16 respawn and the +2
+first move. Its contacts take half the player's current HP, as in
+[cdd299a4](https://blert.io/raids/tob/cdd299a4-019d-49ed-884b-05c4e844eb0c/verzik) t1158 from 37 to 19. Both
 observed contacts match the pre-movement tile and half of the recorded HP. At S6:t1106
 the player loses 16 HP, the replacement spawns 16 ticks later and first moves at +2.
 At H8:t1158 the player loses 13 HP and Verzik heals 39 while the player is on a yellow
@@ -936,10 +1106,27 @@ pool. [S6 replay](https://blert.io/raids/tob/abca21af-a2d2-4908-ae1e-eb51272ffa0
 ### Death sequence
 
 All nine baseline kills play area sound 4008 at the death anchor with range 15. NPC 8375 appears two
-tiles east and two tiles north of that anchor, plays 8129, and lasts six ticks. Across A–P, all
-seven deaths at the web anchor (29,21) morph at +2, including K–M after their first attack out
-of webs. All eight deaths away from the anchor morph at +4, including F:t553 while the web
-recovery is still running. The renderer keeps the corpse until the simulation's morph tick.
+tiles east and two tiles north of that anchor (200/200 in the Blert set), plays 8129, and lasts six
+ticks. The morph comes at the later of death + 2 and her last step + 5. All four packet captures
+fit it exactly:
+
+| Capture | Last step | Death 8128 | Bat 8375 |
+| --- | ---: | ---: | ---: |
+| tob-normal-mage-packet-data-1.txt | 2787 | 2788 | 2792 |
+| tob-hmt-5-packet-data-1(no-maiden).txt | 7400 | 7403 | 7405, away from the web anchor at (38,16) |
+| tob-hmt-5-packet-data-2.txt | 9495 | 9496 | 9500 |
+| tob-hmt-5-packet-data-3.txt | 11629 | 11630 | 11634 |
+
+Across the Blert set's 200 Normal Mode completions her last step is never less than five ticks
+before the bat, which supports last step + 5 as a floor. Blert's HP readings are estimates, so those
+runs do not pin the death tick for the rest of the expression. In 25 solo and duo kills away from the anchor she attacks three ticks before the bat,
+as in [solo 67ecdab6](https://blert.io/raids/tob/67ecdab6-1b6e-4d53-8985-58273a0e801a/verzik) (magic at t1326 from (28,22), a zero at t1327, bat at t1329)
+and [duo c3bdb07f](https://blert.io/raids/tob/c3bdb07f-9d00-4b2b-95ea-57a8a86a4350/verzik) (ranged at t617, zero at t618, bat at t620). A–P fit the same rule: the
+seven deaths at the web anchor (29,21) morph at +2 after she has stood there. The eight away
+from it morph at +4, including F:t553 while the web recovery is still running. That fits the rule
+if she stepped on the tick before each kill; their last-step ticks have not been rechecked. An ordinary kill lands in her turn before her step, so the sim
+reads the engine's record of her own last step, taken before the lethal hit. The renderer keeps the corpse until the
+simulation's morph tick.
 
 Tornadoes keep pursuing through the original death animation and disappear at the morph.
 The two post-death tornado tile overlaps in B and J produce no tornado splat. C:t593 shows
@@ -955,6 +1142,79 @@ Applying the recorded windup, distance, recipient death and boss morph to all 91
 flights in A–P matches whether a splat appears on the scheduled tick in 914 cases. All ten
 flights due after the morph have no splat. The remaining case is a zero splat in H:t417 on
 a player whose death was recorded at t416.
+
+## Scaling (solo and duo, for a future bot teammate)
+
+The sim plays solo only. A later change can add a bot teammate for duo, so this section records
+the numbers the Blert set gives by scale. Nothing here is implemented yet. **Raid scale** values are
+fixed by the party size when the raid starts; **per living player** values follow who is alive at
+the time.
+
+| Value | Kind | Solo | Duo (both alive) | Notes |
+| --- | --- | ---: | ---: | --- |
+| Phase 2 and Phase 3 max HP | Raid scale | 2,625 | 2,625 | 75% of the five-player 3,500 for three or fewer players. Blert's own 2,437 is its table's estimate; do not use it |
+| Reds threshold | Raid scale | 918 | 918 | 35% of max HP |
+| Enrage threshold | Raid scale | 525 | 525 | 20% of max HP |
+| Matomenos HP | Raid scale | 150 | 150 | |
+| Matomenos per red summon | Per living player | 1 | 2 | `min(2, living players)`. Solo 324/324 at (27,26); duo 162/162 at (27,26) and (35,26); 9/9 duo summons after a death have one. Three to five players always have two |
+| Common Nylocas per Phase 2 summon | Per living player | 1 | 1 or 2 | Duo 51 with one, 47 with two |
+| Common Nylocas per Phase 3 summon | Per living player | 1 | 1 or 2 | Duo 19 with one, 30 with two. A lone survivor gets one, 6/6 |
+| Yellow pools per cast | Per living player | 1 | 2 | Duo 42/42 with both alive. Pools from one cast are at least three tiles apart, 43/43 |
+| Tornadoes | Per living player | 1 | 2 | One per survivor: solo 44/44, duo 43/43 |
+| First lightning recipient damage before reds | Per party layout | 10–14 | 3–7 | Duo 154/166 in 3–7, none above 20 in 163 cases with the players 3–9 tiles apart. The outliers 49 and 46 come with the players 12 tiles apart: [duo 5cb81ce9](https://blert.io/raids/tob/5cb81ce9-203e-4078-93f2-43ae56797051/verzik) t187 and t271 |
+
+Larger parties for reference: three-player Phase 2 waves have one, two or three common Nylocas
+22, 19 and 34 times. Blert's HP fields scale three, four and five players to 1,500, 1,750 and
+2,000 in Phase 1 and 2,437, 2,843 and 3,250 in Phases 2 and 3, but only as Blert estimates. The
+listed five-player maximum is 3,500, giving 2,625 at the 75% minimum.
+
+A duo needs more than these numbers:
+
+- each player's pre-move tile, for urn marks, bounce selection, purple marks and Nylocas pursuit;
+- independent Phase 2 target selection;
+- a persistent Phase 3 tank for melee eligibility and her pursuit;
+- per-red, per-tornado and per-yellow state;
+- lightning chaining between players;
+- the green ball's recipient and passing. Blert's green-ball target field is not the recipient:
+  in [duo 5cb81ce9](https://blert.io/raids/tob/5cb81ce9-203e-4078-93f2-43ae56797051/verzik) t723 the named target goes from 96 to 96 HP while the other
+  player, ten tiles away, goes from 102 to 28;
+- counts driven by the survivors.
+
+## Evidence summary (Blert + packets)
+
+Rules the sim already follows that the Blert set (Normal Mode unless noted; see
+[Captures](#captures) for its per-scale runs and rosters) and the packet captures confirm. Counts are
+cases checked.
+
+| Mechanic | Rule | Evidence |
+| --- | --- | --- |
+| Phase 2 opening | Active form +13, first player attack +14, first boss attack +16 | 50/50 |
+| Phase 2 cadence | Four ticks | 5,128 |
+| Urn target | The pre-move exact tile, no splash | 12/12 on-mark hits, 1/1,319 adjacent, 0/6 stepping on |
+| Urn damage | 17–22 protected, 39 unprotected | Isolated hits |
+| Lightning | 10–14 in solo | 473 losses, sharp at the impact tick, with no 15–20 boss-absorb peak |
+| Purple adjacent | 8–12 | 30/30 |
+| Athanatos heals | 9, 10 or 11 | 48, 34 and 40 of 143; 0/28 at landing age 0 |
+| Athanatos exit | Attack slot +3, rarely +4 | 164 and 3 |
+| Matomenos wander | Within three tiles, one tile a step, idle start about 1 in 8 | 324/324; 2,937/2,937; 948/7,780 (12.2%) |
+| Matomenos exit | max(spawn + 40, last step + 3) + 2 | 188 |
+| Blood | Protection read at windup; 75% of eligible turns | 1,278 |
+| Phase 3 transition | Transition form +2 at (29,23), active +6, first player attack +7, first boss attack +12 | 47/47 |
+| Players inside the new Phase 3 footprint | Allowed | 7/47 solo, 11/93 duo |
+| Phase 3 cardinal hold | She holds while the tank is cardinal | 9,783/9,783 |
+| Phase 3 escape from underneath | Single cardinal steps, east, north, west and south 37, 35, 31 and 30 times against 1,417 holds; never diagonal | Blert set |
+| Basic projectile timing | Damage on the predicted tick | 237 ranged, 651 magic |
+| Protected cap | 16 before enrage, 17 after | 1,474/1,476 |
+| Web walk, pushes and hold | Direct walk, predicted pushes, no move before +30 | 316/316; 37/37 Normal and 39/39 Hard Mode; 9,273 frames |
+| Web volleys | 27 volleys of three in tob-normal-mage-packet-data-1.txt; flight 30 × floor(d/2) cycles | 330/330 |
+| Web expiry | +14 | 75/81 |
+| Yellows | She holds through +13 and can be attacked from +14; cover uses the pre-move tile | 65 |
+| Green ball | Lands at +8; 74 at 99 HP; overheads do not matter; cancelled after her death | 13 cases, 8 under Protect from Missiles and 4 under Protect from Magic |
+| Tornado movement | The 2:1 axis rule | 27,881 Normal Mode steps |
+| Tornado removal at the morph | All leave on the bat tick | 560/560 |
+| Enrage onset | On a tick when she takes damage | 43/44 solo, 43/43 duo |
+| Bat | Six ticks; room completion and loot at morph +6 | tob-normal-mage-packet-data-1.txt t2798 |
+| Audio and dialogue | Match the packet captures | `src/audio/verzikAudioRules.ts` |
 
 ## Phase 2 replay checks
 

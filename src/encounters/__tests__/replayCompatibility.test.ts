@@ -1371,12 +1371,13 @@ const SCENARIOS: readonly Scenario[] = [
     script: { 4: { walk: [32, 26] }, 13: { walk: [37, 27] }, 14: { walk: [37, 27] } },
     verify: ({ states, events, hits }) => {
       expect(states[7].playerPosition).toEqual([32, 26]);
+      // From verzik=14 a center stomp goes south (from verzik=8 to 13 it followed her facing, east here).
       expect(events[8]).toContainEqual(
-        expect.objectContaining({ type: 'player_forced_move', from: [32, 26], to: [37, 26], sequenceId: 1157 }),
+        expect.objectContaining({ type: 'player_forced_move', from: [32, 26], to: [32, 21], sequenceId: 1157 }),
       );
       expect(hits.filter(({ source }) => source === 'Verzik bounce').map(({ tick }) => tick)).toEqual([8]);
-      expect(states[13].playerPosition).toEqual([37, 26]);
-      expect(states[14].playerPosition).toEqual([37, 27]);
+      expect(states[13].playerPosition).toEqual([32, 21]);
+      expect(states[14].playerPosition).not.toEqual([32, 21]);
     },
   },
   {
