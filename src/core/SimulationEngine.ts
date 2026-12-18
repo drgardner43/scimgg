@@ -4766,8 +4766,6 @@ export class SimulationEngine {
   }
 
   private runEncounterCommand(command: EncounterCommand): readonly EmittableGameEvent[] | null {
-    const removed = new Set<ActorId>();
-    let endTargeting = false;
     const result = this.encounter.executeCommand?.(
       command,
       {
@@ -4775,35 +4773,27 @@ export class SimulationEngine {
         tick: this.worldState.tick,
         world: this.worldState,
         releasePlayerMovementBind: () => this.releasePlayerMovementBind(),
-        endPlayerTargetingOfRemoved: () => {
-          endTargeting = true;
-        },
+        resetPlayerHostileTargets: () => this.resetPlayerHostileTargets(),
         // Encounter commands are the practice aids, so everything they spawn is tagged here, once,
         // for every encounter. Mechanic toggles then leave these instances alone.
         spawnNpc: (actor) => {
           actor.spawnOrigin = 'practice';
           this.spawnEncounterNpc(actor);
         },
-        despawnNpc: (npcId) => {
-          removed.add(npcId);
-          this.despawnEncounterNpc(npcId);
-        },
+        despawnNpc: (npcId) => this.despawnEncounterNpc(npcId),
       },
       this.mechanicsConfig,
     );
-    if (endTargeting) this.endPlayerTargetingOf(removed);
     return result ? (result.gameEvents ?? []) : null;
   }
 
-  /** See {@link EncounterCommandContext.endPlayerTargetingOfRemoved}. */
-  private endPlayerTargetingOf(removed: ReadonlySet<ActorId>): void {
-    if (removed.size === 0) return;
+  /** See {@link EncounterCommandContext.resetPlayerHostileTargets}. */
+  private resetPlayerHostileTargets(): void {
     const player = this.player();
-    if (player.attackTarget !== null && removed.has(player.attackTarget)) clearPlayerAttackIntent(player);
-    player.pendingInputOps = player.pendingInputOps.filter(
-      (op) => op.type !== 'attack_target' || op.targetId === null || !removed.has(op.targetId),
-    );
-    this.thrallSystem.forgetPlayerTargets(removed);
+    clearPlayerAttackIntent(player);
+    player.lastAttackTarget = undefined;
+    player.pendingInputOps = player.pendingInputOps.filter((op) => op.type !== 'attack_target' || op.targetId === null);
+    this.thrallSystem.forgetPlayerTargets();
   }
 
   /**

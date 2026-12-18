@@ -6,6 +6,7 @@ import {
   clearResolvedArenaConfigs,
   getArenaAllowUnboundedFallback,
   getArenaConfig,
+  isWalkableTile,
   setArenaConfig,
   setResolvedArenaConfig,
 } from '../../../core/constants';
@@ -1281,7 +1282,7 @@ describe('Verzik Phase 3', () => {
     expect(positions[3]).toEqual(positions[1]);
   });
 
-  it('finishes a late Nylocas contact fuse across the timeout tick', () => {
+  it('explodes from a late S6 contact fuse on the same tick as the timeout', () => {
     const trace = PHASE_THREE_NYLO_LATE_FUSE;
     const engine = setup({ tile: [...trace.adjacent] });
     const id = 'verzik-nylo-late-fuse';
@@ -1655,6 +1656,27 @@ describe('Verzik Phase 3', () => {
     ]);
   });
 
+  it('jitters web launches by volley tick and shot, apart from the combat draws', () => {
+    // The captures start each shot 0–10 cycles after the volley (WEB_DEATH_VOLLEY: 0, 2 and 4).
+    const volley = (draw: number) => {
+      const engine = setup({ tile: [32, 20], mechanics: { infiniteHealth: true }, roll: () => draw });
+      const spin = approachWebSpin(engine);
+      advance(engine, spin + 4);
+      return cue(engine)
+        .flatMap(({ projectiles }) => projectiles)
+        .filter(({ spotAnimId }) => spotAnimId === 1601);
+    };
+    const low = volley(0.1);
+    const high = volley(0.8);
+    expect(low).toHaveLength(3);
+    expect(low.map(({ target }) => target)).not.toEqual(high.map(({ target }) => target));
+    const delays = low.map(({ startDelayCycles }) => startDelayCycles);
+    expect(high.map(({ startDelayCycles }) => startDelayCycles)).toEqual(delays);
+    for (const delay of delays) expect(delay).toBeGreaterThanOrEqual(0);
+    for (const delay of delays) expect(delay).toBeLessThanOrEqual(10);
+    expect(new Set(delays).size).toBeGreaterThan(1);
+  });
+
   it('releases the last committed web volley on the lethal tick and lands it during the death form', () => {
     const observed = WEB_DEATH_VOLLEY;
     const rolls: number[] = [];
@@ -1669,15 +1691,16 @@ describe('Verzik Phase 3', () => {
     advance(engine, defeat - 1);
     const boss = engine['worldState'].getNpc(BOSS)!;
     queuePlayerHit(engine, boss, defeat);
-    // Draw the observed destinations from the ordered candidate list for this tile.
-    rolls.push(9.5 / 24, 0, 10.5 / 23, 0.2, 19.5 / 22, 0.4);
+    // Draw the observed destinations from the ordered candidate list for this tile: one combat draw a
+    // shot, none for the cosmetic launch delays.
+    rolls.push(9.5 / 24, 10.5 / 23, 19.5 / 22);
     advance(engine, defeat);
     const shots = cue(engine)
       .flatMap(({ projectiles }) => projectiles)
       .filter(({ spotAnimId }) => spotAnimId === 1601);
-    expect(
-      shots.map(({ target, startDelayCycles, endDelayCycles }) => ({ target, startDelayCycles, endDelayCycles })),
-    ).toEqual(observed.shots.map(({ tile, ...timing }) => ({ target: { kind: 'tile', position: tile }, ...timing })));
+    expect(shots.map(({ target, endDelayCycles }) => ({ target, endDelayCycles }))).toEqual(
+      observed.shots.map(({ tile, endDelayCycles }) => ({ target: { kind: 'tile', position: tile }, endDelayCycles })),
+    );
     advance(engine, defeat + 1);
     expect(cue(engine).flatMap(({ projectiles }) => projectiles)).toEqual([]);
     for (const { tile, endDelayCycles } of [...observed.shots].sort((a, b) => a.endDelayCycles - b.endDelayCycles)) {
@@ -2091,6 +2114,8 @@ describe('Verzik Phase 3', () => {
     expect(engine.getDamageHistory()).toEqual([
       expect.objectContaining({
         tick: impact,
+        // The engine caps the full roll at the previous tick's HP (its tick-eat cap).
+        baseDamage: 80,
         effectiveDamage: eatOffset === undefined ? trace.splat : eatOffset === 0 ? hp : hp + 22,
         source: 'Verzik power blast',
       }),
@@ -2232,6 +2257,114 @@ describe('Verzik Phase 3', () => {
     engine['worldState'].registerNpc(tornado);
     advance(engine, 1);
     expect(tornado.position).toEqual(to);
+  });
+
+  describe('tornado spawns during the web spin', () => {
+    // Blert.io: no Normal Mode spawn lands inside her footprint during the spin (0/151 first, 0/11
+    // replacements; Hard Mode 0/294 and 0/76), against 138/472 and 25/142 outside it.
+    // af3ca82d-3348-4284-867d-89a98db89c18 t1045 (+26) spawns just outside, at (36,27), while
+    // 9d0c65db-f4a7-48d8-be67-e0c506c219e7 t354 (+32) spawns inside, at (30,24), with her still at (29,21).
+    const inFootprint = ([x, y]: Coordinate) => x >= 29 && x <= 35 && y >= 21 && y <= 27;
+    // The draw that picks `tile` from the whole band, in the sampler's column-major order.
+    const drawFor = (player: Coordinate, respawn: boolean, pick: (tile: Coordinate) => boolean) => {
+      const [minimum, maximum] = respawn ? [3, 5] : [2, 8];
+      const band: Coordinate[] = [];
+      for (let x = player[0] - maximum; x <= player[0] + maximum; x++) {
+        for (let y = player[1] - maximum; y <= player[1] + maximum; y++) {
+          if (chebyshevDistance([x, y], player) >= minimum && isWalkableTile(x, y)) band.push([x, y]);
+        }
+      }
+      const index = band.findIndex(pick);
+      expect(index).toBeGreaterThanOrEqual(0);
+      return { draw: (index + 0.5) / band.length, tile: band[index] };
+    };
+    const spawnAt = ({ elapsed, respawn }: { elapsed: number; respawn: boolean }) => {
+      let random = 0.4;
+      const engine = setup({ mechanics: { infiniteHealth: true }, roll: () => random });
+      const encounter = engine['encounter'] as VerzikEncounter;
+      const spin = beginWebSpin(engine);
+      const tick = spin + elapsed;
+      advance(engine, tick - 1);
+      const boss = engine['worldState'].getNpc(BOSS)!;
+      expect(boss.position).toEqual([29, 21]);
+      const player = engine.getState().playerPosition;
+      expect(inFootprint(player)).toBe(false);
+      if (respawn) {
+        encounter['enraged'] = true;
+        encounter['tornadoRespawnAt'] = tick;
+      } else {
+        boss.vitals.hp = 525;
+      }
+      const { draw, tile } = drawFor(player, respawn, inFootprint);
+      random = draw;
+      advance(engine, tick);
+      expect(boss.position).toEqual([29, 21]);
+      const tornado = engine['worldState'].getNpc(VERZIK_TORNADO_ID)!;
+      expect(tornado.spawnTick).toBe(tick);
+      return { position: tornado.position, interior: tile };
+    };
+
+    it.each([
+      { name: 'an opening', respawn: false },
+      { name: 'a replacement', respawn: true },
+    ])('keeps $name spawn out of her footprint through +29', ({ respawn }) => {
+      const { position } = spawnAt({ elapsed: 29, respawn });
+      expect(inFootprint(position)).toBe(false);
+    });
+
+    it.each([
+      { name: 'an opening', respawn: false },
+      { name: 'a replacement', respawn: true },
+    ])('lets $name spawn inside her footprint again from +30 (inferred boundary)', ({ respawn }) => {
+      const { position, interior } = spawnAt({ elapsed: 30, respawn });
+      expect(position).toEqual(interior);
+    });
+  });
+
+  const registerTornado = (engine: SimulationEngine, position: Coordinate) => {
+    const tornado = createVerzikNpc({ id: VERZIK_TORNADO_ID, npcTypeId: 8386, position, size: 1, hp: 1, tick: 0 });
+    engine['worldState'].registerNpc(tornado);
+    (engine['encounter'] as VerzikEncounter)['tornadoMovesAt'] = 0;
+    return tornado;
+  };
+
+  it('walks a tornado straight through her footprint during the web spin', () => {
+    // Solo ff196fc1-fefe-4c13-8656-67d28890e2e2 t1158–1165: Verzik spins at (29,21), the player's
+    // pre-move tile is (36,24) from t1159, and the tornado goes (32,20), (33,21), (34,22), (35,23).
+    const player: Coordinate = [36, 24];
+    const engine = setup({ tile: player, mechanics: { infiniteHealth: true } });
+    const spin = beginWebSpin(engine);
+    advance(engine, spin + 4, player);
+    const tornado = registerTornado(engine, [32, 20]);
+    const path: Coordinate[] = [];
+    for (let tick = spin + 5; tick <= spin + 7; tick++) {
+      advance(engine, tick, player);
+      path.push([...tornado.position]);
+    }
+    expect(engine['worldState'].getNpc(BOSS)!.position).toEqual([29, 21]);
+    expect(path).toEqual([
+      [33, 21],
+      [34, 22],
+      [35, 23],
+    ]);
+  });
+
+  it('steers a tornado at the pre-push tile on the web spin push tick', () => {
+    // 841b47a8-751c-41e4-aa9a-7c954fc1e914 t738: the spin pushes the player from (29,26) to (28,24),
+    // and the tornado steps from (31,27) to (30,27), toward (29,26), not to (30,26).
+    const inside: Coordinate = [29, 26];
+    const probe = setup({ tile: inside, mechanics: { infiniteHealth: true } });
+    const spin = beginWebSpin(probe);
+    const engine = setup({ tile: inside, mechanics: { infiniteHealth: true } });
+    const boss = engine['worldState'].getNpc(BOSS)!;
+    boss.position = [29, 21];
+    prepareNextSpecial(engine, 'webs');
+    advance(engine, spin - 1, inside);
+    const tornado = registerTornado(engine, [31, 27]);
+    advance(engine, spin, inside);
+    expect(cue(engine).some(({ animations }) => animations.some(({ clipId }) => clipId === 'web'))).toBe(true);
+    expect(engine.getState().playerPosition).toEqual([28, 24]);
+    expect(tornado.position).toEqual([30, 27]);
   });
 
   it('can spawn an opening tornado eight tiles from the pre-move tile', () => {
@@ -3592,7 +3725,8 @@ describe('Verzik Phase 2 combat', () => {
     engine.queueItemAction(0);
     advance(engine, 21);
     expect(engine.getDamageHistory()).toEqual([
-      expect.objectContaining({ tick: 21, source: 'Verzik lightning', effectiveDamage: splat }),
+      // The engine caps the full roll at the previous tick's HP (its tick-eat cap).
+      expect.objectContaining({ tick: 21, source: 'Verzik lightning', baseDamage: 14, effectiveDamage: splat }),
     ]);
     expect(player.vitals.hp).toBe(hpAfter);
   });
@@ -3923,39 +4057,90 @@ describe('Verzik target rules on thrall hits', () => {
   });
 });
 
-describe('Verzik Athanatos', () => {
-  const attackContext = (engine: SimulationEngine) =>
-    ({ world: engine['worldState'], tickEvents: engine['tickEvents'] }) as unknown as EncounterPlayerAttackContext;
+function attackContext(engine: SimulationEngine): EncounterPlayerAttackContext {
+  return { world: engine['worldState'], tickEvents: engine['tickEvents'] } as unknown as EncounterPlayerAttackContext;
+}
 
+/**
+ * Phase 2 from the recorded purple (PURPLE_IMPACT), the first Athanatos alive at (36,21) and the run
+ * advanced to `through`. Draws come from `roll`, 0 by default, so the first eligible turn casts purple.
+ */
+function athanatosReady({
+  weapon = 5698,
+  through = 15,
+  roll = () => 0,
+}: {
+  weapon?: number;
+  through?: number;
+  roll?: () => number;
+} = {}): SimulationEngine {
+  const engine = setup({
+    start: 'phase-two-combat',
+    mechanics: { infiniteHealth: true },
+    tile: [...PURPLE_IMPACT.tile],
+    roll,
+  });
+  engine.setEquipment({ weapon }); // Dragon dagger(p++) by default.
+  advance(engine, 11, [37, 24]);
+  advance(engine, through);
+  return engine;
+}
+
+/** Reports a player attack on the Athanatos straight to the encounter, isolating its accuracy and carrier. */
+function reportAthanatosAttack(engine: SimulationEngine, info: Partial<EncounterPlayerAttackStartedInfo> = {}): void {
+  (engine['encounter'] as VerzikEncounter).onPlayerAttackStarted(
+    {
+      tick: engine.currentTick,
+      sourceId: 'player',
+      targetId: 'verzik-athanatos',
+      attackType: 'melee',
+      attackKind: 'melee_stab',
+      accurate: true,
+      rolledDamage: 0,
+      ...info,
+    },
+    attackContext(engine),
+  );
+}
+
+/** Verzik's HP after the first boss attack following a mark at tick 15 (the transfer slot, tick 19). */
+function verzikHpAfterTransferSlot(engine: SimulationEngine): number | undefined {
+  advance(engine, 19);
+  return engine.getState().npcs.find(({ id }) => id === VERZIK_ACTOR_ID)?.hp;
+}
+
+/** Whether Verzik casts purple (projectile 1586) on any tick from the next one through `last`. */
+function castsPurpleThrough(engine: SimulationEngine, last: number): boolean {
+  let cast = false;
+  for (let tick = engine.currentTick + 1; tick <= last; tick++) {
+    advance(engine, tick);
+    cast ||= cue(engine).some(({ projectiles }) => projectiles.some(({ spotAnimId }) => spotAnimId === 1586));
+  }
+  return cast;
+}
+
+describe('Verzik Athanatos', () => {
   it.each([
     { hits: [false, true], transfers: true },
     { hits: [false, false], transfers: false },
   ])('marks on any accurate hit of a poisoned special ($hits)', ({ hits, transfers }) => {
-    const engine = setup({
-      start: 'phase-two-combat',
-      mechanics: { infiniteHealth: true },
-      tile: [...PURPLE_IMPACT.tile],
-      roll: () => 0,
-    });
-    engine.setEquipment({ weapon: 5698 }); // Dragon dagger(p++).
-    advance(engine, 11, [37, 24]);
-    advance(engine, 15);
+    const engine = athanatosReady();
     const [first, ...rest] = hits;
-    engine['encounter'].onPlayerAttackStarted?.(
-      {
-        tick: 15,
-        sourceId: 'player',
-        targetId: 'verzik-athanatos',
-        attackType: 'melee',
-        attackKind: 'melee_stab',
-        accurate: first,
-        rolledDamage: 0,
-        additionalHits: rest.map((accurate) => ({ attackType: 'melee', accurate, rolledDamage: 0 })),
-      },
-      attackContext(engine),
-    );
-    advance(engine, 19);
-    expect(engine.getState().npcs.find(({ id }) => id === VERZIK_ACTOR_ID)?.hp).toBe(transfers ? 2625 - 65 : 2625);
+    reportAthanatosAttack(engine, {
+      accurate: first,
+      additionalHits: rest.map((accurate) => ({ attackType: 'melee', accurate, rolledDamage: 0 })),
+    });
+    expect(verzikHpAfterTransferSlot(engine)).toBe(transfers ? 2625 - 65 : 2625);
+  });
+
+  it('transfers at most 75 poison', () => {
+    // The top of the 65–75 estimate (Blert.io's 110 inferred solo transfers; facts spec, Lightning and Nylocas).
+    let random = 0;
+    const engine = athanatosReady({ roll: () => random });
+    reportAthanatosAttack(engine);
+    advance(engine, 18);
+    random = 0.9999;
+    expect(verzikHpAfterTransferSlot(engine)).toBe(2625 - 75);
   });
 
   it('regenerates only on its own ten-tick cycle, without the default NPC regeneration', () => {
@@ -4018,6 +4203,22 @@ describe('Verzik practice jumps and the player targeting', () => {
     expect(jumped.getDamageHistory().some(({ source }) => source === 'PlayerAttack')).toBe(false);
   });
 
+  it('draws the Enrage jump tornado from the seeded combat stream on the jump tick', () => {
+    const spawnAt = (draw: number) => {
+      const engine = setup({ mechanics: { infiniteHealth: true }, roll: () => draw });
+      advance(engine, 2);
+      const player = engine.getState().playerPosition;
+      engine.queueEncounterCommand({ encounter: 'verzik', type: 'jump-to-phase', phase: 'enrage' });
+      advance(engine, 3);
+      const tornado = engine['worldState'].getNpc('verzik-tornado');
+      expect(tornado?.spawnTick).toBe(3);
+      expect(chebyshevDistance(tornado!.position, player)).toBeGreaterThanOrEqual(2);
+      expect(chebyshevDistance(tornado!.position, player)).toBeLessThanOrEqual(8);
+      return String(tornado!.position);
+    };
+    expect(spawnAt(0)).not.toBe(spawnAt(0.9999));
+  });
+
   it("ends the player's ongoing attack on the replaced boss and keeps the cooldown", () => {
     const engine = setup({ mechanics: { infiniteHealth: true }, roll: () => 0.9 });
     engine.setEquipment({ weapon: 5698 });
@@ -4052,6 +4253,38 @@ describe('Verzik practice jumps and the player targeting', () => {
     expect(thrall.state?.playerTargetId).toBeNull();
     expect(
       engine.getDamageHistory().filter(({ via, targetId, tick }) => via === 'thrall' && targetId === BOSS && tick > 3),
+    ).toEqual([]);
+  });
+
+  it('keeps an engaged thrall off the P2 boss a jump brings back during the Phase 3 transition', () => {
+    const engine = setup({ start: 'phase-two-combat', mechanics: { infiniteHealth: true }, roll: () => 0.9 });
+    const world = engine['worldState'];
+    const thrall = createThrallActor({
+      variant: GHOST_THRALL,
+      position: [30, 20],
+      tick: 0,
+      durationTicks: 500,
+      ownerId: 'player',
+    });
+    (Reflect.get(engine, 'spawnEncounterNpc') as (actor: NpcActor) => void).call(engine, thrall);
+    advance(engine, 2);
+    engine['thrallSystem'].onPlayerAttackStarted(VERZIK_ACTOR_ID, 2);
+    engine.setBossHp(0);
+    // The encounter, not the jump, removes the defeated P2 actor.
+    let tick = 2;
+    while (world.getNpc(VERZIK_ACTOR_ID) && tick < 10) advance(engine, ++tick);
+    expect(world.getNpc(VERZIK_ACTOR_ID)).toBeNull();
+    expect(thrall.state?.playerTargetId).toBe(VERZIK_ACTOR_ID);
+    engine.queueEncounterCommand({ encounter: 'verzik', type: 'jump-to-phase', phase: 'phase-two-combat' });
+    const jumpTick = tick + 1;
+    advance(engine, jumpTick);
+    expect(world.getNpc(VERZIK_ACTOR_ID)).toMatchObject({ npcTypeId: 8372, alive: true });
+    advance(engine, jumpTick + 16);
+    expect(thrall.state?.playerTargetId).toBeNull();
+    expect(
+      engine
+        .getDamageHistory()
+        .filter(({ via, targetId, tick }) => via === 'thrall' && targetId === VERZIK_ACTOR_ID && tick >= jumpTick),
     ).toEqual([]);
   });
 });
@@ -4106,28 +4339,8 @@ describe('Verzik adds committed to their exit', () => {
   });
 
   it.each(['player', 'thrall'] as const)('lets a transferring Athanatos finish its exit through a %s hit', (source) => {
-    const engine = setup({
-      start: 'phase-two-combat',
-      mechanics: { infiniteHealth: true },
-      tile: [...PURPLE_IMPACT.tile],
-      roll: () => 0,
-    });
-    engine.setEquipment({ weapon: 5698 });
-    advance(engine, 11, [37, 24]);
-    advance(engine, 15);
-    const encounter = engine['encounter'] as VerzikEncounter;
-    encounter.onPlayerAttackStarted(
-      {
-        tick: 15,
-        sourceId: 'player',
-        targetId: 'verzik-athanatos',
-        attackType: 'melee',
-        attackKind: 'melee_stab',
-        accurate: true,
-        rolledDamage: 0,
-      },
-      { world: engine['worldState'], tickEvents: engine['tickEvents'] } as unknown as EncounterPlayerAttackContext,
-    );
+    const engine = athanatosReady();
+    reportAthanatosAttack(engine);
     advance(engine, 19);
     const purple = engine['worldState'].getNpc('verzik-athanatos')!;
     expect(purple.untargetable).toBe(true);
@@ -4136,9 +4349,10 @@ describe('Verzik adds committed to their exit', () => {
     else queueThrallHit(engine, purple, 20, hp * 5);
     advance(engine, 20);
     expect(purple.vitals.hp).toBe(hp);
-    expect(encounter['phaseTwo']['attacksUntilPurple']).toBeGreaterThan(0);
     advance(engine, 22);
     expect(engine['worldState'].getNpc('verzik-athanatos')).toBeNull();
+    // Not a kill: the purple cooldown stands, where a killed Athanatos lets the next turn cast again.
+    expect(castsPurpleThrough(engine, 35)).toBe(false);
   });
 
   it('keeps an exploding Nylocas through Verzik’s death until its removal tick', () => {
@@ -4220,8 +4434,18 @@ describe('Verzik adds committed to their exit', () => {
       expect(removed).toBe(MORPH + 2);
     });
 
+    it('lights no fuse on contact on her lethal tick', () => {
+      // Its footprint two tiles east of the player: the step on the kill tick reaches cardinal contact.
+      const { nylo, steps, explodes, removed } = run({ from: [SIDE[0] + 2, SIDE[1]] });
+      expect(steps).toEqual([DEATH]);
+      expect(nylo.state.explodesAt).toBeNull();
+      expect(explodes).toEqual([]);
+      expect(nylo.deathAnimationTick).toBe(MORPH);
+      expect(removed).toBe(MORPH + 2);
+    });
+
     it('lights no new fuse after her death (simulator choice)', () => {
-      // Three tiles east of the player as she dies: its first step reaches contact.
+      // Its footprint three tiles east of the player: contact comes on the step after the kill tick.
       const { nylo, steps, explodes, removed } = run({ from: [SIDE[0] + 3, SIDE[1]] });
       expect(steps).toContain(DEATH);
       expect(explodes).toEqual([]);
@@ -4307,15 +4531,7 @@ describe('Verzik transfer sounds', () => {
     engine.getLastTickEvents().filter(({ type }) => type === VERZIK_IMPACT_AUDIO_EVENT);
 
   it('places the Athanatos heal and poison sounds on its centre tile', () => {
-    const engine = setup({
-      start: 'phase-two-combat',
-      mechanics: { infiniteHealth: true },
-      tile: [...PURPLE_IMPACT.tile],
-      roll: () => 0,
-    });
-    engine.setEquipment({ weapon: 5698 });
-    advance(engine, 11, [37, 24]);
-    advance(engine, 12);
+    const engine = athanatosReady({ through: 12 });
     const purple = engine['worldState'].getNpc('verzik-athanatos')!;
     const centre: Coordinate = [purple.position[0] + 1, purple.position[1] + 1];
     let heal: GameEventLike | undefined;
@@ -4324,18 +4540,7 @@ describe('Verzik transfer sounds', () => {
       heal = sounds(engine).find((event) => (event as GameEventLike).impact === 'athanatosHeal') as GameEventLike;
     }
     expect(heal).toMatchObject({ impact: 'athanatosHeal', position: centre });
-    (engine['encounter'] as VerzikEncounter).onPlayerAttackStarted(
-      {
-        tick: engine.currentTick,
-        sourceId: 'player',
-        targetId: 'verzik-athanatos',
-        attackType: 'melee',
-        attackKind: 'melee_stab',
-        accurate: true,
-        rolledDamage: 0,
-      },
-      { world: engine['worldState'], tickEvents: engine['tickEvents'] } as unknown as EncounterPlayerAttackContext,
-    );
+    reportAthanatosAttack(engine);
     advance(engine, engine.currentTick + 4);
     expect(sounds(engine)).toContainEqual(expect.objectContaining({ impact: 'poisonTransfer', position: centre }));
   });
@@ -4379,27 +4584,8 @@ describe('Verzik adds committed to their exit and periodic damage', () => {
 
   it('lets a 1-HP transferring Athanatos finish its exit through a burn pulse', () => {
     const start = () => {
-      const engine = setup({
-        start: 'phase-two-combat',
-        mechanics: { infiniteHealth: true },
-        tile: [...PURPLE_IMPACT.tile],
-        roll: () => 0,
-      });
-      engine.setEquipment({ weapon: 5698 });
-      advance(engine, 11, [37, 24]);
-      advance(engine, 15);
-      (engine['encounter'] as VerzikEncounter).onPlayerAttackStarted(
-        {
-          tick: 15,
-          sourceId: 'player',
-          targetId: 'verzik-athanatos',
-          attackType: 'melee',
-          attackKind: 'melee_stab',
-          accurate: true,
-          rolledDamage: 0,
-        },
-        { world: engine['worldState'], tickEvents: engine['tickEvents'] } as unknown as EncounterPlayerAttackContext,
-      );
+      const engine = athanatosReady();
+      reportAthanatosAttack(engine);
       return engine;
     };
     // The tick the transfer commits: the first boss attack after the mark.
@@ -4412,7 +4598,6 @@ describe('Verzik adds committed to their exit and periodic damage', () => {
     expect(committed).toBeGreaterThan(15);
 
     const engine = start();
-    const encounter = engine['encounter'] as VerzikEncounter;
     advance(engine, committed - 1);
     const purple = engine['worldState'].getNpc('verzik-athanatos')!;
     purple.vitals.hp = 1;
@@ -4420,9 +4605,10 @@ describe('Verzik adds committed to their exit and periodic damage', () => {
     advance(engine, committed + 1);
     expect(purple.alive).toBe(true);
     expect(purple.death).toBeUndefined();
-    expect(encounter['phaseTwo']['attacksUntilPurple']).toBeGreaterThan(0);
     advance(engine, committed + 3);
     expect(engine['worldState'].getNpc('verzik-athanatos')).toBeNull();
+    // Not a kill: the purple cooldown stands.
+    expect(castsPurpleThrough(engine, committed + 16)).toBe(false);
   });
 
   it('lets a 1-HP Matomenos finish its absorption through a poison pulse', () => {
@@ -4481,31 +4667,11 @@ describe('Verzik add stats', () => {
 });
 
 describe('Verzik Athanatos and venomous magic', () => {
-  const marked = (equipment: { weapon: number }, info: Partial<EncounterPlayerAttackStartedInfo> = {}) => {
-    const engine = setup({
-      start: 'phase-two-combat',
-      mechanics: { infiniteHealth: true },
-      tile: [...PURPLE_IMPACT.tile],
-      roll: () => 0,
-    });
-    engine.setEquipment(equipment);
-    advance(engine, 11, [37, 24]);
-    advance(engine, 15);
-    const encounter = engine['encounter'] as VerzikEncounter;
-    encounter.onPlayerAttackStarted(
-      {
-        tick: 15,
-        sourceId: 'player',
-        targetId: 'verzik-athanatos',
-        attackType: 'magic',
-        attackKind: 'magic_shadow',
-        accurate: true,
-        rolledDamage: 10,
-        ...info,
-      },
-      { world: engine['worldState'], tickEvents: engine['tickEvents'] } as unknown as EncounterPlayerAttackContext,
-    );
-    return encounter['phaseTwo']['poisonMarkedTick'] === 15;
+  // A mark shows as the poison transfer on the next boss attack.
+  const marked = ({ weapon }: { weapon: number }, info: Partial<EncounterPlayerAttackStartedInfo> = {}) => {
+    const engine = athanatosReady({ weapon });
+    reportAthanatosAttack(engine, { attackType: 'magic', attackKind: 'magic_shadow', rolledDamage: 10, ...info });
+    return verzikHpAfterTransferSlot(engine) === 2625 - 65;
   };
 
   it.each([

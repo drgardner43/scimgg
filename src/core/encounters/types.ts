@@ -505,12 +505,13 @@ export type EncounterCommandContext = Pick<
 > &
   Partial<Pick<EncounterContext, 'releasePlayerMovementBind'>> & {
     /**
-     * Once the command returns, ends the player's targeting of every NPC it despawned, for a command
-     * whose replacements may reuse those ids (a practice phase jump): the attack in progress, attack
-     * clicks still buffered for this tick's input band, and each thrall's memory of the player's
-     * target. The attack cooldown, special attack energy and every other input stand.
+     * Drops everything the player has aimed at any NPC, for a command that replaces the fight with
+     * actors that may reuse earlier ids (a practice phase jump): the attack in progress, the
+     * remembered last target the HUD reads, attack clicks still buffered for this tick's input band,
+     * and every thrall's memory of the player's target. The attack cooldown, special attack energy
+     * and every other input stand.
      */
-    readonly endPlayerTargetingOfRemoved?: () => void;
+    readonly resetPlayerHostileTargets?: () => void;
   };
 
 export type EncounterCompletionOwnership = 'encounter-owned' | 'external-owned';

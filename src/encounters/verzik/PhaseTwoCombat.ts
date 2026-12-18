@@ -584,16 +584,16 @@ export class PhaseTwoCombat {
           // Apply the published 40% boots reduction to the observed solo roll.
           // https://oldschool.runescape.wiki/w/Insulated_boots
           const wearingInsulatedBoots = player.equipment.boots === INSULATED_BOOTS;
-          const hpCap = Math.min(hit.hpCap ?? player.vitals.hp, player.vitals.hp);
-          let baseDamage: number | [number, number] = SOLO_LIGHTNING_DAMAGE;
-          if (hpCap < SOLO_LIGHTNING_DAMAGE[1] || wearingInsulatedBoots) {
-            const roll = resolveDamage(SOLO_LIGHTNING_DAMAGE, ctx.rollCombat ?? (() => 0));
-            baseDamage = Math.min(hpCap, wearingInsulatedBoots ? Math.floor((roll * 3) / 5) : roll);
-          }
+          // The engine rolls the plain range as it lands and caps it at the previous tick's HP (its
+          // tick-eat cap). The boots' rounded reduction is not a range, so only that roll is drawn here.
+          const baseDamage = wearingInsulatedBoots
+            ? Math.floor((resolveDamage(SOLO_LIGHTNING_DAMAGE, ctx.rollCombat ?? (() => 0)) * 3) / 5)
+            : SOLO_LIGHTNING_DAMAGE;
           result.push({
             source: 'Verzik lightning',
             attackType: 'typeless',
             baseDamage,
+            hpAtCalculation: Math.min(hit.hpCap ?? player.vitals.hp, player.vitals.hp),
           });
           break;
         }
@@ -747,7 +747,8 @@ export class PhaseTwoCombat {
     if (age % 10 === 3) purple.vitals.hp = Math.min(purple.vitals.maxHp, purple.vitals.hp + 2);
     if (boss.combat.lastAttackTick !== ctx.tick || age < 2) return;
     if (ctx.rollCombat) {
-      // All 68 Athanatos heals land on Verzik's urn-animation or bounce slot (A:t40, B:t36).
+      // All 68 heals in the earlier slot audit, a subset of A–P's 91 (all on an attack slot; facts
+      // spec, Athanatos healing), land on Verzik's urn-animation or bounce slot (A:t40, B:t36).
       // A:t152–164 pauses healing through the red windup and its recovery.
       applyNpcHealing(boss, resolveDamage([9, 11], ctx.rollCombat), ctx.tickEvents);
       emitNyloTransfer(purple, boss, 'heal', ctx);

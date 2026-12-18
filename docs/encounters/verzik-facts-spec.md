@@ -125,7 +125,7 @@ least five pillar-collapse sequences (`8052` on `8377`) and the ensuing fading r
 A dash marks an open mapping. Use the captures to label the attack
 and classify its damage. For example, Gameval calls `8114` a magic animation, and the captures show
 the ranged urnbomb released from that sequence. Capture audio tags `3987` at windup +3 client
-cycles for all 438 uses of `8114`, matching frame 1 in the cache. The logger assigns it the
+cycles for all 438 uses of `8114` in A–J, matching frame 1 in the cache. The logger assigns it the
 following game tick's label. All 59 uses of `8116` have `3997` and `3968`, logged on windup +1
 and +2 ticks. Those IDs are on the animation frames.
 
@@ -136,13 +136,13 @@ between the cast and the impact.
 
 | Event | Sound, delay and range | Capture coverage |
 | --- | --- | --- |
-| Phase 2 cast | 1514 at delay 0 and range 10 from the boss's center | All 438 uses of 8114 |
-| Urnbomb landing | 1021 at delay 0 and range 4 on the marked tile | All 910 landings |
+| Phase 2 cast | 1514 at delay 0 and range 10 from the boss's center | All 438 uses of 8114 in A–J |
+| Urnbomb landing | 1021 at delay 0 and range 4 on the marked tile | All 910 landings in A–J |
 | Bounce | 1514 at delay 10 and 1021 at delay 25, both range 10, at the boss's center. 3201 at delay 0 and range 10 on the player's original tile when 1157 starts | All 77 bounces in A–P, including A:t20–21 |
-| Lightning, purple and blood launches | 1715, 205 and 106 respectively, at delay 21 and range 7 from the boss's center | 54 lightning, 15 purple and 131 blood launches |
-| Purple landing | 360 and 684 at delay 0 with ranges 10 and 7 on the marked tile | All 15 landings, including A:t37 |
+| Lightning, purple and blood launches | 1715, 205 and 106 respectively, at delay 21 and range 7 from the boss's center | 54 lightning, 15 purple and 131 blood launches in A–J |
+| Purple landing | 360 and 684 at delay 0 with ranges 10 and 7 on the marked tile | All 15 landings in A–J, including A:t37 |
 | Matomenos summon | Area sound 684 at each spawn anchor, with range 7 and delays of 0 on the west and 10 on the east. The boss's 8117 clip plays frame sounds 3543 and 4013. | All 45 summons in A–P, including A:t152–154. The solo sim has the west spawn only |
-| Lightning impact | 581 at delay 0 and range 7 on the recipient's pre-move tile | All 54 first impacts, including A:t42 and the four-cycle logging offset at B:t106 |
+| Lightning impact | 581 at delay 0 and range 7 on the recipient's pre-move tile | All 54 first impacts in A–J, including A:t42 and the four-cycle logging offset at B:t106 |
 | Tornado contact | 860 at delay 0 and range 6 on the contact tile | All 20 contacts, including B:t358 |
 | Athanatos heal | 167 at delay 0 and range 6 on the Athanatos's centre tile, the 1587 transfer's source | `verzik-normal.txt` t2306, a four-player Normal Mode packet log |
 | Athanatos poison transfer | 1930 at delay 0 and range 6, and 3423 at delay 20 and range 8, on the Athanatos's centre tile | `verzik-normal.txt` t2310 and t2394 |
@@ -160,8 +160,9 @@ All 16 throne departures play 3235 and six flaps. All 82 captured pillar collaps
 on the recorded frames. The 637 Phase 2 casts, 45 red windups and 16 death and transition
 sequences match their cache cues. Both bounce roars occur ten cycles later than the raw
 frames at every one of the 77 windups, so the sim delays the bounce animation by ten cycles.
-All 1,355 cabbage landings and 22 purple landings match their tile sounds within five
-client cycles. All 78 lightning, 22 purple and 184 blood casts have their release sound.
+All 1,355 cabbage landings and 22 purple landings in A–P match their tile sounds within five
+client cycles. All 78 lightning, 22 purple and 184 blood casts in A–P have their release sound.
+These A–P totals extend the A–J counts in the area sound table above.
 
 All 19 P3 melees and 12 yellow charges match their cache sounds. All 129 magic and 149 range
 animations, including green-ball casts using the range animation, match when cut off by death.
@@ -179,6 +180,15 @@ recorder hears the sound attributed to their own hit. A:t54 has two cues for a b
 block sequence. A:t325 has one cue for three successful Scythe hits. The solo sim applies
 the same ordering to the player's hits, including credited thrall hits. Lightning and green-ball
 passes between teammates are part of the group fight.
+
+The packet capture disagrees on that multi-hit case. Where one attack lands three positive hits,
+the A–P client logs play a single 4021 or 4022 cue, as at A:t325 (16, 7 and 10).
+tob-normal-mage-packet-data-1.txt instead sends one `synth_sound` packet per hit: three 4021 at
+t2313 (18, 7 and 7) and three 4022 at t2554 (45, 21 and 9). All 21 such ticks in that Normal Mode
+capture and all 60 in the Hard Mode captures do the same. The sim keeps the A–P client behavior
+until a synchronized packet and client capture of the same hits settles it
+([open questions](./verzik-open-questions.md)). The other area sound IDs, ranges and delays above
+match the packet captures.
 
 The ID labels also use RuneLite’s BSD-2-Clause Gameval lists at `53b7a5e`.
 [NPCs](https://github.com/runelite/runelite/blob/53b7a5ec927c2afd2d2ae9c43b369a86a0de23a1/runelite-api/src/main/java/net/runelite/api/gameval/NpcID.java) · [Animations](https://github.com/runelite/runelite/blob/53b7a5ec927c2afd2d2ae9c43b369a86a0de23a1/runelite-api/src/main/java/net/runelite/api/gameval/AnimationID.java) · [Projectiles and graphics](https://github.com/runelite/runelite/blob/53b7a5ec927c2afd2d2ae9c43b369a86a0de23a1/runelite-api/src/main/java/net/runelite/api/gameval/SpotanimID.java) · [Sound effects](https://github.com/runelite/runelite/blob/53b7a5ec927c2afd2d2ae9c43b369a86a0de23a1/runelite-api/src/main/java/net/runelite/api/gameval/SoundEffectID.java)
@@ -248,7 +258,9 @@ low-defence approximation, as the webs' do.
 
 The 8371 morph preserves the observed NPC index. The Phase 2 → 3 handoff uses two new NPC
 indices. In all ten runs, the first Phase 2 attack is at t16, three ticks after the morph. The
-Blert set's solo and duo openings agree in all 50: active at +13 and the first attack at +16.
+Blert set's solo and duo openings agree in all 50 of each: active at +13 and the first boss attack
+at +16. The players' own first attack is a choice, not boss timing: +14 in 46 of 50 solo openings
+(the others at +15, +16, +16 and +18) and all 50 duo openings.
 D:t16 is a bounce with 8116. The other nine open with 8114. The Phase 2 death sequence precedes
 the transition actor by two ticks, the transition actor lasts four ticks, and the first Phase 3
 attack is six ticks after the active actor spawns. In 12 of 16 group runs the recorder starts a
@@ -332,10 +344,10 @@ heal, and a prayer change after it has no effect. [Phase 2 and Phase 2.5 strateg
 | Mechanic | Observation | Evidence |
 | --- | --- | --- |
 | Attack slots | The 528 observed 8114, 8116 and 8117 cues all fall on the four-tick grid starting at t16, as do the Blert set's Phase 2 attacks. Of 518 gaps, 466 are four ticks, 21 are eight and 31 are twelve. | A–J |
-| Urnbomb target lock | All 910 projectile 1583 destinations match a party member’s tile at the start of the windup tick. The projectile event is logged on windup +1, so that position comes from the snapshot two ticks before the projectile event. | 238 volleys. Matching destination tiles with their multiplicity gives 910 at windup −1 and 264 at windup |
+| Urnbomb target lock | All 910 projectile 1583 destinations in A–J match a party member’s tile at the start of the windup tick. The projectile event is logged on windup +1, so that position comes from the snapshot two ticks before the projectile event. | 238 volleys. Matching destination tiles with their multiplicity gives 910 at windup −1 and 264 at windup |
 | Urnbomb facing | In all 238 urn volleys, the commanded heading matches the bearing from the boss center to a party member’s pre-move tile. Two casts face a player on a tile the new volley does not mark. | A:t16 turns toward (28,29), heading 721, as that player moves to (30,27) |
 | Urnbomb destination reuse | All 353 volleys mark distinct tiles. The three occupied tiles with an earlier urn landing on the windup tick are all skipped. Four tiles are reused one tick after landing and 372 two ticks after. Two players on the same unmarked tile draw one urn. | Same-tick exclusions at B:t44/48 and I:t28/32. One-tick reuse at C:t28/32, H:t52/56, K:t56/60 and N:t56/60. Shared mark at G:t156 |
-| Urnbomb landing | Each volley has one shared arrival tick. From windup, 208 volleys land at +2, 18 at +3, 11 at +4 and one at +5. All 910 projectiles have a matching 1584 graphic on the scheduled landing tick. | A:t16, A:t24, B:t44 and C:t72 are examples of the four delays |
+| Urnbomb landing | Each volley has one shared arrival tick. From windup, 208 volleys land at +2, 18 at +3, 11 at +4 and one at +5. All 910 projectiles in A–J have a matching 1584 graphic on the scheduled landing tick. | A:t16, A:t24, B:t44 and C:t72 are examples of the four delays |
 | Urnbomb occupancy | All 59 pre-move exposures on a marked tile at landing coincide with a splat, including 35 where the player leaves the tile. Of 20 entries onto a marked tile on the landing tick, 19 have no splat. The remaining entry coincides with Nylocas impact graphic 1589. | A:t18 moves from (35,25) to (34,25) and takes 22. G:t22 moves onto the mark and takes 9 on the Nylocas impact tick. B:t34's off-mark splat also coincides with 1589 |
 | Urnbomb protection | With the same overhead held in both frames around landing, the isolated on-mark hits are 15–25 under Protect from Missiles (40 samples), 31–43 under Protect from Magic (12) and 37 with no overhead (one). Exclude landings that coincide with a recorded add or lightning arrival, another impact graphic or multiple splats on the exposed player. | A–J. No sampled exposure switches overhead on the landing tick |
 | Bounce | All 59 uses of 8116 have exactly one player react with sequence 1157 at +1. The player is on a side of the footprint in 58 samples and diagonally adjacent in one, both before and after movement on the windup tick. Splat values on the reaction tick range from 0 to 40. None of the 59 were under the footprint or using Protect from Melee at windup. A further 24 urn volleys have at least one adjacent or underneath player at windup. | E:t161 shows 40 after a side bounce. I:t124/125 knocks a player from (34,28) to (37,31) and shows 35 |
@@ -403,8 +415,8 @@ slide from underneath. A:t21 slides southeast from (34,25), and E:t45 slides due
 from (30,25). A:t61/63 shows food taking effect during the bounce animation, and E:t165/167
 shows an overhead changing at the same offset. H:t101/106 shows an attack against a red
 Nylocas five ticks after the bounce, later than the earliest possible. In the Blert set, 17
-victims (nine Normal solo, two duo, three larger Normal and three Hard Mode) attack at windup +5,
-one tick after their reaction +4, and none earlier:
+victims (nine Normal solo, two duo, three larger Normal and three Hard Mode) resume attacking four
+ticks after their reaction, at windup +5, and none earlier:
 [solo ff196fc1](https://blert.io/raids/tob/ff196fc1-fefe-4c13-8656-67d28890e2e2/verzik) winds up at t470, reacts at t471 (to (31,31)) and attacks at t475, as do
 [c3f82b4a](https://blert.io/raids/tob/c3f82b4a-ef76-4d01-91c8-a7bd0aa667dd/verzik) t622/623/627, [815568fb](https://blert.io/raids/tob/815568fb-1221-4408-9c6e-0675d146713c/verzik) t835/836/840 (on a Matomenos),
 [23ca8f55](https://blert.io/raids/tob/23ca8f55-b36f-4cb1-b842-c49e1bd8fe63/verzik) t713/714/718 and [671ffadd](https://blert.io/raids/tob/671ffadd-a155-47a5-8975-78e43fcba2c4/verzik) t638/639/643. All 25 solo victims
@@ -462,8 +474,8 @@ the late eat and leaves the earliest successful eat in the current fight open.
 | Purple cast windows | All 55 repeat summons across A–P and the 22 solo replays follow at least 20 intervening offensive turns, including lightning and bounces. S1's first purple follows ten regular turns. A summon can occur on an eligible ranged attack slot, including the phase's opening attack. | C:t52–136 and S11:t418–502 show the minimum. The twenty turns in S11 include the missed urn mark at t498. S1:t291–331 shows the long opener. In the Blert set all 247 repeats, solo 119/119 and duo 48/48, come at least 84 ticks (20 intervening turns) after the previous cast |
 | Athanatos poison transfer | In all 22 cases in A–P, graphic 1590 appears on the Athanatos at height 64. Verzik takes the poison transfer on the first attack slot strictly after the aura, including when the slot is a bounce or lightning. Projectile 1588 starts within five client cycles of the poison splat. The A–P splats range from 68 to 75; the Blert set's 110 inferred solo transfers spread over 65–75 (65 to 75 in turn: 12, 12, 13, 10, 7, 6, 11, 7, 12, 12 and 8), 37 of them below 68, as in [67ecdab6](https://blert.io/raids/tob/67ecdab6-1b6e-4d53-8985-58273a0e801a/verzik) t603 (818 to 753) and [cdd299a4](https://blert.io/raids/tob/cdd299a4-019d-49ed-884b-05c4e844eb0c/verzik) t363 (2,346 to 2,280). The packet captures show 65 (tob-hmt-5-packet-data-1(no-maiden).txt t7060) and 67 (tob-hmt-5-packet-data-3.txt t11377) in Hard Mode, and 74 (t2310) and 70 (t2394) in tob-normal-mage-packet-data-1.txt. The sim rolls 65–75, an empirical estimate rather than proven endpoints. Sequence 8078 starts at +1 in 20 cases where the Athanatos has a higher NPC index than Verzik, and +2 in both cases where it has a lower index. Removal follows the sequence by two ticks in all 22. | K:t43–47 transfers on a bounce. M:t38–43 shows a blowpipe launch with the aura, a normal splat two ticks later and the transfer on that same attack slot. N:t75–80 and t148–156 distinguish the NPC order |
 | Add spawn clips | Athanatos starts 8079 on landing. Its spawn packet faces the nearest octant toward Verzik in the 20 later-index cases, and it settles on her exact center one tick later. The two earlier-index cases spawn facing south and settle after two ticks. Matomenos starts 8098 on spawn. Both clips clear after two ticks. | A:t37–38, B:t34–36, N:t46–48 and A:t152–154 |
-| Athanatos healing | All 91 projectiles 1587 with slope 2 coincide with a Verzik attack slot and a heal. There are 33 heals of 9, 32 of 10, and 26 of 11. The first eligible slot is at least two ticks after landing. Red summons and their recovery pause these heals. A poison transfer suppresses the heal on that tick. | A:t37–48 and t152–164. B:t34–44 shows two heals and then a poison transfer on the next attack slot |
-| Red absorption | A surviving Matomenos sends 1587 from the center of its southwest tile, with slope 8 and a 30-cycle flight. Verzik heals on launch. In A–P, all 34 adds with an NPC index above Verzik's transfer at +40. All 14 with a lower index transfer at +41. The solo sim registers its add after Verzik and transfers at +40. The add starts 8097 on the later of the launch tick and three ticks after its last step, then disappears two ticks after the animation starts. | All 48 transfers in A–P. A:t240–284 shows the t280 transfers and the animations at t281 and t282 |
+| Athanatos healing | All 91 projectiles 1587 with slope 2 in A–P coincide with a Verzik attack slot and a heal. There are 33 heals of 9, 32 of 10, and 26 of 11. The first eligible slot is at least two ticks after landing. Red summons and their recovery pause these heals. A poison transfer suppresses the heal on that tick. | A:t37–48 and t152–164. B:t34–44 shows two heals and then a poison transfer on the next attack slot |
+| Red absorption | A surviving Matomenos sends 1587 from the center of its southwest tile, with slope 8 and a 30-cycle flight. Verzik heals on launch. In A–P, all 34 adds with an NPC index above Verzik's transfer at +40. All 14 with a lower index transfer at +41. The solo sim registers its add after Verzik and transfers at +40. The add starts 8097 on the later of the launch tick and three ticks after its last step, then disappears two ticks after the animation starts, so removal comes at max(transfer, last step + 3) + 2. In the Blert set's 188 positive-HP solo exits before Phase 3, removal comes at spawn +42 for 114, +43 for 25 and +44 for 49: 178 fit a +40 transfer and the other 10 need +41, as in [ec102d3a](https://blert.io/raids/tob/ec102d3a-8b18-4f56-b0de-ce985706e294/verzik) (spawn t655, last step t689 with 13 HP, Verzik 728 to 741 at t696, removal t698). The sim's +40 transfer puts its removal at +42 at the earliest. | All 48 transfers in A–P. A:t240–284 shows the t280 transfers and the animations at t281 and t282 |
 | Red defeat and dismissal | A Matomenos killed by the party retains 8097 through its two-tick death animation. The 12 zero-HP cases fit the shared queued death rule, including I:t143 when death processes on the kill tick. Surviving adds also animate and despawn at the Phase 2 kill without a transfer. | B:t179–184 last steps on the lethal tick. Both reds in G:t251–253 disappear two ticks after the defeat |
 
 The first common Nylocas can spawn on the first Phase 2 attack, three ticks after the active
@@ -701,9 +713,11 @@ the hitsplat tick. F:t294–297 has the ranged animation at windup, the barbs re
 at +62 cycles and the impact at +77 cycles on the same tick as release. The windup
 animation gives the player time to switch before that deadline.
 
-The solo sim shows “was I lucky” above the tank when a basic windup finds them cardinally
-adjacent. This reports exposure at the melee selection check. A step underneath on the
-windup tick is late because the player's movement follows that check.
+The solo sim's mistake tracker speaks above the tank on every basic windup that finds them
+eligible for melee: "I'm PKing my team!" when she rolls melee, and "Was I lucky?" when she rolls
+a projectile instead. A tank who stepped in from outside reach is not eligible and gets neither
+line. A step underneath on the windup tick is late because the player's movement follows that
+check.
 
 A tank who was underneath Verzik when her turn started is never eligible for melee, even when
 her step off leaves them cardinal; she still casts a projectile. This follows the engine's rule for
@@ -780,7 +794,8 @@ t1296); [duo 9d56ec36](https://blert.io/raids/tob/9d56ec36-b24e-4176-8c80-099801
 [five e76277d2](https://blert.io/raids/tob/e76277d2-671f-4108-80a0-064007ff3bee/verzik) (t589, t592, t593, t595).
 tob-hmt-5-packet-data-1(no-maiden).txt #46462 steps at t7404 after the t7403 death sequence, starts
 7998 at the t7405 morph and leaves at t7407. An add that never stepped dies on the morph itself, and
-none lights a new fuse after her death; both are simulator choices. An add whose fuse is lit but has
+none lights a new fuse once she is dead, including an add whose turn comes later in her lethal tick,
+before her defeat is processed; both are simulator choices. An add whose fuse is lit but has
 not yet blown is removed with her, as before.
 The three explosion sequences last 60 client cycles in cache 2772, with a one-frame loop tail.
 The renderer uses that tail to hold the final pose until despawn. The poison and absorption
@@ -936,7 +951,7 @@ single survivor in D:t688. All 40 pool placements are at least two tiles from bo
 footprint and the nearest surviving player at the start of windup. Pools from the same cast are
 at least three tiles apart. The solo model draws one tile from walkable floor that satisfies
 the first two distances. Those distances are not a hard rule: the Blert set has real pools
-closer than two tiles in 3/90 solo and 1/90 duo casts, including
+closer than two tiles in 3 of 90 solo casts and 1 of 47 duo casts (90 duo pools), including
 [solo ff196fc1](https://blert.io/raids/tob/ff196fc1-fefe-4c13-8656-67d28890e2e2/verzik) t1005 and [duo 9056f097](https://blert.io/raids/tob/9056f097-6bcb-452f-ad10-4eb8d39a5647/verzik) t541. Verzik holds her true tile from windup through +13.
 All 40 projectiles 1596 in A–P first appear in the log at +9, with a 144-client-cycle flight
 and an impact at +14 ticks. All 32 players already on a pool at the start of the impact tick
@@ -960,24 +975,27 @@ windup tick and blocks hits landing during the charge through +14. The strategy 
 The eight recorded splats range from 34 to 75 and include lethal hits. G:t405
 shows a 52 splat on the recorder with 52 HP remaining.
 
-The sim rolls 50–80, an empirical estimate. The Blert set has 22 uncovered Normal Mode exposures
-across 13 local players, all with 99 base HP. The 14 that started at 70 HP or more all lost 50–78:
+The sim rolls 50–80, a provisional empirical estimate. The Blert set has 22 uncovered Normal Mode
+exposures across 13 local players, none of them solo and all with 99 base HP. The 14 that started at
+70 HP or more all lost 50–78:
 51, 70, 58, 63, 72, 78, 65, 53, 71, 50, 55, 57, 60 and 60. Excluding exposures with tornado-heal
 labels, 11/11 still lost 50 or more, and so did 9/9 (7 players) with no brew-like stat-drop
 signature. Under a uniform 0–80 roll, all 14 reaching 50 has a probability of about 1.4 × 10⁻⁶.
 Examples:
 [78978e54](https://blert.io/raids/tob/78978e54-cf22-4b43-a156-69dc479441a9/verzik) t506 to t520 (86 to 36),
 [5c94fd50](https://blert.io/raids/tob/5c94fd50-6450-4548-8f8d-e5618606f663/verzik) t672 to t686 (97 to 19, after stepping onto the pool on impact) and
-[5cde8f34](https://blert.io/raids/tob/5cde8f34-4a56-4fa1-baa6-bb0d1566a52f/verzik) t552 to t566 (101 to 31). The low-HP cases, 30 to 16, 35 to 16, 42 to
-16, 53 to 16 twice and 53 to 20, all end on a brew or shark heal amount, consistent with a tick-eat
-cap. That includes [930208dd](https://blert.io/raids/tob/930208dd-9060-4e8e-a0f7-d93e704a54e4/verzik) t479 (53 to 20), which has no brew signature;
+[5cde8f34](https://blert.io/raids/tob/5cde8f34-4a56-4fa1-baa6-bb0d1566a52f/verzik) t552 to t566 (101 to 31). The six low-HP exposures the player survived,
+30 to 16, 35 to 16, 42 to 16, 53 to 16 twice and 53 to 20, all end on a brew or shark heal amount,
+consistent with a tick-eat cap. The other two low-HP exposures were lethal, 53 to 0 and 36 to 0.
+The survivors include [930208dd](https://blert.io/raids/tob/930208dd-9060-4e8e-a0f7-d93e704a54e4/verzik) t479 (53 to 20), which has no brew signature;
 Blert records no food events, so food cannot be ruled out there. None of the exposures shows a
 concurrent source on the same player, Redemption or an active Nylocas, though the absence of an
 observable source does not prove there was none.
 
-The limits: the exact minimum is unproven and lies somewhere around 45–50. Every player had 99 base
-HP, so a roll scaled by base or max HP cannot be told apart from a fixed range. The A–P 34 splat
-cannot be rechecked against its starting HP. Hard Mode's 36 (with a brew signature) and 40 are net
+The limits: the exact minimum and the distribution are unproven, so the sim's 50–80 stays
+provisional. There are no solo uncovered observations. Every player had 99 base HP, so a roll
+scaled by base or max HP cannot be told apart from a fixed range. The A–P 34 splat cannot be
+classified as a full roll or a capped one. Hard Mode's 36 (with a brew signature) and 40 are net
 HP losses, not individual hits, and are not pooled.
 
 The strategy guide shows a successful tick-eat while the projectile is above the player.
@@ -1094,6 +1112,27 @@ tiles away. The solo sim samples walkable tiles uniformly in the observed distan
 approximation that over-weights eight tiles and has no westward bias. The exact spawn distribution
 remains open.
 
+No tornado spawns inside Verzik's 7×7 footprint while the web spin holds her, from the spin tick
+through +29. In Normal Mode, 0 of 151 opening spawns and 0 of 11 replacements during the spin are
+inside it, against 138 of 472 openings and 25 of 142 replacements at other times; Hard Mode has 0
+of 294 and 0 of 76. Without that exclusion, the uniform spawn sampler would put about 21 Normal and 62 Hard
+Mode spin spawns inside.
+[H1](https://blert.io/raids/tob/af3ca82d-3348-4284-867d-89a98db89c18/verzik) t1045, at spin +26,
+spawns one at (36,27), just outside her, and
+[5e4c1f65](https://blert.io/raids/tob/5e4c1f65-b9e6-41d2-a2a0-b1419b5e6dc9/verzik) t654, at spin
++0, places a replacement at (31,20). Once the lock ends they can land inside again:
+[9d0c65db](https://blert.io/raids/tob/9d0c65db-f4a7-48d8-be67-e0c506c219e7/verzik) t354, at +32
+with her still at (29,21), spawns one at (30,24), and
+[c0467931](https://blert.io/raids/tob/c0467931-bb4f-41a0-a1c5-ba78729f0621/verzik) t459, at +39,
+at (32,26). No Normal Mode spawn falls at exactly +30, so that boundary is inferred. The sim leaves
+her footprint out of the spawn candidates for opening and replacement tornadoes from the spin tick
+through +29. Spin spawns also share an exterior side of the footprint with their owner in 113 of 115
+Normal Mode cases (all 26 solo) and 324 of 326 in Hard Mode, where a uniform draw over the exterior
+predicts about 44 on a different side. The exceptions, such as
+[7a903035](https://blert.io/raids/tob/7a903035-7326-4524-b1db-3dd12146ae1e/verzik) t379 with the
+owner at (32,20) and the spawn at (25,21), fit a clear line past a corner. That rule is unknown and
+the sim does not encode it ([open questions](./verzik-open-questions.md)).
+
 The same direction rule matches all 1,662 moving ticks in the 22 solo traces, and all 3,466
 solo and 3,653 duo tornado steps in the Blert set, which also shows the +16 respawn and the +2
 first move. Its contacts take half the player's current HP, as in
@@ -1102,6 +1141,24 @@ observed contacts match the pre-movement tile and half of the recorded HP. At S6
 the player loses 16 HP, the replacement spawns 16 ticks later and first moves at +2.
 At H8:t1158 the player loses 13 HP and Verzik heals 39 while the player is on a yellow
 pool. [S6 replay](https://blert.io/raids/tob/abca21af-a2d2-4908-ae1e-eb51272ffa01/verzik) · [H8 replay](https://blert.io/raids/tob/a3d88d37-47ed-488b-ae63-f8bed85eccd9/verzik)
+
+Tornadoes move through Verzik. Of 29,536 Normal Mode tornado frames, 12,788 are inside her
+footprint (solo 2,215 of 3,540): 49 of 220 during the web walk, 1,082 of 2,691 in the spin, 1,317
+of 2,122 in web recovery, 799 of 3,904 in the yellow charge, 274 of 1,807 in yellow recovery and
+9,267 of 18,792 at other times. All 1,452 entries into the footprint (solo 210) are the ordinary
+direct step, with no detour or hold: 5 in the walk, 153 in the spin, 135 in web recovery, 82 in the
+yellow charge, 59 in yellow recovery and 1,018 otherwise. Hard Mode has 3,747 of 3,749. The 879
+holds are all explained by a dead owner (731) or a replacement's wait at +1 (148).
+[Solo ff196fc1](https://blert.io/raids/tob/ff196fc1-fefe-4c13-8656-67d28890e2e2/verzik)
+t1158–1165 crosses under the stationary spin footprint at (29,21): (32,20), (33,21), (34,22),
+(34,23), (34,24), (34,25), (33,26) and (32,27). In tob-hmt-5-packet-data-2.txt, five tornadoes spawn
+outside the t9402 spin at t9419 and all cross under her, such as #39647 from (35,23) to (30,23) over
+t9423–9428. On the spin's push tick a tornado still steps toward the player's pre-push tile: in
+[841b47a8](https://blert.io/raids/tob/841b47a8-751c-41e4-aa9a-7c954fc1e914/verzik) t738 the
+player is pushed from (29,26) to (28,24) and the tornado steps from (31,27) to (30,27), not
+(30,26). Hard Mode agrees 12 of 12. Tornadoes chasing a player who stands still during the spin
+keep pursuing (27 of 27 steps) and make ordinary contact, but Blert cannot show whether that player
+was bound in a web. The sim moves tornadoes through her footprint as it does elsewhere.
 
 ### Death sequence
 
@@ -1156,10 +1213,10 @@ the time.
 | Reds threshold | Raid scale | 918 | 918 | 35% of max HP |
 | Enrage threshold | Raid scale | 525 | 525 | 20% of max HP |
 | Matomenos HP | Raid scale | 150 | 150 | |
-| Matomenos per red summon | Per living player | 1 | 2 | `min(2, living players)`. Solo 324/324 at (27,26); duo 162/162 at (27,26) and (35,26); 9/9 duo summons after a death have one. Three to five players always have two |
+| Matomenos per red summon | Per living player | 1 | 2 | `min(2, living players)`. Solo 324/324 at (27,26); duo 162/162 at (27,26) and (35,26); 9/9 duo summons after a death have one. Three to five living players always have two |
 | Common Nylocas per Phase 2 summon | Per living player | 1 | 1 or 2 | Duo 51 with one, 47 with two |
 | Common Nylocas per Phase 3 summon | Per living player | 1 | 1 or 2 | Duo 19 with one, 30 with two. A lone survivor gets one, 6/6 |
-| Yellow pools per cast | Per living player | 1 | 2 | Duo 42/42 with both alive. Pools from one cast are at least three tiles apart, 43/43 |
+| Yellow pools per cast | Per living player, with an exception | 1 | 2 | Duo 42/42 with both alive. Four duo casts with a lone survivor have one, but [duo 2f4c19c0](https://blert.io/raids/tob/2f4c19c0-aa7a-4ce3-a604-95ed57863451/verzik) t528 has two after a player died at t520, so the survivor count is not a hard rule. At the four-player scale, [2c34ca8d](https://blert.io/raids/tob/2c34ca8d-5d63-4092-af0e-00f84d4a8c12/verzik) t987 has one survivor and one pool. Pools from one cast are at least three tiles apart, 43/43 |
 | Tornadoes | Per living player | 1 | 2 | One per survivor: solo 44/44, duo 43/43 |
 | First lightning recipient damage before reds | Per party layout | 10–14 | 3–7 | Duo 154/166 in 3–7, none above 20 in 163 cases with the players 3–9 tiles apart. The outliers 49 and 46 come with the players 12 tiles apart: [duo 5cb81ce9](https://blert.io/raids/tob/5cb81ce9-203e-4078-93f2-43ae56797051/verzik) t187 and t271 |
 
@@ -1182,22 +1239,22 @@ A duo needs more than these numbers:
 
 ## Evidence summary (Blert + packets)
 
-Rules the sim already follows that the Blert set (Normal Mode unless noted; see
-[Captures](#captures) for its per-scale runs and rosters) and the packet captures confirm. Counts are
-cases checked.
+Rules the sim follows, checked against the Blert set (Normal Mode unless noted; see
+[Captures](#captures) for its per-scale runs and rosters) and the packet captures. Counts are
+cases checked. Where the observations and the implemented rule differ, the row gives both.
 
 | Mechanic | Rule | Evidence |
 | --- | --- | --- |
-| Phase 2 opening | Active form +13, first player attack +14, first boss attack +16 | 50/50 |
+| Phase 2 opening | Active form +13, first boss attack +16 | 50/50 solo and 50/50 duo. Players first attack at +14 in 46/50 solo (the others +15, +16, +16 and +18) and 50/50 duo, which is player behavior, not boss timing |
 | Phase 2 cadence | Four ticks | 5,128 |
 | Urn target | The pre-move exact tile, no splash | 12/12 on-mark hits, 1/1,319 adjacent, 0/6 stepping on |
-| Urn damage | 17–22 protected, 39 unprotected | Isolated hits |
+| Urn damage | Observed: isolated HP losses of 17–22 protected and 39 unprotected. Sim: a 30–50 roll, reduced under Protect from Missiles | Isolated hits |
 | Lightning | 10–14 in solo | 473 losses, sharp at the impact tick, with no 15–20 boss-absorb peak |
 | Purple adjacent | 8–12 | 30/30 |
-| Athanatos heals | 9, 10 or 11 | 48, 34 and 40 of 143; 0/28 at landing age 0 |
-| Athanatos exit | Attack slot +3, rarely +4 | 164 and 3 |
+| Athanatos heals | Sim: 9, 10 or 11 | 122 of 143 displayed heals fall in 9–11 (48, 34 and 40); 0/28 at landing age 0 |
+| Athanatos exit | Sim: attack slot +3. Observed: +3, rarely +4 | 164 at +3 and 3 at +4 |
 | Matomenos wander | Within three tiles, one tile a step, idle start about 1 in 8 | 324/324; 2,937/2,937; 948/7,780 (12.2%) |
-| Matomenos exit | max(spawn + 40, last step + 3) + 2 | 188 |
+| Matomenos exit | Observed: max(transfer, last step + 3) + 2, with the transfer at spawn +40 or +41 by actor order. Sim: transfer at +40, as it registers the add after Verzik, so removal at +42 at the earliest | 188 positive-HP solo exits before Phase 3: 178 fit +40 and 10 need +41; removal at +42, +43 and +44 in 114, 25 and 49 |
 | Blood | Protection read at windup; 75% of eligible turns | 1,278 |
 | Phase 3 transition | Transition form +2 at (29,23), active +6, first player attack +7, first boss attack +12 | 47/47 |
 | Players inside the new Phase 3 footprint | Allowed | 7/47 solo, 11/93 duo |
@@ -1211,10 +1268,12 @@ cases checked.
 | Yellows | She holds through +13 and can be attacked from +14; cover uses the pre-move tile | 65 |
 | Green ball | Lands at +8; 74 at 99 HP; overheads do not matter; cancelled after her death | 13 cases, 8 under Protect from Missiles and 4 under Protect from Magic |
 | Tornado movement | The 2:1 axis rule | 27,881 Normal Mode steps |
+| Tornado movement through Verzik | Direct steps through her footprint in every state | 1,452/1,452 Normal Mode entries (solo 210/210), Hard Mode 3,747/3,749 |
+| Tornado spawns during the spin | None inside her footprint from the spin tick through +29 | Normal Mode 0/151 openings and 0/11 replacements, Hard Mode 0/294 and 0/76 |
 | Tornado removal at the morph | All leave on the bat tick | 560/560 |
 | Enrage onset | On a tick when she takes damage | 43/44 solo, 43/43 duo |
 | Bat | Six ticks; room completion and loot at morph +6 | tob-normal-mage-packet-data-1.txt t2798 |
-| Audio and dialogue | Match the packet captures | `src/audio/verzikAudioRules.ts` |
+| Audio and dialogue | Area sound IDs, ranges and delays match the packet captures. Player hit cues follow the A–P client logs, one 4021 or 4022 for a multi-hit attack, where the packets send one per hit (open) | `src/audio/verzikAudioRules.ts`; the hit-cue difference covers 21 Normal and 60 Hard Mode multi-hit packet ticks |
 
 ## Phase 2 replay checks
 
@@ -1322,7 +1381,7 @@ Providing the recorded boss anchors as well matches all 215 basic slots and all 
 That comparison isolates rotation from pursuit, including the travel time to the web anchor. It
 matches 97 of 215 attack styles with the sim's seeded RNG. An independent comparison of the live
 projectile constructor against recorded styles and anchors matches all 315 magic and 349 ranged
-flight timings and geometry. Driving the sim with the recorder's tile and its own attack selection
+flight timings and geometry, an earlier subset of the 915 basic projectiles in A–P. Driving the sim with the recorder's tile and its own attack selection
 matches the ticks of 27 of 113 damaging splats, with 192 in the sim. The capture recorder and
 Verzik's chosen tank can be different players, and the solo sim targets the recorder in this run.
 
@@ -1434,7 +1493,7 @@ In Phase 3, the roster uses the recorded tank for the melee eligibility check an
 recipient's tile for their projectile. All 19 recorded melee windups have an eligible tank
 after Verzik's step. The recorder would have qualified on nine. The flight rules reproduce all
 893 basic projectile durations in the recorder's active combat windows, including all 202
-aimed at the recorder. Across the wider capture windows, all 915 measured basic projectile
+aimed at the recorder. Across the wider A–P capture windows, all 915 measured basic projectile
 geometries match when given their recorded origins and targets.
 
 Separate checks with recorded placements reproduce all eight web snap ticks and all 40 yellow
@@ -1550,8 +1609,10 @@ and pillar collapse, then starts the flying form at 2,625 HP with four-tick slot
 Phase 3 six ticks after defeat. It includes urnbombs, bounce, lightning,
 purple casts, the red summon and blood spells. The NPC Attack Timer skips the quiet absorption slot
 before each repeat red summon. Urnbombs use a provisional 30–50 damage roll
-to cover the observed 15–25 under ranged protection. The red's absorption starts at +40 and
-removes it at +42. The model caps solo lightning at 14. [Jagex update](https://secure.runescape.com/m=news/minigame-tweaks-skilling-adjustments--more?oldschool=1) · [Solo Normal Mode example](https://www.youtube.com/watch?v=hVds9i_o46g)
+to cover the observed 15–25 under ranged protection. The red transfers at +40, since the sim
+registers it after Verzik, and is removed at max(+40, last step + 3) + 2, so at +42 at the
+earliest; the Blert set also shows +41 transfers ([Red absorption](#lightning-and-nylocas)). The
+model caps solo lightning at 14. [Jagex update](https://secure.runescape.com/m=news/minigame-tweaks-skilling-adjustments--more?oldschool=1) · [Solo Normal Mode example](https://www.youtube.com/watch?v=hVds9i_o46g)
 
 Practice has in-fight jumps to P2 at 2,625 HP, Reds at 918 HP, and Enrage at 525 HP.
 The P3 jump plays the Phase 2 exit for two ticks and the transition for four ticks, then
@@ -1564,7 +1625,10 @@ Reds begins with the normal Matomenos summon on the following boss turn.
 
 The Phase 3 scheduler uses the captured basic intervals, the special order and the fixed special
 recovery windows. It queues basic hits through combat and checks yellow cover and tornado contact
-on the player's start-of-tick tile. Webs bind after player movement. The default Scythe preset
+on the player's start-of-tick tile. Webs bind after player movement. The yellow blast, like Phase 2's
+solo lightning, caps damage through the engine's shared tick-eat cap. Web throws take their cosmetic
+launch delay outside the combat random stream, so it cannot shift combat rolls. Tornado spawns skip
+her footprint during the web spin, and tornadoes move through it. The default Scythe preset
 wears Radiant oathplate and carries a locator orb for the green ball.
 
 The **ToB Mistake Tracker** is on by default and appears in Plugins only at Verzik Vitur.

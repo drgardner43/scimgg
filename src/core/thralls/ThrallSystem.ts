@@ -87,11 +87,10 @@ export class ThrallSystem {
     }
   }
 
-  /** The `removed` NPCs are gone, and their ids may come back as other NPCs: a thrall on one of them drops it. */
-  forgetPlayerTargets(removed: ReadonlySet<ActorId>): void {
+  /** Every thrall drops the player's target and waits, out of combat, for the player's next attack. */
+  forgetPlayerTargets(): void {
     for (const thrall of this.thralls()) {
       const state = thrall.state;
-      if (state.playerTargetId === null || !removed.has(state.playerTargetId)) continue;
       state.playerTargetId = null;
       state.lastPlayerAttackTick = null;
     }

@@ -32,6 +32,7 @@ import { type GameEvent, isCoreEvent } from '../src/core/events/types';
 import { mulberry32 } from '../src/core/rng';
 import type { SimulationEngine } from '../src/core/SimulationEngine';
 import { CUSTOMIZABLE_GEAR_SLOTS, getAmmoCatalog, getGearCatalog } from '../src/data/customEquipmentPresets';
+import { encounterPluginOptions } from '../src/data/encounterPlugins';
 import { findEquipmentCatalogItem } from '../src/data/equipmentCatalog';
 import { getItemAction, ITEM_ACTIONS, type ItemActionOption } from '../src/data/itemEffects';
 import { collectItemIconIds } from '../src/data/itemIconIds';
@@ -244,6 +245,7 @@ interface EncounterSession {
   readonly scene: SceneBuilderLike;
   readonly compositor: SceneCompositor;
   readonly projection: Projection3D;
+  readonly options: RenderContext['options'];
   events: GameEvent[];
   lastQueue: RenderQueue | null;
 }
@@ -380,7 +382,19 @@ async function openEncounter(
     targetX: state.playerPosition[0] + 0.5,
     targetY: state.playerPosition[1] + 0.5,
   });
-  return { kind, engine, scene, compositor, projection, events: engine.getLastTickEvents(), lastQueue: null };
+  // The overhead text plugins on, where they apply, as the app passes them with the toggle on.
+  const overheadTextPlugins = encounterPluginOptions('tobMistakes', kind, true, ['tobMistakes'] as const);
+  const sceneOptions = overheadTextPlugins ? { ...OPTIONS_3D, overheadTextPlugins } : OPTIONS_3D;
+  return {
+    kind,
+    engine,
+    scene,
+    compositor,
+    projection,
+    options: sceneOptions,
+    events: engine.getLastTickEvents(),
+    lastQueue: null,
+  };
 }
 
 let textureLayers = new Map<number, number>();
@@ -393,7 +407,7 @@ function drawFrame(session: EncounterSession, interpolatedTick: number): RenderQ
     {
       simulationState: state,
       events: session.events,
-      options: session.kind === 'verzik' ? { ...OPTIONS_3D, overheadTextPlugins: ['tobMistakes'] } : OPTIONS_3D,
+      options: session.options,
       interaction: { hoveredTile: null, targetTile: null },
       interpolatedTick,
       frameDeltaMs: TICK_MS / FRAMES_PER_TICK,

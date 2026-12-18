@@ -572,7 +572,7 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=32,verzik=11': 'da571b31',
     'engine=32,verzik=12': '3a691491',
     'engine=32,verzik=13': '3a691491',
-    'engine=32,verzik=14': '3a691491',
+    'engine=32,verzik=14': '59d8f107',
   },
   'verzik/enrage': {
     'engine=32,verzik=1': 'a20617de',

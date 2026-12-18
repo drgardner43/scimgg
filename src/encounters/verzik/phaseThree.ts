@@ -75,8 +75,9 @@ const FLIGHTS = {
 
 export function projectileBasic(npc: NpcActor, style: keyof typeof FLIGHTS, playerTile: Coordinate) {
   const { spotAnimId, release, maxDuration } = FLIGHTS[style];
-  // All 664 recorded basics use the anchor before Verzik's windup-tick step. The
-  // melee reach check uses the post-step footprint. A:t474 and B:t211 distinguish them.
+  // All 664 basics in the earlier projectile audit (315 magic and 349 ranged, a subset of A–P's 915)
+  // use the anchor before Verzik's windup-tick step. The melee reach check uses the post-step
+  // footprint. A:t474 and B:t211 distinguish them.
   const sourcePosition = npcProjectileSource({ position: npc.previousPosition, size: npc.size });
   const distance = chebyshevDistance(sourcePosition, [playerTile[0] + 0.5, playerTile[1] + 0.5]);
   const endDelayCycles = release + Math.min(maxDuration, 15 * Math.max(distance, 1));

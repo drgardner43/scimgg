@@ -30,6 +30,7 @@ import { standardNpcCombatMove } from '../../core/npcCombatMovement';
 import { canNpcTakeStep } from '../../core/npcMovementCollision';
 import { findNpcTileRoute } from '../../core/npcRouteFinding';
 import { NpcDefinitionCollection } from '../../core/npcs';
+import { fmix32 } from '../../core/rng';
 import { actorVisualTarget, npcProjectileSource } from '../../npcs/projectileCue';
 import { createVerzikNpc, footprintDistance, stepToTile, VERZIK_ADD_STATS } from '../../npcs/verzik/actors';
 import {
@@ -188,6 +189,14 @@ function createTornadoNpc(position: Coordinate, tick: number): NpcActor {
   };
 }
 
+// The captures start each web 0–10 cycles after its volley tick (WEB_DEATH_VOLLEY shows 0, 2 and 4).
+// Cosmetic, so it is hashed from the volley tick and shot rather than drawn from the combat stream,
+// whose draws decide the destinations.
+const WEB_LAUNCH_SALT = 0x5eb1a7e5;
+function webLaunchDelay(tick: number, shot: number): number {
+  return Math.floor((fmix32((Math.imul(tick, 3) + shot) ^ WEB_LAUNCH_SALT) / 0x100000000) * 11);
+}
+
 function emitPlayerGraphic(ctx: EncounterContext, spotAnimId: number, height = 0): void {
   const player = ctx.world.getPlayer();
   if (!player) return;
@@ -212,6 +221,8 @@ export class VerzikEncounter implements Encounter {
   private phaseTwoEndedAt: number | null = null;
   private enraged = false;
   private tornadoRespawnAt: number | null = null;
+  /** An Enrage practice jump's opening tornado, due in this tick's NPC band preparation. */
+  private jumpTornadoDue = false;
   private tornadoMovesAt = 1;
   private pendingTornadoHeal = 0;
   private nextSpecial = 0;
@@ -279,6 +290,7 @@ export class VerzikEncounter implements Encounter {
     this.phaseTwo.reset();
     this.phaseTwoEndedAt = null;
     this.tornadoRespawnAt = null;
+    this.jumpTornadoDue = false;
     this.tornadoMovesAt = 1;
     this.pendingTornadoHeal = 0;
     this.nextSpecial = 0;
@@ -340,7 +352,7 @@ export class VerzikEncounter implements Encounter {
     const phaseTwoFacing = ctx.world.getNpc(VERZIK_ACTOR_ID)?.facing ?? 0;
     ctx.releasePlayerMovementBind?.();
     // The replacements reuse the old ids, so nothing aimed at the old fight carries over to them.
-    ctx.endPlayerTargetingOfRemoved?.();
+    ctx.resetPlayerHostileTargets?.();
     for (const npc of ctx.world.getNpcs()) {
       ctx.world.removePendingHitsBySource(npc.id);
       ctx.despawnNpc(npc.id);
@@ -385,7 +397,9 @@ export class VerzikEncounter implements Encounter {
       boss.combat.nextActionTick = ctx.tick + 1;
     }
     ctx.spawnNpc(boss);
-    if (this.enraged) ctx.spawnNpc(this.createTornado(ctx.playerPos, ctx.tick));
+    // The command context has no combat stream, so the opening tornado is drawn from it later this
+    // tick (prepareNpcBand), from the same pre-move tile and, like the boss, without a turn this tick.
+    this.jumpTornadoDue = this.enraged;
     return { gameEvents: [clearVerzikMistake()] };
   }
 
@@ -406,7 +420,9 @@ export class VerzikEncounter implements Encounter {
       this.npcHitSoundTick = info.tick;
       this.npcHitSoundTargets.clear();
     }
-    // A:t54 and A:t320 play the hit sound on the first splat and every subsequent block.
+    // A:t54 and A:t315 play the hit sound on the first splat and every subsequent block. That is the
+    // client's log of local cues; the server packets send one sound per hit
+    // (tob-normal-mage-packet-data-1.txt t2313 and t2554), so which the client plays is open.
     if (!this.npcHitSoundTargets.has(info.targetId) || info.effectiveDamage === 0) {
       tickEvents.emit({ type: VERZIK_NPC_HIT_AUDIO_EVENT, npcTypeId: npc.npcTypeId });
     }
@@ -416,10 +432,7 @@ export class VerzikEncounter implements Encounter {
   getEngineRules(): EncounterEngineRules {
     return {
       playerStunned: (ctx) => this.phaseTwo.isPlayerStunned(ctx.tick),
-      playerPathObstacle: ({ tick, world }) =>
-        this.webStart !== null && tick < this.webStart + WEB_SPIN && world.getNpc(VERZIK_PHASE_THREE_ID)?.alive
-          ? WEB_FOOTPRINT
-          : undefined,
+      playerPathObstacle: ({ tick, world }) => this.spinFootprint(tick, world),
       resolveTargetHitDamage: (hit, ctx) => {
         const { target, damage } = hit;
         // An add committed to its exit (a Nylocas exploding, Athanatos passing on its poison, a
@@ -494,13 +507,14 @@ export class VerzikEncounter implements Encounter {
         emitPlayerGraphic(ctx, VERZIK_PHASE_THREE_SPOTS.yellowHit, 120);
         ctx.tickEvents.emit({ type: VERZIK_IMPACT_AUDIO_EVENT, impact: 'yellow', position: ctx.playerPos });
         // 50–80, an empirical estimate (Blert.io: the 14 uncovered Normal Mode exposures from 70 HP or
-        // more lost 50–78). The caps below keep a tick-eat's heal.
-        const rolledDamage = resolveDamage([50, 80], ctx.rollCombat ?? (() => 0));
+        // more lost 50–78). The engine rolls it as it lands and caps it at the previous tick's HP, so a
+        // tick-eat keeps its heal and a hit discarded after an earlier lethal hazard draws nothing.
         const hp = player.vitals.hp;
         result.push({
           source: 'Verzik power blast',
           attackType: 'typeless',
-          baseDamage: Math.min(rolledDamage, this.yellow.hpCap ?? hp, hp),
+          baseDamage: [50, 80],
+          hpAtCalculation: Math.min(this.yellow.hpCap ?? hp, hp),
         });
       }
     }
@@ -534,6 +548,10 @@ export class VerzikEncounter implements Encounter {
     // (processPostTick), so the line never outlives its hit or follows one a death discarded.
     if (this.pendingTornadoHeal > 0) emitVerzikMistake(ctx.tickEvents, 'tornado');
     if (this.usesPhaseTwoCombat) this.phaseTwo.prepareNpcBand(ctx);
+    if (this.jumpTornadoDue) {
+      this.jumpTornadoDue = false;
+      ctx.spawnNpc(this.createTornado(ctx, false));
+    }
     if (this.webStart === null) return;
     const elapsed = ctx.tick - this.webStart;
     const boss = ctx.world.getNpc(VERZIK_PHASE_THREE_ID);
@@ -607,7 +625,8 @@ export class VerzikEncounter implements Encounter {
         x + (2 * horizontal > vertical || (2 * horizontal === vertical && sameSign) ? Math.sign(dx) : 0),
         y + (2 * vertical > horizontal || (2 * vertical === horizontal && !sameSign) ? Math.sign(dy) : 0),
       ];
-      return isWalkableTile(...step) && canNpcTakeStep(npc.position, step, { width: 1, height: 1 })
+      // canNpcTakeStep checks the tile's walkability along with its collision flags.
+      return canNpcTakeStep(npc.position, step, { width: 1, height: 1 })
         ? [{ npcId: npc.id, path: [step] }]
         : stepToTile(npc, ctx.playerPos);
     }
@@ -625,7 +644,11 @@ export class VerzikEncounter implements Encounter {
       return NO_DAMAGE;
     }
     if (npc.id !== VERZIK_PHASE_THREE_ID) {
-      return isVerzikNylocas(npc) ? advanceVerzikNylocas(npc, ctx, this.deathMorph === null) : NO_DAMAGE;
+      if (!isVerzikNylocas(npc)) return NO_DAMAGE;
+      // New fuses need the current boss alive, read now: her kill can land earlier in this NPC band,
+      // before the defeat is delivered. Phase 2's adds leave with her, so only Phase 3 is live here.
+      const boss = ctx.world.getNpc(VERZIK_PHASE_THREE_ID) ?? ctx.world.getNpc(VERZIK_ACTOR_ID);
+      return advanceVerzikNylocas(npc, ctx, boss?.alive === true);
     }
     if (this.yellow !== null && ctx.tick >= this.yellow.recoverTick) this.yellow = null;
     if (this.webStart !== null && ctx.tick >= this.webStart + WEB_DURATION) this.webStart = null;
@@ -815,20 +838,35 @@ export class VerzikEncounter implements Encounter {
     return [];
   }
 
-  private createTornado(playerTile: Coordinate, tick: number, respawn = false, roll = () => 0.5): NpcActor {
+  /** Her footprint while the web spin locks it (anchored at `WEB_ANCHOR`), through +29. */
+  private spinFootprint(tick: number, world: EncounterContext['world']): typeof WEB_FOOTPRINT | undefined {
+    return this.webStart !== null && tick < this.webStart + WEB_SPIN && world.getNpc(VERZIK_PHASE_THREE_ID)?.alive
+      ? WEB_FOOTPRINT
+      : undefined;
+  }
+
+  private createTornado(ctx: EncounterContext, respawn: boolean): NpcActor {
     // Blert S4:t1108 and H12:t1238 extend the opening range to eight tiles from the
     // pre-move tile. Group captures put replacement spawns three to five tiles away. The uniform draw
     // is a known approximation: Blert.io's Normal Mode openings rarely reach eight tiles (7/570) and
     // favor the owner's west (86.8%). See the open questions.
+    // While the spin locks her footprint, no spawn lands in it (Blert.io: 0/151 first and 0/11
+    // replacement Normal Mode spawns, against 138/472 and 25/142 outside the spin; the +30 end is
+    // inferred from the lock).
     const minimum = respawn ? 3 : 2;
     const maximum = respawn ? 5 : 8;
+    const playerTile = ctx.playerPos;
+    const locked = this.spinFootprint(ctx.tick, ctx.world);
     const candidates: Coordinate[] = [];
     for (let x = playerTile[0] - maximum; x <= playerTile[0] + maximum; x++) {
       for (let y = playerTile[1] - maximum; y <= playerTile[1] + maximum; y++) {
-        if (chebyshevDistance([x, y], playerTile) >= minimum && isWalkableTile(x, y)) candidates.push([x, y]);
+        if (chebyshevDistance([x, y], playerTile) < minimum || !isWalkableTile(x, y)) continue;
+        if (locked && x >= locked.minX && x <= locked.maxX && y >= locked.minY && y <= locked.maxY) continue;
+        candidates.push([x, y]);
       }
     }
-    return createTornadoNpc(candidates[Math.floor(roll() * candidates.length)] ?? playerTile, tick);
+    const roll = ctx.rollCombat ?? (() => 0);
+    return createTornadoNpc(candidates[Math.floor(roll() * candidates.length)] ?? playerTile, ctx.tick);
   }
 
   private updateEnrage(boss: NpcActor, ctx: EncounterContext): void {
@@ -855,7 +893,7 @@ export class VerzikEncounter implements Encounter {
       // First spawns move at +1. Replacements wait through +1 and move at +2 (B:t374–376).
       this.tornadoMovesAt = ctx.tick + (respawn ? 2 : 1);
       this.tornadoRespawnAt = null;
-      ctx.spawnNpc(this.createTornado(ctx.playerPos, ctx.tick, respawn, ctx.rollCombat));
+      ctx.spawnNpc(this.createTornado(ctx, respawn));
     }
   }
 
@@ -938,8 +976,8 @@ export class VerzikEncounter implements Encounter {
   private startYellows(boss: NpcActor, ctx: EncounterContext): void {
     const player = ctx.world.getPlayer();
     if (!player) return;
-    // All 40 observed pool placements are at least two tiles from the footprint and the
-    // nearest player at windup. The solo model draws from that part of the floor.
+    // All 40 A–P pool placements are at least two tiles from the footprint and the nearest player
+    // at windup, though Blert.io has a few closer ones. The solo model draws from that part of the floor.
     const { minX, maxX, minY, maxY } = getArenaBounds() ?? VERZIK_ROOM;
     const candidates: Coordinate[] = [];
     for (let x = minX; x <= maxX; x++) {
@@ -1084,7 +1122,7 @@ export class VerzikEncounter implements Encounter {
         spotAnimId: VERZIK_PHASE_THREE_SPOTS.web,
         sourcePosition,
         target: { kind: 'tile' as const, position: tile },
-        startDelayCycles: Math.floor(roll() * 11),
+        startDelayCycles: webLaunchDelay(ctx.tick, shot),
         endDelayCycles: 30 * flightTicks,
         startHeight: 350,
         endHeight: 0,
