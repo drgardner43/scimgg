@@ -148,11 +148,17 @@ describe('Verzik server audio', () => {
     expect(hear([{ ...event, targetId: 'verzik-phase-three' }], tile)).toEqual([]);
   });
 
-  it('plays a quieter spawn sound from the solo Matomenos tile during the red summon', () => {
+  it('plays the spawn sound from the solo Matomenos tile during the red summon, as loud as a purple landing’s', () => {
     const { redSpawn } = VERZIK_AUDIO_CAPTURE;
     const event = visual(redSpawn.tick, 'reds');
     expect(hear([event], redSpawn.position)).toEqual([expected(redSpawn.sound)]);
-    expect(playback([event], redSpawn.position)[0]?.[1].volume).toBe(0.5);
+    // The area-sound packet carries no volume (id, loops, delay, range, coord), so the summon's 684
+    // gets the gain the purple landing's 684 gets on its own tile.
+    const purple = playback([impact(redSpawn.tick, 'purple', redSpawn.position)], redSpawn.position).find(
+      ([id]) => id === redSpawn.sound[0],
+    );
+    expect(purple).toBeDefined();
+    expect(playback([event], redSpawn.position)[0]?.[1].volume).toBe(purple?.[1].volume);
     expect(hear([event], [redSpawn.position[0] + redSpawn.sound[2] + 1, redSpawn.position[1]])).toEqual([]);
   });
 

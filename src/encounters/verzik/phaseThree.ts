@@ -27,7 +27,21 @@ const PHASE_THREE_STATS: NpcFormulaStats = {
   poisonResistance: 100,
 };
 
-export function createPhaseThreeBoss(enraged: boolean, spawnTick = 0): NpcActor {
+/** How an active Phase 3 form opens: from the transition or a P3 start, at Webs, or at Enrage. */
+export type PhaseThreeOpening = 'phase-three' | 'webs' | 'enrage';
+
+/**
+ * Ticks from the active form's spawn to her first turn. +6 is the captured Phase 3 opening (all ten
+ * captures) and +5 the Enrage opening, five ticks after its tornado appears. +1 for Webs is a
+ * practice policy, not an OSRS rule: that turn starts her walk to the web anchor.
+ */
+export function phaseThreeOpeningDelay(opening: PhaseThreeOpening): number {
+  if (opening === 'webs') return 1;
+  return opening === 'enrage' ? ENRAGE_INTERVAL : 6;
+}
+
+export function createPhaseThreeBoss(opening: PhaseThreeOpening, spawnTick = 0): NpcActor {
+  const enraged = opening === 'enrage';
   const boss = createVerzikNpc({
     id: VERZIK_PHASE_THREE_ID,
     npcTypeId: VERZIK_PHASE_THREE_NPC_ID,
@@ -51,8 +65,7 @@ export function createPhaseThreeBoss(enraged: boolean, spawnTick = 0): NpcActor 
       attackRange: 1,
       attackStyle: 'melee',
       targetId: 'player',
-      // All ten captures open at +6. Enrage opens five ticks after its tornado appears.
-      nextActionTick: spawnTick + (enraged ? ENRAGE_INTERVAL : 6),
+      nextActionTick: spawnTick + phaseThreeOpeningDelay(opening),
       animations: { ...boss.combat.animations, death: VERZIK_PHASE_THREE_SEQS.death },
     },
   };

@@ -1371,7 +1371,7 @@ const SCENARIOS: readonly Scenario[] = [
     script: { 4: { walk: [32, 26] }, 13: { walk: [37, 27] }, 14: { walk: [37, 27] } },
     verify: ({ states, events, hits }) => {
       expect(states[7].playerPosition).toEqual([32, 26]);
-      // From verzik=14 a center stomp goes south (from verzik=8 to 13 it followed her facing, east here).
+      // A center stomp goes south, whatever her facing (east here).
       expect(events[8]).toContainEqual(
         expect.objectContaining({ type: 'player_forced_move', from: [32, 26], to: [32, 21], sequenceId: 1157 }),
       );
@@ -1479,14 +1479,13 @@ const SCENARIOS: readonly Scenario[] = [
     },
     verify: ({ states, events }) => {
       expect(states[2].npcs).toEqual([expect.objectContaining({ npcTypeId: 8372, hp: 918 })]);
-      expect(states[4].npcs).toEqual([expect.objectContaining({ npcTypeId: 8372, untargetable: true })]);
-      expect(states[6].npcs).toEqual([expect.objectContaining({ npcTypeId: 8373, untargetable: true })]);
-      expect(states[10].npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625 })]);
+      // The P3 jump replaces the fight at once, without P2's exit or the transition.
+      expect(states[4].npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625, spawnTick: 4 })]);
       const bossCues = events
         .flat()
         .filter(isEncounterVisualEvent)
         .filter((event) => event.animations.some(({ actorId }) => actorId === VERZIK_PHASE_THREE_ID));
-      expect(bossCues.map(({ tick }) => tick)).toEqual([16]);
+      expect(bossCues.map(({ tick }) => tick)).toEqual([10, 17]);
     },
   },
   {
@@ -1507,8 +1506,10 @@ const SCENARIOS: readonly Scenario[] = [
     },
     verify: ({ states }) => {
       expect(states[0].npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625 })]);
-      expect(states[4].npcs).toEqual([expect.objectContaining({ npcTypeId: 8372, untargetable: true })]);
-      expect(states[10].npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625, maxHp: 2625 })]);
+      expect(states[4].npcs).toEqual([
+        expect.objectContaining({ npcTypeId: 8374, hp: 2625, maxHp: 2625, spawnTick: 4 }),
+      ]);
+      expect(states[10].npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, spawnTick: 4 })]);
     },
   },
   {
@@ -1525,14 +1526,14 @@ const SCENARIOS: readonly Scenario[] = [
     },
     verify: ({ states, events }) => {
       expect(states[0].npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625, position: [29, 23] })]);
-      expect(states[7].npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, position: [29, 21] })]);
+      expect(states[2].npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, position: [29, 21] })]);
       const cues = events.flat().filter(isEncounterVisualEvent);
       const bossClips = cues.flatMap(({ tick, animations }) =>
         animations.filter(({ actorId }) => actorId === VERZIK_PHASE_THREE_ID).map(({ clipId }) => ({ tick, clipId })),
       );
-      expect(bossClips[0]).toEqual({ tick: 8, clipId: 'web' });
+      expect(bossClips[0]).toEqual({ tick: 3, clipId: 'web' });
       const volleys = cues.filter(({ projectiles }) => projectiles.some(({ spotAnimId }) => spotAnimId === 1601));
-      expect(volleys.map(({ tick }) => tick)).toEqual([12, 13, 14, 15, 16]);
+      expect(volleys.map(({ tick }) => tick)).toEqual([7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
     },
   },
 ];

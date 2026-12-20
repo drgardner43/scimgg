@@ -13,4 +13,11 @@ export interface VerzikPublicState {
   readonly cueCutBeforeTick?: number;
 }
 
-export type VerzikVisuals = Record<string, never>;
+export interface VerzikVisuals {
+  /**
+   * A direct Phase 3 start's opening attack tick, published only while the opener is visible: after
+   * the active form's spawn tick and before that tick, with no attack yet, not enraged and the fight
+   * active. Absent otherwise, including Phase 2 starts, Webs, Enrage and natural progression.
+   */
+  readonly openingAttackTick?: number;
+}

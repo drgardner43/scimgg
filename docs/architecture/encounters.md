@@ -392,6 +392,11 @@ Raw HP edits synchronize phase state without spawning actors. Named phase preset
 actors, removing dead and living remnants. An adjudicated defeat cannot be revived by HP edit or
 spawn command (reset instead); reviving before the defeat is adjudicated is supported.
 
+Named practice entries skip the transitions before them, keep the playable preparation that is useful
+to practise, and then run the real cadence. The encounter owns the schedule each entry opens on, and
+a fresh start and its matching jump share it (Verzik's `phaseThreeOpeningDelay`: the captured +6 for
+P3, +5 for Enrage, +1 for Webs). There is no universal delay and no engine scheduler for this.
+
 ## Adding an encounter
 
 1. Add kind, variants, slug and availability to the catalog.

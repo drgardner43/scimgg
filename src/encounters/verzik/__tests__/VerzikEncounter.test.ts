@@ -181,6 +181,24 @@ function cue(engine: SimulationEngine) {
   return engine.getLastTickEvents().filter(isEncounterVisualEvent);
 }
 
+/** The opening attack tick the snapshot publishes for the P3 opener cue, if any. */
+function openingAttackTick(engine: SimulationEngine): number | undefined {
+  const snapshot = engine.getState().encounter;
+  return snapshot?.kind === 'verzik' ? snapshot.visuals.openingAttackTick : undefined;
+}
+
+/** The first tick from `from` on which Verzik's Phase 3 form starts a clip, and the clip. */
+function firstBossClip(engine: SimulationEngine, from: number, last = from + 20) {
+  for (let tick = from; tick <= last; tick++) {
+    advance(engine, tick);
+    const clip = cue(engine)
+      .flatMap(({ animations }) => animations)
+      .find(({ actorId }) => actorId === BOSS);
+    if (clip) return { tick, clipId: clip.clipId };
+  }
+  return expect.fail('Expected a Verzik cue');
+}
+
 function approachWebSpin(engine: SimulationEngine): number {
   for (let tick = 1; tick <= 100; tick++) {
     advance(engine, tick);
@@ -572,7 +590,7 @@ describe('Verzik mistake tracker', () => {
       for (let tick = 1; tick <= 4; tick++) step(tick);
       expect(said(engine)).toEqual([MESSAGES.bounce]);
       expect(showing()).toBe(true);
-      // Neither an unknown phase nor a P3 jump during the transition replaces the fight.
+      // An unknown phase does not replace the fight.
       expect(
         engine.executeEncounterCommand({ encounter: 'verzik', type: 'jump-to-phase', phase: 'phase-four' } as never),
       ).toBe(false);
@@ -723,6 +741,66 @@ describe('Verzik Phase 3', () => {
     ]);
     engine.setMechanicsConfig({ [VERZIK_START_KEY]: 'phase-three' });
     expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625 })]);
+  });
+
+  describe('the P3 opening attack cue', () => {
+    const series = (engine: SimulationEngine, from: number, to: number) => {
+      const ticks: (number | undefined)[] = [];
+      for (let tick = from; tick <= to; tick++) {
+        advance(engine, tick);
+        ticks.push(openingAttackTick(engine));
+      }
+      return ticks;
+    };
+    const visible = (attack: number) => [undefined, attack, attack, attack, attack, attack, undefined];
+
+    it('shows the +6 opener from +1 through +5 on a fresh P3 start', () => {
+      const engine = setup({ tile: [32, 20], mechanics: { infiniteHealth: true } });
+      // Nothing during the countdown hold on tick 0.
+      expect(openingAttackTick(engine)).toBeUndefined();
+      expect(series(engine, 1, 7)).toEqual([6, 6, 6, 6, 6, undefined, undefined]);
+      expect(firstBossClip(engine, 8, 8 + 10).tick).toBeGreaterThan(6);
+    });
+
+    it('restarts on a P3 jump and stays away for Webs and Enrage', () => {
+      const engine = setup({ tile: [32, 20], mechanics: { infiniteHealth: true } });
+      advance(engine, 2);
+      const jump = (phase: 'phase-three' | 'webs' | 'enrage') =>
+        engine.queueEncounterCommand({ encounter: 'verzik', type: 'jump-to-phase', phase });
+      jump('phase-three');
+      expect(series(engine, 3, 9)).toEqual(visible(9));
+      jump('webs');
+      expect(series(engine, 10, 12)).toEqual([undefined, undefined, undefined]);
+      jump('enrage');
+      expect(series(engine, 13, 16)).toEqual([undefined, undefined, undefined, undefined]);
+      jump('phase-three');
+      expect(series(engine, 17, 23)).toEqual(visible(23));
+    });
+
+    it('follows setup edits', () => {
+      const engine = setup({ start: 'enrage', tile: [32, 20] });
+      engine.setMechanicsConfig({ [VERZIK_START_KEY]: 'webs' });
+      expect(openingAttackTick(engine)).toBeUndefined();
+      engine.setMechanicsConfig({ [VERZIK_START_KEY]: 'phase-three' });
+      expect(series(engine, 1, 2)).toEqual([6, 6]);
+    });
+
+    it('goes with her death and with an early enrage', () => {
+      const dead = setup({ tile: [32, 20], mechanics: { infiniteHealth: true } });
+      advance(dead, 2);
+      queuePlayerHit(dead, dead['worldState'].getNpc(BOSS)!, 3);
+      expect(series(dead, 2, 4)).toEqual([6, undefined, undefined]);
+
+      const enraged = setup({ tile: [32, 20], mechanics: { infiniteHealth: true } });
+      advance(enraged, 2);
+      enraged.setBossHp(525);
+      expect(series(enraged, 3, 4)).toEqual([undefined, undefined]);
+    });
+
+    it('never shows after a natural Phase 2 kill or on a Phase 2 start', () => {
+      const engine = setup({ start: 'phase-two-entry', tile: [35, 26], mechanics: { infiniteHealth: true } });
+      expect(series(engine, 1, 16).every((tick) => tick === undefined)).toBe(true);
+    });
   });
 
   it('opens Enrage with the same NPC positions when rebuilt at a prepared start tile', () => {
@@ -2749,41 +2827,71 @@ describe('Verzik Phase 2 combat', () => {
     { start: 'phase-two-entry', initialHp: undefined },
     { start: 'phase-two-combat', initialHp: 918 },
     { start: 'phase-three', initialHp: 640 },
-  ])('plays the transition to full-health P3 from $start', ({ start, initialHp }) => {
+  ])('replaces $start with an active full-health P3 at once', ({ start, initialHp }) => {
     const engine = setup({ start, tile: [35, 26] });
     advance(engine, 6);
     if (initialHp !== undefined) engine.applyAction({ type: 'setBossHp', hp: initialHp });
     const jump = { encounter: 'verzik', type: 'jump-to-phase', phase: 'phase-three' } as const;
     expect(engine.queueEncounterCommand(jump)).toBe(true);
+    const said: string[] = [];
+    const clips: string[] = [];
+    const record = () => {
+      for (const event of engine.getLastTickEvents()) {
+        if (event.type === 'overhead_text' && event.overheadText) said.push(String(event.overheadText));
+      }
+      clips.push(...cue(engine).flatMap(({ animations }) => animations.map(({ clipId }) => clipId)));
+    };
     advance(engine, 7);
-    expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8372, untargetable: true })]);
-    expect(cue(engine)[0]?.animations).toEqual([
-      expect.objectContaining({ actorId: VERZIK_ACTOR_ID, clipId: 'phase-two-exit' }),
+    record();
+    expect(engine.getState().npcs).toEqual([
+      expect.objectContaining({ npcTypeId: 8374, hp: 2625, maxHp: 2625, spawnTick: 7 }),
     ]);
-    // Clicking the shortcut again during the transition leaves the original clock running.
-    expect(engine.queueEncounterCommand(jump)).toBe(true);
-    advance(engine, 8);
-    expect(cue(engine)).toEqual([]);
-    advance(engine, 9);
-    expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8373, untargetable: true })]);
-    advance(engine, 12);
-    expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8373 })]);
-    advance(engine, 13);
-    expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625, maxHp: 2625 })]);
-    expect(engine.getLastTickEvents()).toContainEqual(
-      expect.objectContaining({
-        type: 'overhead_text',
-        anchor: { kind: 'actor', actorId: BOSS },
-        overheadText: 'Behold my true nature!',
-      }),
-    );
-    advance(engine, 18);
-    expect(cue(engine)).toEqual([]);
-    advance(engine, 19);
-    expect(cue(engine)[0]?.animations[0].actorId).toBe(BOSS);
+    expect(isNpcTargetable(engine['worldState'].getNpc(BOSS)!, 7)).toBe(true);
+    for (let tick = 8; tick <= 12; tick++) {
+      advance(engine, tick);
+      record();
+      expect(engine.getState().npcs.map(({ npcTypeId }) => npcTypeId)).toEqual([8374]);
+    }
+    expect(clips).toEqual([]);
+    expect(said).not.toContain('Behold my true nature!');
+    expect(firstBossClip(engine, 13).tick).toBe(13);
   });
 
-  it('clears the Enrage tornado, transitions to full-health P3, then starts a fresh P2', () => {
+  it('restarts the P3 opener on a repeated P3 jump', () => {
+    const engine = setup({ start: 'phase-three', tile: [32, 20], mechanics: { infiniteHealth: true } });
+    const jump = { encounter: 'verzik', type: 'jump-to-phase', phase: 'phase-three' } as const;
+    advance(engine, 3);
+    engine.queueEncounterCommand(jump);
+    advance(engine, 4);
+    advance(engine, 6);
+    engine.queueEncounterCommand(jump);
+    advance(engine, 7);
+    expect(engine['worldState'].getNpc(BOSS)).toMatchObject({ spawnTick: 7, vitals: { hp: 2625 } });
+    expect(firstBossClip(engine, 8).tick).toBe(13);
+  });
+
+  it('replaces a pending natural morph with an active P3 on a P3 jump', () => {
+    const engine = setup({ start: 'phase-two-combat', tile: [35, 26], mechanics: { infiniteHealth: true } });
+    advance(engine, 2);
+    engine.setBossHp(0);
+    advance(engine, 4);
+    expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8373, untargetable: true })]);
+    engine.queueEncounterCommand({ encounter: 'verzik', type: 'jump-to-phase', phase: 'phase-three' });
+    advance(engine, 5);
+    expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625, spawnTick: 5 })]);
+    const said: string[] = [];
+    for (let tick = 6; tick <= 10; tick++) {
+      advance(engine, tick);
+      for (const event of engine.getLastTickEvents()) {
+        if (event.type === 'overhead_text' && event.overheadText) said.push(String(event.overheadText));
+      }
+      expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, spawnTick: 5 })]);
+    }
+    expect(said).toEqual([]);
+    expect(firstBossClip(engine, 11).tick).toBe(11);
+  });
+
+  it('clears the Enrage tornado on a P3 jump, then starts a fresh P2', () => {
     const engine = setup({ start: 'phase-two-combat', tile: [35, 26] });
     advance(engine, 6);
     expect(engine.queueEncounterCommand({ encounter: 'verzik', type: 'jump-to-phase', phase: 'enrage' })).toBe(true);
@@ -2796,7 +2904,7 @@ describe('Verzik Phase 2 combat', () => {
       true,
     );
     advance(engine, 8);
-    expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8372, untargetable: true })]);
+    expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625 })]);
     advance(engine, 14);
     expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625 })]);
     expect(
@@ -2847,26 +2955,17 @@ describe('Verzik Phase 2 combat', () => {
       }
       return ticks;
     };
-    // Her first boss cue is the spin: no basic attack comes before it.
-    const firstBossCue = (engine: SimulationEngine, from: number) => {
-      for (let tick = from; tick <= from + 20; tick++) {
-        advance(engine, tick);
-        const clip = cue(engine)
-          .flatMap(({ animations }) => animations)
-          .find(({ actorId }) => actorId === BOSS);
-        if (clip) return { tick, clipId: clip.clipId };
-      }
-      return expect.fail('Expected a Verzik cue');
-    };
     const expectWebOpening = (engine: SimulationEngine, spawn: number) => {
       const boss = engine['worldState'].getNpc(BOSS)!;
       expect(boss).toMatchObject({ npcTypeId: 8374, position: [29, 23], vitals: { hp: 2625 } });
       expect(boss.combat.attackSpeed).not.toBe(5);
-      // Her first turn, at +6, starts the web walk: two steps south to the anchor, then the spin.
-      const spin = firstBossCue(engine, spawn + 1);
-      expect(spin).toEqual({ tick: spawn + 8, clipId: 'web' });
+      // Practice policy: the walk starts on the next tick, steps at +1 and +2, and the spin follows at
+      // +3. Her first boss cue is the spin: no basic attack comes before it.
+      const spin = firstBossClip(engine, spawn + 1);
+      expect(spin).toEqual({ tick: spawn + 3, clipId: 'web' });
       expect(boss.position).toEqual([29, 21]);
-      expect(boss.history.get(spawn + 6)).toEqual([29, 22]);
+      expect(boss.history.get(spawn + 1)).toEqual([29, 22]);
+      expect(boss.history.get(spawn + 2)).toEqual([29, 21]);
       // A first spin facing south, the way she walked: no far-side opener, near-player volleys from +4.
       expect(boss.facing).toBe(0);
       expect(webShotTicks(engine, spin.tick + 1, spin.tick + 6)).toEqual([spin.tick + 4, spin.tick + 5, spin.tick + 6]);
@@ -2886,6 +2985,37 @@ describe('Verzik Phase 2 combat', () => {
       advance(engine, 11);
       expect(engine.getState().npcs.map(({ npcTypeId }) => npcTypeId)).toEqual([8374]);
       expectWebOpening(engine, 11);
+    });
+
+    it('drops attacks on the walk and pushes a player out of the future footprint after a jump', () => {
+      // The anchor footprint's centre tile, under her as she spawns: the spin pushes the player out of
+      // the south edge.
+      const inside: Coordinate = [32, 24];
+      const engine = setup({ start: 'phase-three', tile: inside, mechanics: { infiniteHealth: true } });
+      engine.setEquipment({ weapon: 4151 }); // Abyssal whip.
+      const playerAttacked = () =>
+        engine.getLastTickEvents().some((event) => isCoreEvent(event, 'attack_started') && event.sourceId === 'player');
+      engine.queueEncounterCommand({ encounter: 'verzik', type: 'jump-to-phase', phase: 'webs' });
+      advance(engine, 1, inside);
+      const boss = engine['worldState'].getNpc(BOSS)!;
+      expect(boss.spawnTick).toBe(1);
+      for (const tick of [2, 3]) {
+        engine.applyAction({ type: 'attackTarget', targetId: BOSS });
+        advance(engine, tick, inside);
+        expect(playerAttacked()).toBe(false);
+        expect(engine.getAttackTarget()).toBeNull();
+      }
+      expect(boss.position).toEqual([29, 21]);
+      advance(engine, 4);
+      expect(cue(engine)[0]?.animations[0].clipId).toBe('web');
+      expect(engine.getLastTickEvents().find((event) => isCoreEvent(event, 'player_forced_move'))).toMatchObject({
+        from: inside,
+        to: [32, 20],
+      });
+      // Out of the footprint and the walk over, a fresh click attacks.
+      engine.applyAction({ type: 'attackTarget', targetId: BOSS });
+      advance(engine, 5);
+      expect(playerAttacked()).toBe(true);
     });
   });
 
@@ -3540,15 +3670,22 @@ describe('Verzik Phase 2 combat', () => {
     expect(cue(engine)[0]?.projectiles[0].spotAnimId).toBe(1585);
     engine['worldState'].getPlayer()!.specialAttack.energy = 40;
     engine.setBossHp(0);
-    advance(engine, 21);
+    // The natural transition carries no opening-attack cue at any point.
+    const advanceWithoutCue = (last: number) => {
+      while (engine.currentTick < last) {
+        advance(engine, engine.currentTick + 1);
+        expect(openingAttackTick(engine), `tick ${engine.currentTick}`).toBeUndefined();
+      }
+    };
+    advanceWithoutCue(21);
     expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8373, untargetable: true })]);
     const restoreTick = 19 + trace.restore - trace.defeat;
-    advance(engine, restoreTick - 1);
+    advanceWithoutCue(restoreTick - 1);
     engine.prayerState.points = trace.before;
     engine.queueItemAction(0);
-    advance(engine, restoreTick);
+    advanceWithoutCue(restoreTick);
     expect(engine.prayerState.points).toBe(trace.after);
-    advance(engine, 25);
+    advanceWithoutCue(25);
     expect(engine.getState().npcs).toEqual([expect.objectContaining({ npcTypeId: 8374, hp: 2625 })]);
     expect(engine.getLastTickEvents()).toContainEqual(
       expect.objectContaining({
@@ -3558,9 +3695,9 @@ describe('Verzik Phase 2 combat', () => {
       }),
     );
     expect(engine.getState().specialAttack.energy).toBe(40);
-    advance(engine, 30);
+    advanceWithoutCue(30);
     expect(cue(engine)).toEqual([]);
-    advance(engine, 31);
+    advanceWithoutCue(31);
     expect(cue(engine)[0]?.animations[0].actorId).toBe(BOSS);
   });
 

@@ -171,7 +171,8 @@ G:t422 and M:t299 lose the late magic cue at death. K:t291 loses the late range 
 and none of the 26 later cues from interrupted spins play. The tornado's moving ambience
 uses sequence 8100, and contact adds 860. All 15 completed kills emit 4008. The recordings
 have 4012 flaps on the death form and no 3948 cry. The reason the cache's first cry is absent
-from the captures remains unresolved. The Phase 1 samples begin during the throne departure.
+from the captures remains unresolved. The sim suppresses 3948 on the death form to match the
+recordings; the cause is unknown. The Phase 1 samples begin during the throne departure.
 
 Player attacks also play unpositioned hit sounds on Verzik and the Nylocas. Counting the first
 combat hitsplat on each target per tick and each additional block exactly reproduces 752
@@ -270,12 +271,9 @@ attack on the Phase 3 morph open.
 In A–P, Verzik speaks overhead one tick into the throne departure on NPC 8371, and again
 on the tick the active Phase 3 form 8374 spawns. The Phase 2 setup also displays the opening
 line above 8371 on the opening frame. The initial load uses the configured countdown.
-On a restart, the throne departure itself serves as the Phase 2 lead-in. The Phase 3 jump plays its transition and dialogue.
-The Webs practice start, and the matching jump, open a full-health Phase 3 at (29,23) with webs
-as the next special and her first turn at +6 due, so that turn starts the walk to the anchor. She
-takes two steps south and spins at +8 under the first-spin rules: the walk faces south, so there
-is no far-side opener and the near-player volleys start at spin +4. It is a practice shortcut;
-real runs reach the first spin after 69 ticks of basics and the Nylocas special.
+On a restart, the throne departure itself serves as the Phase 2 lead-in. The practice starts and
+jumps that skip this progression are simulator checkpoints, described under
+[Simulator checkpoints](#simulator-checkpoints).
 
 The 5×5 transition form starts at southwest tile (30,35), with its center on the throne. It
 uses pose `8112` throughout the flight due south. Its southwest Y from +0 through +12 is 35, 34, 33,
@@ -1650,8 +1648,15 @@ remain unresolved at the resolution of the public export. [Blert HP table, MIT, 
 ## Simulator checkpoints
 
 A direct `/verzik` link without a phase opens on **P2**, regardless of the previously saved start.
-Links can select `?phase=phase-three` or `?phase=enrage` explicitly. **P3** opens on solo Normal
-Mode Phase 3 at 2,625 HP. **Enrage** opens at 525 HP with its tornado on a fixed tile, (32,23),
+Links can select `?phase=phase-three`, `?phase=webs` or `?phase=enrage` explicitly. **P3** opens on
+solo Normal Mode Phase 3 at 2,625 HP with the captured opener: her first attack six ticks after the
+active form spawns. From +1 to +5 a line at the top of the view reads "Verzik attacks in N ticks"
+from the engine's committed tick; it never shows on a Phase 2 start, after the natural transition,
+or for Webs and Enrage. **Webs** opens the same full-health Phase 3 at (29,23) with webs as the next
+special, due on the next tick: a practice policy, not an OSRS rule, since real runs reach the first
+spin after 69 ticks of basics and the Nylocas special. She steps south at +1, reaches the anchor at
++2 and spins at +3 under the first-spin rules; the walk faces south, so there is no far-side opener
+and the first near-player volley is at +7. **Enrage** opens at 525 HP with its tornado on a fixed tile, (32,23),
 three tiles north of the Phase 3 player tile, and the first basic at +5. The fixed tile keeps the
 opening independent of collision, which the run's opening actors are built before. An in-fight jump
 to Enrage samples the tornado relative to the player's current tile. **P2** opens with the throne departure
@@ -1664,11 +1669,13 @@ registers it after Verzik, and is removed at max(+40, last step + 3) + 2, so at 
 earliest; the Blert set also shows +41 transfers ([Red absorption](#lightning-and-nylocas)). The
 model caps solo lightning at 14. [Jagex update](https://secure.runescape.com/m=news/minigame-tweaks-skilling-adjustments--more?oldschool=1) · [Solo Normal Mode example](https://www.youtube.com/watch?v=hVds9i_o46g)
 
-Practice has in-fight jumps to P2 at 2,625 HP, Reds at 918 HP, and Enrage at 525 HP.
-The P3 jump plays the Phase 2 exit for two ticks and the transition for four ticks, then
-spawns Phase 3 at 2,625 HP. Its first attack is six ticks after that spawn.
-The jumps replace the encounter's actors and attack schedule while keeping the player's gear,
-remaining supplies, stats, position and special energy. Movement binds from bounces and webs
+Practice has in-fight jumps to P2 at 2,625 HP, Reds at 918 HP, P3 and Webs at 2,625 HP, and
+Enrage at 525 HP. Each jump replaces the fight at once on the tick the command runs. The P3 jump
+skips the Phase 2 exit, the transition form and the "Behold my true nature!" taunt: the active form
+appears at once, targetable, with the same visible +6 opener as a P3 start, and a P3 jump during a
+natural transition replaces that transition. The Webs jump opens as the Webs start does, and the
+Enrage jump is unchanged. The jumps replace the encounter's actors and attack schedule while
+keeping the player's gear, remaining supplies, stats, position and special energy. Movement binds from bounces and webs
 clear for the tick after the jump, and a boss killed with the health control just before
 the jump does not defeat the boss that replaces it. P2 jumps straight to the flying form.
 Reds begins with the normal Matomenos summon on the following boss turn.

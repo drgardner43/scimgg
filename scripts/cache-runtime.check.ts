@@ -1599,15 +1599,18 @@ async function runVerzik(): Promise<void> {
         engine.setBossHp(640);
         engine.queueEncounterCommand({ encounter: 'verzik', type: 'jump-to-phase', phase: 'phase-three' });
         play(session, 1);
-        scenario.require(plays(VERZIK_PHASE_TWO_SEQS.death), 'the shortcut draws Verzik’s Phase 2 exit animation');
-        play(session, 2);
-        scenario.require(plays(VERZIK_PHASE_TWO_SEQS.transition), 'the shortcut draws Verzik’s transition animation');
-        play(session, 4);
         const boss = livingBoss(engine);
         scenario.require(
           boss?.npcTypeId === VERZIK_PHASE_THREE_NPC_ID && boss.vitals.hp === boss.vitals.maxHp,
-          'the shortcut spawns Phase 3 at full HP after six ticks',
+          'the shortcut replaces the fight with Phase 3 at full HP at once',
         );
+        // The shortcut skips Phase 2's exit and the transition form.
+        let replayedTransition = false;
+        for (let tick = 0; tick < 6; tick++) {
+          replayedTransition ||= plays(VERZIK_PHASE_TWO_SEQS.death) || plays(VERZIK_PHASE_TWO_SEQS.transition);
+          play(session, 1);
+        }
+        scenario.require(!replayedTransition, 'the shortcut draws no Phase 2 exit or transition animation');
       } finally {
         scene.dispose?.();
       }

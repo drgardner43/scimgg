@@ -71,7 +71,6 @@ export const VERZIK_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
         urnbomb: VERZIK_URNBOMB_SEQ_ID,
         bounce: VERZIK_PHASE_TWO_SEQS.bounce,
         reds: VERZIK_PHASE_TWO_SEQS.reds,
-        'phase-two-exit': VERZIK_PHASE_TWO_SEQS.death,
       },
       deathSeqId: VERZIK_PHASE_TWO_SEQS.death,
       deathDurationMs: 1200,

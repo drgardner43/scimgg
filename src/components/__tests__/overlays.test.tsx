@@ -304,8 +304,8 @@ describe('BossHealthBarOverlay', () => {
     expect(container.querySelector('.boss-hp__name')?.textContent).toBe('Zuk');
   });
 
-  it('does not show the stand-in that reuses a target id after a practice jump replaces the fight', () => {
-    // Verzik's direct P2 -> P3 jump draws P2's exit clip on an untargetable 1-HP actor under P2's id.
+  it('shows the full-health P3 at once after a practice jump replaces a targeted P2', () => {
+    // Verzik's P3 jump replaces the fight directly: no P2 stand-in under the old target id.
     const engine = new SimulationEngine({
       encounter: new VerzikEncounter(),
       enableIntro: false,
@@ -315,11 +315,19 @@ describe('BossHealthBarOverlay', () => {
     engine.advanceTick(engine.getState().playerPosition);
     const before = renderBossHealthBar(engine.getState());
     expect(before.container.querySelector('.boss-hp__values')?.textContent).toBe('2625/2625');
+    before.unmount();
     engine.queueEncounterCommand({ encounter: 'verzik', type: 'jump-to-phase', phase: 'phase-three' });
     engine.advanceTick(engine.getState().playerPosition);
     const state = engine.getState();
-    expect(state.npcs).toContainEqual(expect.objectContaining({ id: VERZIK_ACTOR_ID, hp: 1 }));
-    expect(renderBossHealthBar(state).container.firstChild).toBeNull();
+    expect(state.npcs.map(({ npcTypeId, hp }) => [npcTypeId, hp])).toEqual([[8374, 2625]]);
+    expect(renderBossHealthBar(state).container.querySelector('.boss-hp__values')?.textContent).toBe('2625/2625');
+  });
+
+  it('shows no bar for a non-boss stand-in once the remembered target is cleared', () => {
+    const state = makeSimulationState([
+      makeNpc({ id: 'stand-in', archetypeId: 'verzik_vitur', role: 'npc', hp: 1, maxHp: 1 }),
+    ]);
+    expect(renderBossHealthBar({ ...state, lastAttackTarget: null }).container.firstChild).toBeNull();
   });
 
   it('shows values and percentage for the selected target', () => {

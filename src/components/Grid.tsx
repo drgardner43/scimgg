@@ -1950,6 +1950,9 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
   // The minimap with its orbs (or the Compact Orbs block), where it is now, in window pixels: the
   // boss bar's default keeps clear of it. Set only on a change.
   const [minimapInWindow, setMinimapInWindow] = useState<Rect | null>(null);
+  // The boss HP bar where it is now on screen, in window pixels, null while it is not drawn (turned
+  // off, or no boss): the encounter interface's content keeps clear of it. Set only on a change.
+  const [bossBarInWindow, setBossBarInWindow] = useState<Rect | null>(null);
   // The frame's place in the window, the minimap, the Chatbox infobox rows and the readouts on them,
   // measured when any may have moved (useLayoutMeasure: panel solves, the window, the frame's place
   // and these inputs), never on a tick.
@@ -1969,6 +1972,14 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     const box = minimap?.getBoundingClientRect();
     const next = box && box.width > 0 ? { x: box.left, y: box.top, width: box.width, height: box.height } : null;
     setMinimapInWindow((previous) => sameRect(previous, next));
+    // Its mounting, unmounting and moves are panel solves, which measure again.
+    const bossBar = container.querySelector('[data-tutorial="boss-health-bar-panel"]');
+    const bossBox = bossBar?.getBoundingClientRect();
+    const bossNext =
+      bossBox && bossBox.width > 0
+        ? { x: bossBox.left, y: bossBox.top, width: bossBox.width, height: bossBox.height }
+        : null;
+    setBossBarInWindow((previous) => sameRect(previous, bossNext));
     const strip = infoboxesAtChatbox ? container.querySelector('[data-tutorial="infobox-panel"]') : null;
     const stripBox = strip?.getBoundingClientRect();
     // Measured on screen, used in frame pixels: a transform on the frame (Stretch to Window, a
@@ -1979,7 +1990,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     const readouts = bottomLeftReadoutsRef.current;
     const readoutsHeight = readouts?.offsetHeight ?? 0;
     setBottomLeftReadoutsHeight((previous) => (previous === readoutsHeight ? previous : readoutsHeight));
-    return [container, minimap, strip, readouts];
+    return [container, minimap, strip, readouts, bossBar];
   }, [
     size.width,
     size.height,
@@ -2034,6 +2045,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
   // Where the encounter interface's interactive content may sit in that rectangle (the Strangle's
   // spores): the whole of it on desktop; in Mobile, where the native chrome is drawn over the
   // scene, the gameframe less that chrome, so a portrait phone's side panel never hides a spore.
+  // In both, less the boss HP bar while it is shown, wherever it is dragged and at its scale.
   const encounterInterfaceClearArea = useMemo(
     () =>
       interfaceClearArea(
@@ -2046,8 +2058,17 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
               minimapHidden: mobileMinimapHidden,
             }
           : null,
+        bossBarInWindow ? [windowToFrame(bossBarInWindow, framePlacement)] : [],
       ),
-    [visibleSceneRect, mobileFrame, mobileSide, mobilePanelModes.hotkeysCollapsed, mobileMinimapHidden],
+    [
+      visibleSceneRect,
+      mobileFrame,
+      mobileSide,
+      mobilePanelModes.hotkeysCollapsed,
+      mobileMinimapHidden,
+      bossBarInWindow,
+      framePlacement,
+    ],
   );
   // Reported in window pixels through the frame's measured placement, not measured again.
   useEffect(() => {

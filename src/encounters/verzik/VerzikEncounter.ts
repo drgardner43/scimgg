@@ -25,7 +25,7 @@ import type {
   EnvironmentalDamage,
   NpcMovementRequest,
 } from '../../core/encounters/types';
-import { emitEncounterVisual, encounterVisual } from '../../core/events/encounterVisual';
+import { emitEncounterVisual } from '../../core/events/encounterVisual';
 import { standardNpcCombatMove } from '../../core/npcCombatMovement';
 import { canNpcTakeStep } from '../../core/npcMovementCollision';
 import { findNpcTileRoute } from '../../core/npcRouteFinding';
@@ -57,7 +57,6 @@ import {
   VERZIK_DEATH_MORPH_AFTER_STEP_TICKS,
   VERZIK_DEATH_SOUND_EVENT,
   VERZIK_DEFENCE_DRAIN_MESSAGE,
-  VERZIK_FOOTPRINT,
   VERZIK_IMPACT_AUDIO_EVENT,
   VERZIK_MATOMENOS_NPC_ID,
   VERZIK_NPC_HIT_AUDIO_EVENT,
@@ -68,7 +67,6 @@ import {
   VERZIK_PHASE_THREE_POSITION,
   VERZIK_PHASE_THREE_SIZE,
   VERZIK_PHASE_THREE_SPOTS,
-  VERZIK_PHASE_TWO_NPC_ID,
   VERZIK_PLAYER_START,
   VERZIK_SOLO_NYLO_FALLBACK_SPAWN,
   VERZIK_SOLO_NYLO_SPAWN,
@@ -82,7 +80,15 @@ import {
 import { emitVerzikCue, emitVerzikDialogue, faceTile } from './cues';
 import { clearVerzikMistake, emitVerzikMistake } from './mistakes';
 import { createPhaseTwoBoss, PHASE_TWO_REDS_HP, PhaseTwoCombat, phaseTwoBossDefinition } from './PhaseTwoCombat';
-import { createPhaseThreeBoss, ENRAGE_HP, ENRAGE_INTERVAL, MELEE_PLAN, projectileBasic } from './phaseThree';
+import {
+  createPhaseThreeBoss,
+  ENRAGE_HP,
+  ENRAGE_INTERVAL,
+  MELEE_PLAN,
+  type PhaseThreeOpening,
+  phaseThreeOpeningDelay,
+  projectileBasic,
+} from './phaseThree';
 import {
   advancePhaseTwoOpening,
   createPhaseTwoOpening,
@@ -91,6 +97,7 @@ import {
   VERZIK_PHASE_TWO_PLAYER_START,
   VERZIK_THRONE_DEPARTURE,
 } from './phaseTwoOpening';
+import type { VerzikVisuals } from './snapshot';
 export const VERZIK_START_KEY = 'verzikStart';
 const YELLOW_IMMUNE_MESSAGE = 'Verzik Vitur is currently immune!';
 const ARANEA_MESSAGE = 'Your Aranea boots let you avoid the spider-based attack.';
@@ -265,6 +272,11 @@ export class VerzikEncounter implements Encounter {
     return this.start === 'phase-two-entry' || this.start === 'phase-two-combat';
   }
 
+  /** The active form's opening for this run's start; a P2 start reaches Phase 3 by natural progression. */
+  private get phaseThreeOpening(): PhaseThreeOpening {
+    return this.start === 'webs' || this.start === 'enrage' ? this.start : 'phase-three';
+  }
+
   getDefaultPlayerStart(mechanics: Readonly<Partial<MechanicsConfig>>): Coordinate {
     return [
       ...(readVerzikStart(mechanics[VERZIK_START_KEY]) === 'phase-two-entry'
@@ -298,7 +310,7 @@ export class VerzikEncounter implements Encounter {
   createNpcs(): NpcActor[] {
     if (this.start === 'phase-two-combat') return [createPhaseTwoBoss()];
     if (this.start === 'phase-two-entry') return createPhaseTwoOpening();
-    const boss = createPhaseThreeBoss(this.enraged);
+    const boss = createPhaseThreeBoss(this.phaseThreeOpening);
     if (!this.enraged) return [boss];
     return [boss, createTornadoNpc(ENRAGE_OPENING_TORNADO, 0)];
   }
@@ -353,22 +365,29 @@ export class VerzikEncounter implements Encounter {
     return 'Verzik';
   }
 
-  getSnapshot({ world }: EncounterSnapshotContext) {
+  getSnapshot({ world, tick }: EncounterSnapshotContext) {
     // The cut outlives the fight: a replay seek after the kill must still drop the replaced fight's cues.
     const cueCut = this.cueCutBeforeTick === null ? {} : { cueCutBeforeTick: this.cueCutBeforeTick };
     if (this.outcome.phase !== 'active') return { kind: this.kind, state: cueCut, visuals: {} } as const;
     const phaseTwo = world.getNpc(VERZIK_ACTOR_ID);
     const reds = this.phaseTwo.redsStarted || (phaseTwo !== null && phaseTwo.vitals.hp <= PHASE_TWO_REDS_HP);
     const stage = this.usesPhaseTwoCombat && !world.getNpc(VERZIK_PHASE_THREE_ID) ? (reds ? 2.5 : 2) : 3;
-    return { kind: this.kind, state: { stage, ...cueCut }, visuals: {} } as const;
+    return { kind: this.kind, state: { stage, ...cueCut }, visuals: this.openingVisuals(world, tick) } as const;
+  }
+
+  /** The direct P3 opener's attack tick while it is visible (`VerzikVisuals.openingAttackTick`). */
+  private openingVisuals(world: EncounterSnapshotContext['world'], tick: number): VerzikVisuals {
+    if (this.start !== 'phase-three' || this.enraged) return {};
+    const boss = world.getNpc(VERZIK_PHASE_THREE_ID);
+    if (!boss?.alive || boss.combat.lastAttackTick !== null) return {};
+    const { nextActionTick } = boss.combat;
+    return tick > (boss.spawnTick ?? 0) && tick < nextActionTick ? { openingAttackTick: nextActionTick } : {};
   }
 
   executeCommand(command: EncounterCommand, ctx: EncounterCommandContext) {
     if (command.encounter !== this.kind || command.type !== 'jump-to-phase' || this.outcome.phase !== 'active') return;
     if (!Object.hasOwn(VERZIK_PHASE_JUMPS, command.phase)) return;
-    if (command.phase === 'phase-three' && this.phaseTwoEndedAt !== null) return {};
 
-    const phaseTwoFacing = ctx.world.getNpc(VERZIK_ACTOR_ID)?.facing ?? 0;
     ctx.releasePlayerMovementBind?.();
     // The replacements reuse the old ids, so nothing aimed at the old fight carries over to them.
     ctx.resetPlayerHostileTargets?.();
@@ -380,36 +399,12 @@ export class VerzikEncounter implements Encounter {
     this.reset();
     // A queued command runs at the start of its tick, before any of the tick's cues.
     this.cueCutBeforeTick = ctx.tick;
-    if (command.phase === 'phase-three') {
-      // The shortcut can start without a P2 boss. Draw its exit clip with a visual actor
-      // and use the same transition clock as a real P2 defeat.
-      this.phaseTwoEndedAt = ctx.tick;
-      ctx.spawnNpc({
-        ...createVerzikNpc({
-          id: VERZIK_ACTOR_ID,
-          npcTypeId: VERZIK_PHASE_TWO_NPC_ID,
-          position: VERZIK_FOOTPRINT.position,
-          size: VERZIK_FOOTPRINT.size,
-          hp: 1,
-          tick: ctx.tick,
-        }),
-        facing: phaseTwoFacing,
-        untargetable: true,
-        blocksNpcMovement: false,
-      });
-      return {
-        gameEvents: [
-          clearVerzikMistake(),
-          encounterVisual({
-            animations: [{ actorId: VERZIK_ACTOR_ID, clipId: 'phase-two-exit', delayCycles: 0 }],
-            projectiles: [],
-            graphics: [],
-          }),
-        ],
-      };
-    }
+    // Every jump replaces the fight at once, P3 included: no transition, exit clip or taunt. A jump
+    // during a natural transition replaces it too (`reset` clears its clock).
     this.tornadoMovesAt = ctx.tick + 1;
-    const boss = this.usesPhaseTwoCombat ? createPhaseTwoBoss(ctx.tick) : createPhaseThreeBoss(this.enraged, ctx.tick);
+    const boss = this.usesPhaseTwoCombat
+      ? createPhaseTwoBoss(ctx.tick)
+      : createPhaseThreeBoss(this.phaseThreeOpening, ctx.tick);
     boss.vitals.hp = VERZIK_PHASE_JUMPS[command.phase].hp;
     if (command.phase === 'reds') {
       // The regular P2 turn takes the first red summon at the next opportunity.
@@ -600,7 +595,7 @@ export class VerzikEncounter implements Encounter {
     if (npc.id === VERZIK_THRONE_DEPARTURE.id) return moveThroneDeparture(npc, ctx.tick);
     if (npc.id === VERZIK_PHASE_THREE_ID) {
       this.updateEnrage(npc, ctx);
-      if (ctx.tick < (npc.spawnTick ?? 0) + (this.start === 'enrage' ? ENRAGE_INTERVAL : 6)) return [];
+      if (ctx.tick < (npc.spawnTick ?? 0) + phaseThreeOpeningDelay(this.phaseThreeOpening)) return [];
       if (
         this.webWalk === null &&
         ctx.tick >= npc.combat.nextActionTick &&
@@ -800,7 +795,7 @@ export class VerzikEncounter implements Encounter {
       });
     } else if (this.phaseTwoEndedAt !== null && ctx.tick === this.phaseTwoEndedAt + PHASE_THREE_TRANSITION_TICKS) {
       ctx.despawnNpc(VERZIK_TRANSITION_ID);
-      ctx.spawnNpc(createPhaseThreeBoss(false, ctx.tick));
+      ctx.spawnNpc(createPhaseThreeBoss('phase-three', ctx.tick));
       // A:t308 and B:t205 place the taunt on the active Phase 3 actor's spawn tick.
       emitVerzikDialogue(ctx.tickEvents, VERZIK_PHASE_THREE_ID, 'Behold my true nature!');
       this.phaseTwoEndedAt = null;

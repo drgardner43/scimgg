@@ -61,7 +61,7 @@ export const verzikAudioRules: SoundRules = {
       const windup = event.animations.find(({ actorId }) => actorId === VERZIK_ACTOR_ID);
       if (windup?.clipId === 'reds') {
         // A:t152 plays this area sound on the west add. Verzik's own sounds are on 8117.
-        return play(NYLOCAS_APPEAR, { position: VERZIK_MATOMENOS_SPAWN, range: 7, volume: 0.5 });
+        return play(NYLOCAS_APPEAR, { position: VERZIK_MATOMENOS_SPAWN, range: 7 });
       }
       if (windup?.clipId === 'bounce') {
         // A:t20 plays the floor sounds before the reaction. The roar and

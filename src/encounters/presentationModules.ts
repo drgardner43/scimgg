@@ -66,6 +66,7 @@ import { vardorvisNpcHighlights } from './vardorvis/axeTrueTiles';
 import { StrangleOverlay } from './vardorvis/StrangleOverlay';
 import { strangleBlocksGameView } from './vardorvis/strangleInterface';
 import { VERZIK_PHASE_THREE_NPC_ID, VERZIK_PHASE_THREE_SEQS } from './verzik/constants';
+import { VerzikOpeningCue } from './verzik/VerzikOpeningCue';
 
 /** Orbit camera the scene opens on. Omit to accept the default south-facing view. */
 export interface EncounterCameraConfig {
@@ -507,6 +508,8 @@ export const ENCOUNTER_PRESENTATION_MODULES: readonly EncounterPresentationModul
       camera: VERZIK_FIGHT_CAMERA,
     })),
     audioRules: verzikAudioRules,
+    // A direct P3 start's "Verzik attacks in N ticks"; the game view stays clickable under it.
+    interfaceOverlay: VerzikOpeningCue,
     presentation: {
       title: 'Verzik Vitur',
       tagline: 'Theatre of Blood · Normal Mode',
