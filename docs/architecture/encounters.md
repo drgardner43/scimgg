@@ -395,7 +395,11 @@ spawn command (reset instead); reviving before the defeat is adjudicated is supp
 Named practice entries skip the transitions before them, keep the playable preparation that is useful
 to practise, and then run the real cadence. The encounter owns the schedule each entry opens on, and
 a fresh start and its matching jump share it (Verzik's `phaseThreeOpeningDelay`: the captured +6 for
-P3, +5 for Enrage, +1 for Webs). There is no universal delay and no engine scheduler for this.
+P3, +5 for Enrage, +1 for Webs). There is no universal delay and no engine scheduler for this. A jump
+gets its lead-in from the fight-start countdown, as a fresh start does: an encounter module's
+`practiceJumpCountdown` names the commands that open a new fight, and the live wiring holds that
+fight on the jump's tick until GO, which runs the next tick. The hold is wall-clock only, so the
+recording and replay are the same as without it.
 
 ## Adding an encounter
 

@@ -17,6 +17,7 @@
  * manifest entries those tests demand, not a hand-walk of four registries.
  */
 import { z } from 'zod';
+import type { EncounterCommand } from '../core/encounters/commands';
 import type { EncounterDescriptor } from '../core/encounters/encounterFactory';
 import type { Encounter, EncounterControls, MechanicsToggleInfo } from '../core/encounters/types';
 import { COLOSSEUM_DEFAULT_PRESETS } from '../data/playerPresets';
@@ -131,6 +132,12 @@ export interface EncounterCoreModule {
    * Restored boundaries (a replay takeover) count down regardless.
    */
   readonly fightStartCountdown?: (mechanics: Readonly<Partial<MechanicsConfig>>, start: 'entry' | 'restart') => boolean;
+  /**
+   * Whether this Practice command replaces the fight with a new opening (a phase jump), which then
+   * counts down from the tick it runs on as a fresh start does, where the fight-start countdown runs.
+   * Defaults to false: the other commands are aids within the running fight.
+   */
+  readonly practiceJumpCountdown?: (command: EncounterCommand) => boolean;
 }
 
 /**
@@ -488,6 +495,7 @@ export const ENCOUNTER_CORE_MODULES: readonly EncounterCoreModule[] = [
     // On a same-scene retry, the throne departure already gives the player time to prepare.
     fightStartCountdown: (mechanics, start) =>
       start === 'entry' || readVerzikStart(mechanics[VERZIK_START_KEY]) !== 'phase-two-entry',
+    practiceJumpCountdown: (command) => command.encounter === 'verzik' && command.type === 'jump-to-phase',
   },
 ];
 
@@ -567,6 +575,11 @@ export function encounterCountsDownFightStart(
   start: 'entry' | 'restart' = 'entry',
 ): boolean {
   return encounterModuleForKind(kind)?.fightStartCountdown?.(mechanics, start) ?? true;
+}
+
+/** Whether `command` in a `kind` run is a practice jump that counts down (see `practiceJumpCountdown`). */
+export function encounterCountsDownPracticeJump(kind: string, command: EncounterCommand): boolean {
+  return encounterModuleForKind(kind)?.practiceJumpCountdown?.(command) === true;
 }
 
 /**

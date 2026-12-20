@@ -97,7 +97,6 @@ import {
   VERZIK_PHASE_TWO_PLAYER_START,
   VERZIK_THRONE_DEPARTURE,
 } from './phaseTwoOpening';
-import type { VerzikVisuals } from './snapshot';
 export const VERZIK_START_KEY = 'verzikStart';
 const YELLOW_IMMUNE_MESSAGE = 'Verzik Vitur is currently immune!';
 const ARANEA_MESSAGE = 'Your Aranea boots let you avoid the spider-based attack.';
@@ -365,23 +364,14 @@ export class VerzikEncounter implements Encounter {
     return 'Verzik';
   }
 
-  getSnapshot({ world, tick }: EncounterSnapshotContext) {
+  getSnapshot({ world }: EncounterSnapshotContext) {
     // The cut outlives the fight: a replay seek after the kill must still drop the replaced fight's cues.
     const cueCut = this.cueCutBeforeTick === null ? {} : { cueCutBeforeTick: this.cueCutBeforeTick };
     if (this.outcome.phase !== 'active') return { kind: this.kind, state: cueCut, visuals: {} } as const;
     const phaseTwo = world.getNpc(VERZIK_ACTOR_ID);
     const reds = this.phaseTwo.redsStarted || (phaseTwo !== null && phaseTwo.vitals.hp <= PHASE_TWO_REDS_HP);
     const stage = this.usesPhaseTwoCombat && !world.getNpc(VERZIK_PHASE_THREE_ID) ? (reds ? 2.5 : 2) : 3;
-    return { kind: this.kind, state: { stage, ...cueCut }, visuals: this.openingVisuals(world, tick) } as const;
-  }
-
-  /** The direct P3 opener's attack tick while it is visible (`VerzikVisuals.openingAttackTick`). */
-  private openingVisuals(world: EncounterSnapshotContext['world'], tick: number): VerzikVisuals {
-    if (this.start !== 'phase-three' || this.enraged) return {};
-    const boss = world.getNpc(VERZIK_PHASE_THREE_ID);
-    if (!boss?.alive || boss.combat.lastAttackTick !== null) return {};
-    const { nextActionTick } = boss.combat;
-    return tick > (boss.spawnTick ?? 0) && tick < nextActionTick ? { openingAttackTick: nextActionTick } : {};
+    return { kind: this.kind, state: { stage, ...cueCut }, visuals: {} } as const;
   }
 
   executeCommand(command: EncounterCommand, ctx: EncounterCommandContext) {

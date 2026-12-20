@@ -36,7 +36,11 @@ import { resolveEquipmentItemName } from '../data/equipmentCatalog';
 import type { ItemActionOption } from '../data/itemEffects';
 import { formatLoadout } from '../debug/dumpLoadout';
 import { LobbyEncounter } from '../encounters/lobby/LobbyEncounter';
-import { encounterCountsDownFightStart, encounterOffersCountdownMovement } from '../encounters/modules';
+import {
+  encounterCountsDownFightStart,
+  encounterCountsDownPracticeJump,
+  encounterOffersCountdownMovement,
+} from '../encounters/modules';
 import { encounterPracticeSession } from '../encounters/practiceChrome';
 import { isSyntheticInput, runSyntheticInput } from '../input/inputProvenance';
 import type { FightStartCountdownPhase } from '../render/graphics/sceneObjectTypes';
@@ -1185,6 +1189,13 @@ export function useSimulationWiring({
   const countdownTicksRef = useRef<number | null>(null);
   countdownTicksRef.current = autoAdvance ? fightStartCountdownTicks : null;
   const countdownRunRef = useRef<CountdownRun | null>(null);
+  const countdownHoldingRef = useRef(false);
+  countdownHoldingRef.current = fightStartCountdown.holding;
+  /**
+   * A practice jump queued for the live loop to count down from: the tick that runs it, on its engine.
+   * Consumed, or dropped, by the first live tick after it is queued.
+   */
+  const practiceJumpRef = useRef<{ readonly engine: SimulationEngine; readonly tick: number } | null>(null);
   /** Where a fresh opening came from, retained while a tick-zero setup edit can restart its countdown. */
   const freshOpeningRef = useRef<{ engine: SimulationEngine; start: 'entry' | 'restart' } | null>(null);
   const consumedCountdownKeyRef = useRef<number | null>(null);
@@ -1212,16 +1223,20 @@ export function useSimulationWiring({
   }, [dropStartPreparation, replay.finalizeFreshStart]);
   commitStartPreparationRef.current = commitStartPreparation;
   /**
-   * Entry and restart open a fresh run. A restored run stays on its recorded tile, even at tick 0.
+   * Entry and restart open a fresh run. A restored run stays on its recorded tile, even at tick 0. A
+   * practice jump has just opened a new fight in the running one; like a fresh start, GO runs the next
+   * tick at once, but with no start-tile walk (that is for tick 0 only).
    */
   const startFightStartCountdown = useCallback(
-    (provenance: 'entry' | 'restart' | 'restored') => {
+    (provenance: 'entry' | 'restart' | 'restored' | 'jump') => {
       const engine = engineRef.current;
-      freshOpeningRef.current = provenance === 'restored' ? null : { engine, start: provenance };
+      practiceJumpRef.current = null;
+      freshOpeningRef.current =
+        provenance === 'restored' || provenance === 'jump' ? null : { engine, start: provenance };
       // A fresh run whose setup is started by the player's own first choice (a Colosseum wave start's
       // modifier offer) runs at once, as with the countdown off; any earlier run's countdown goes.
       if (
-        provenance !== 'restored' &&
+        (provenance === 'entry' || provenance === 'restart') &&
         !encounterCountsDownFightStart(engine.getEncounterKind(), engine.getMechanicsConfig(), provenance)
       ) {
         countdownRunRef.current = null;
@@ -1238,7 +1253,11 @@ export function useSimulationWiring({
       countdownRunRef.current = run;
       dropStartPreparation();
       // A restored boundary never moves; a fresh one opens a session the live permission gates.
-      if (provenance !== 'restored' && countdownTicksRef.current !== null && run.tick === SIMULATION_START_TICK) {
+      if (
+        (provenance === 'entry' || provenance === 'restart') &&
+        countdownTicksRef.current !== null &&
+        run.tick === SIMULATION_START_TICK
+      ) {
         startPreparationRef.current = {
           run,
           engine: run.engine,
@@ -1255,6 +1274,7 @@ export function useSimulationWiring({
   );
   const cancelFightStartCountdown = useCallback(() => {
     freshOpeningRef.current = null;
+    practiceJumpRef.current = null;
     countdownRunRef.current = null;
     dropStartPreparation();
     fightStartCountdown.cancel();
@@ -1295,6 +1315,12 @@ export function useSimulationWiring({
     dropStartPreparation,
   ]);
   const [fightStartPresentation, setFightStartPresentation] = useState<'entry' | 'restart'>('entry');
+  /** Read by the live loop, which runs the jump's tick, without reinstalling it. */
+  const startPracticeJumpCountdownRef = useRef(() => {});
+  startPracticeJumpCountdownRef.current = () => {
+    setFightStartPresentation('restart');
+    startFightStartCountdown('jump');
+  };
 
   engineRef.current = engine;
 
@@ -1344,6 +1370,7 @@ export function useSimulationWiring({
    */
   const restartLiveTickSchedule = useCallback((): void => {
     countdownRunRef.current = null;
+    practiceJumpRef.current = null;
     dropStartPreparation();
     carriedTickScheduleRef.current = null;
     const schedule = liveTickScheduleRef.current;
@@ -1885,6 +1912,9 @@ export function useSimulationWiring({
             consumedCountdownKeyRef.current = schedule.countdownKey;
             schedule.countdownKey = null;
           }
+          const practiceJump = practiceJumpRef.current;
+          practiceJumpRef.current = null;
+          const jumped = practiceJump?.engine === engine && practiceJump.tick === newState.currentTick;
           const tickEvents = engine.getLastTickEvents();
           replay.recordFrame(newState.currentTick, moveTarget, newState, tickEvents, {
             uiState: getReplayUiStateRef.current(),
@@ -1907,6 +1937,8 @@ export function useSimulationWiring({
           // the engine. Freeze now, at the tick's run time, not when a later frame notices: that
           // frame can be long after, and the gap would come back as lateness on the resumed tick.
           syncLiveTickSchedule(schedule, ranAtMs);
+          // The jump's new fight is held from the tick it opened on until GO, as a fresh one is.
+          if (jumped) startPracticeJumpCountdownRef.current();
         }
       }
 
@@ -2871,8 +2903,17 @@ export function useSimulationWiring({
         practiceRestartRef.current(restart);
         return true;
       }
-      if (!engineRef.current.queueEncounterCommand(command)) return false;
+      const engine = engineRef.current;
+      if (!engine.queueEncounterCommand(command)) return false;
       replay.recordAction({ type: 'encounterCommand', command });
+      // A jump queued while a countdown already holds the fight lands on GO's tick, without another.
+      if (
+        countdownTicksRef.current !== null &&
+        !countdownHoldingRef.current &&
+        encounterCountsDownPracticeJump(engine.getEncounterKind(), command)
+      ) {
+        practiceJumpRef.current = { engine, tick: engine.currentTick + 1 };
+      }
       return true;
     },
     [replay.replayMode, replay.recordAction, trainingHoldsRun],

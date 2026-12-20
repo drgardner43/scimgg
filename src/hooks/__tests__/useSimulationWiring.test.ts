@@ -15,9 +15,11 @@ import {
   setArenaConfig,
   setResolvedArenaConfig,
 } from '../../core/constants';
+import type { EncounterCommand } from '../../core/encounters/commands';
 import type { EncounterModifierSelection } from '../../core/encounters/encounterFactory';
 import { type InfernoSnapshot, isSolHereditSnapshot } from '../../core/encounters/snapshot';
 import type { EncounterContext, EncounterInput, EquipmentClickSlot } from '../../core/encounters/types';
+import { isEncounterVisualEvent } from '../../core/events/encounterVisual';
 import { ReplayRecorder } from '../../core/ReplayRecorder';
 import { SimulationEngine } from '../../core/SimulationEngine';
 import type { WorldState } from '../../core/WorldState';
@@ -658,6 +660,241 @@ describe('useSimulationWiring delayed NPC clicks across a practice jump', () => 
       .filter((action) => 'targetId' in action && action.targetId === VERZIK_PHASE_THREE_ID);
     expect(aimed).toHaveLength(jump ? 0 : 1);
     if (armedSpell === null) expect(engine.getAttackTarget()).toBe(jump ? null : VERZIK_PHASE_THREE_ID);
+  });
+});
+
+describe('useSimulationWiring practice jump countdown', () => {
+  let nowMs: number;
+  let frames: Map<number, FrameRequestCallback>;
+  let params: WiringParams;
+  const mechanics = { ...DEFAULT_MECHANICS_CONFIG, infiniteHealth: true, [VERZIK_START_KEY]: 'phase-three' };
+  const P3_JUMP = { encounter: 'verzik', type: 'jump-to-phase', phase: 'phase-three' } as const;
+
+  beforeEach(() => {
+    resetPageActivityForTests();
+    nowMs = 0;
+    frames = new Map();
+    let nextId = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      frames.set(++nextId, callback);
+      return nextId;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      frames.delete(id);
+    });
+    params = createParams({
+      autoAdvance: true,
+      isFullyLoaded: true,
+      fightStartCountdownTicks: 3,
+      sceneState: { kind: 'encounter', encounterKind: 'verzik' },
+      activeMechanicsConfig: mechanics,
+    });
+  });
+
+  afterEach(() => {
+    params.audioEngine.dispose();
+    resetPageActivityForTests();
+  });
+
+  function advanceFrame(timeMs: number): void {
+    nowMs = timeMs;
+    const queued = [...frames.values()];
+    frames.clear();
+    act(() => {
+      for (const callback of queued) callback(timeMs);
+    });
+  }
+
+  /** A Phase 3 run already in its scene, so nothing counts down until a jump; the P3 windups it saw, by tick. */
+  function mount(overrides: Partial<WiringParams> = {}) {
+    params = { ...params, ...overrides };
+    const view = renderHook(useSimulationWiring, { initialProps: params });
+    const engine = new SimulationEngine({
+      encounter: new VerzikEncounter(),
+      enableIntro: false,
+      startPos: [32, 20],
+      combatSeed: 1,
+      mechanics,
+    });
+    act(() => view.result.current.setEngine(engine));
+    const windups: number[] = [];
+    const frame = (timeMs: number) => {
+      const before = view.result.current.engine.currentTick;
+      advanceFrame(timeMs);
+      const current = view.result.current.engine;
+      if (current.currentTick > before && windupIn(current)) windups.push(current.currentTick);
+    };
+    const jump = (command: EncounterCommand = P3_JUMP) =>
+      act(() => expect(view.result.current.handleExecuteEncounterCommand(command)).toBe(true));
+    return { ...view, engine, windups, frame, jump };
+  }
+
+  function windupIn(engine: SimulationEngine): boolean {
+    return engine
+      .getLastTickEvents()
+      .some(
+        (event) =>
+          isEncounterVisualEvent(event) && event.animations.some(({ actorId }) => actorId === VERZIK_PHASE_THREE_ID),
+      );
+  }
+
+  it('holds the fight from the jump tick until GO, which runs the next tick, so she attacks five ticks after GO', () => {
+    const { result, frame, jump, windups } = mount();
+    frame(600);
+    frame(1200);
+    nowMs = 1300;
+    jump();
+    frame(1800);
+    // The jump ran on tick 3 and the countdown holds there, with nothing ticking or recorded.
+    expect(result.current.simulationState.currentTick).toBe(3);
+    expect(result.current.fightStartCountdownPhase).toBe('holding');
+    expect(result.current.fightStartCountdown?.tickCount).toBe(3);
+    frame(2400);
+    frame(3000);
+    frame(3599);
+    expect(result.current.simulationState.currentTick).toBe(3);
+    expect(result.current.replay.exportReplayData().frames.at(-1)?.tick).toBe(3);
+    // GO commits tick 4 at once, and the fight runs on.
+    frame(3600);
+    expect(result.current.fightStartCountdownPhase).toBe('released');
+    expect(result.current.simulationState.currentTick).toBe(4);
+    for (let tick = 5; tick <= 9; tick++) frame(3600 + (tick - 4) * 600);
+    expect(result.current.simulationState.currentTick).toBe(9);
+    expect(windups).toEqual([9]);
+  });
+
+  it('records the same frames as the run with the countdown off', () => {
+    const run = (fightStartCountdownTicks: number | null) => {
+      nowMs = 0;
+      frames.clear();
+      const { result, frame, jump } = mount({ fightStartCountdownTicks });
+      frame(600);
+      jump();
+      let timeMs = 600;
+      while (result.current.simulationState.currentTick < 10) {
+        timeMs += 600;
+        frame(timeMs);
+      }
+      const recorded = result.current.replay.exportReplayData().frames;
+      cleanup();
+      return recorded.map(({ tick, input, actions, state }) => ({
+        tick,
+        input,
+        actions,
+        hp: state.npcs.map(({ hp }) => hp),
+      }));
+    };
+    expect(run(3)).toEqual(run(null));
+  });
+
+  it.each([
+    ['with the countdown off', { fightStartCountdownTicks: null }, false],
+    ['while stepping manually', { autoAdvance: false }, true],
+  ] as const)('does not count down %s', (_, overrides, manual) => {
+    const { result, jump } = mount(overrides);
+    jump();
+    if (manual) act(() => result.current.fastForwardTicks(1));
+    else advanceFrame(600);
+    expect(result.current.simulationState.currentTick).toBe(1);
+    expect(result.current.fightStartCountdownActive).toBe(false);
+  });
+
+  it('does not count down for an encounter command that is not a practice jump', () => {
+    params = { ...params, sceneState: { kind: 'encounter', encounterKind: 'yama_p3' } };
+    const view = renderHook(useSimulationWiring, { initialProps: params });
+    act(() =>
+      view.result.current.setEngine(
+        new SimulationEngine({
+          encounter: new YamaEncounter(undefined, 1234),
+          combatSeed: 5678,
+          startPos: [31, 37],
+          enableIntro: false,
+        }),
+      ),
+    );
+    act(() =>
+      expect(view.result.current.handleExecuteEncounterCommand({ encounter: 'yama_p3', type: 'spawn-fireball' })).toBe(
+        true,
+      ),
+    );
+    advanceFrame(600);
+    expect(view.result.current.simulationState.currentTick).toBe(1);
+    expect(view.result.current.fightStartCountdownActive).toBe(false);
+  });
+
+  it('counts down once for jumps queued on the same tick, and not again for a jump queued during the hold', () => {
+    const { result, frame, jump, windups } = mount();
+    frame(600);
+    jump();
+    jump({ encounter: 'verzik', type: 'jump-to-phase', phase: 'webs' });
+    frame(1200);
+    expect(result.current.simulationState.currentTick).toBe(2);
+    expect(result.current.fightStartCountdownPhase).toBe('holding');
+    // Queued during the hold, it runs on GO's tick with no second countdown.
+    nowMs = 2000;
+    jump();
+    frame(3000);
+    expect(result.current.fightStartCountdownPhase).toBe('released');
+    expect(result.current.simulationState.currentTick).toBe(3);
+    for (let tick = 4; tick <= 9; tick++) frame(3000 + (tick - 3) * 600);
+    expect(result.current.fightStartCountdownPhase).not.toBe('holding');
+    expect(result.current.simulationState.currentTick).toBe(9);
+    // The P3 jump on GO's tick 3 opens with her first attack at 3 + 6.
+    expect(windups).toEqual([9]);
+  });
+
+  it('ends the hold when play is paused, and steps on without it', () => {
+    const { result, rerender, frame, jump } = mount();
+    frame(600);
+    jump();
+    frame(1200);
+    expect(result.current.fightStartCountdownPhase).toBe('holding');
+    params = { ...params, autoAdvance: false };
+    rerender(params);
+    expect(result.current.fightStartCountdownActive).toBe(false);
+    act(() => result.current.fastForwardTicks(3));
+    expect(result.current.simulationState.currentTick).toBe(3);
+    params = { ...params, autoAdvance: true };
+    rerender(params);
+    frame(1800);
+    frame(2400);
+    expect(result.current.simulationState.currentTick).toBe(5);
+    expect(result.current.fightStartCountdownActive).toBe(false);
+  });
+
+  it('keeps holding across a speed change, then releases on the new tempo', () => {
+    const { result, rerender, frame, jump } = mount();
+    frame(600);
+    jump();
+    frame(1200);
+    params = { ...params, speedMultiplier: 2 };
+    rerender(params);
+    expect(result.current.fightStartCountdownPhase).toBe('holding');
+    frame(1800);
+    frame(2099);
+    expect(result.current.simulationState.currentTick).toBe(2);
+    frame(2100);
+    expect(result.current.simulationState.currentTick).toBe(3);
+  });
+
+  it('replaces the hold with the restart’s own countdown on Restart', () => {
+    const { result, frame, jump } = mount();
+    frame(600);
+    jump();
+    frame(1200);
+    expect(result.current.fightStartCountdownPhase).toBe('holding');
+    const held = result.current.fightStartCountdown?.key;
+    act(() => result.current.handleReset());
+    expect(result.current.simulationState.currentTick).toBe(0);
+    expect(result.current.fightStartCountdownPhase).toBe('holding');
+    expect(result.current.fightStartCountdown?.key).not.toBe(held);
+    frame(3000);
+    expect(result.current.simulationState.currentTick).toBe(1);
+    for (let tick = 2; tick <= 6; tick++) frame(3000 + (tick - 1) * 600);
+    expect(result.current.fightStartCountdownPhase).not.toBe('holding');
   });
 });
 

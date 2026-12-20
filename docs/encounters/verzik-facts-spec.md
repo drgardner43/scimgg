@@ -1650,9 +1650,8 @@ remain unresolved at the resolution of the public export. [Blert HP table, MIT, 
 A direct `/verzik` link without a phase opens on **P2**, regardless of the previously saved start.
 Links can select `?phase=phase-three`, `?phase=webs` or `?phase=enrage` explicitly. **P3** opens on
 solo Normal Mode Phase 3 at 2,625 HP with the captured opener: her first attack six ticks after the
-active form spawns. From +1 to +5 a line at the top of the view reads "Verzik attacks in N ticks"
-from the engine's committed tick; it never shows on a Phase 2 start, after the natural transition,
-or for Webs and Enrage. **Webs** opens the same full-health Phase 3 at (29,23) with webs as the next
+active form spawns. With the fight-start countdown on, the start holds on the spawn tick until GO,
+which runs the next tick, so she first attacks five ticks after GO. **Webs** opens the same full-health Phase 3 at (29,23) with webs as the next
 special, due on the next tick: a practice policy, not an OSRS rule, since real runs reach the first
 spin after 69 ticks of basics and the Nylocas special. She steps south at +1, reaches the anchor at
 +2 and spins at +3 under the first-spin rules; the walk faces south, so there is no far-side opener
@@ -1672,10 +1671,14 @@ model caps solo lightning at 14. [Jagex update](https://secure.runescape.com/m=n
 Practice has in-fight jumps to P2 at 2,625 HP, Reds at 918 HP, P3 and Webs at 2,625 HP, and
 Enrage at 525 HP. Each jump replaces the fight at once on the tick the command runs. The P3 jump
 skips the Phase 2 exit, the transition form and the "Behold my true nature!" taunt: the active form
-appears at once, targetable, with the same visible +6 opener as a P3 start, and a P3 jump during a
-natural transition replaces that transition. The Webs jump opens as the Webs start does, and the
-Enrage jump is unchanged. The jumps replace the encounter's actors and attack schedule while
-keeping the player's gear, remaining supplies, stats, position and special energy. Movement binds from bounces and webs
+appears at once, targetable, with the same +6 opener as a P3 start, and a P3 jump during a natural
+transition replaces that transition. The Webs jump opens as the Webs start does, and the Enrage
+jump is unchanged. With the fight-start countdown on and the fight running live, every jump then
+holds the new fight on its jump tick behind the same 3, 2, 1, GO as a fresh start, and GO runs the
+next tick, so the openers keep their timing from GO: the P3 opener's first attack is five ticks after
+it. A jump clicked while a countdown is already holding runs on GO's tick without a second count.
+The jumps replace the encounter's actors and attack schedule while keeping the player's gear,
+remaining supplies, stats, position and special energy. Movement binds from bounces and webs
 clear for the tick after the jump, and a boss killed with the health control just before
 the jump does not defeat the boss that replaces it. P2 jumps straight to the flying form.
 Reds begins with the normal Matomenos summon on the following boss turn.
