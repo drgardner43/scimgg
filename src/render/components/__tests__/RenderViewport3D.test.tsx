@@ -2,7 +2,7 @@
 
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { type ComponentProps, Profiler, StrictMode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import { ReplayFrameProvider } from '../../../contexts/ReplayFrameContext';
 import { type SettingsGridContextValue, SettingsProvider } from '../../../contexts/SettingsContext';
 import { type SimulationGridContextValue, SimulationProvider } from '../../../contexts/SimulationContext';
@@ -24,6 +24,7 @@ import { CacheIndexDat } from '../../../rs/cache/CacheIndex';
 import { IndexType } from '../../../rs/cache/IndexType';
 import { ReferenceTable } from '../../../rs/cache/ref/ReferenceTable';
 import { MemoryStore } from '../../../rs/cache/store/MemoryStore';
+import type { LocModelLoader } from '../../../rs/config/loctype/LocModelLoader';
 import { MapLoader } from '../../../rs/map/MapLoader';
 import { NpcModelLoader } from '../../../rs/model/NpcModelLoader';
 import type { PlayerModelLoader } from '../../../rs/model/PlayerModelLoader';
@@ -44,7 +45,7 @@ import {
 } from '../../../types/playerState';
 import type { Coordinate, SimulationState } from '../../../types/simulation';
 import type { StartPositionPreparation } from '../../../types/startPositionPreparation';
-import { log } from '../../../util/Logger';
+import { LogLevel, log } from '../../../util/Logger';
 import { AnimationSystem } from '../../backends/picogl/AnimationSystem';
 import { createPicoGLRenderer, type PicoGLRenderer } from '../../backends/picogl/PicoGLRenderer';
 import {
@@ -1725,6 +1726,47 @@ describe('RenderViewport3D mouse input', () => {
     expect(onContextMenu.mock.calls[0][4]).toBe(false);
     expect(onContextMenu.mock.calls[1][4]).toBe(true);
     expect(onContextMenu.mock.calls[2][4]).toBe(true);
+  });
+
+  // macOS Firefox reports Ctrl+left-click as button 2 with only the left bit set in `buttons`
+  // (Mozilla bug 1837973); Chrome and Safari report button 0. Either way it walks, and the native
+  // contextmenu that follows opens no game menu.
+  it.each([
+    ['Chrome/Safari Ctrl+left-click', 'left', { button: 0, buttons: 1, ctrlKey: true }],
+    ['macOS Firefox Ctrl+left-click', 'left', { button: 2, buttons: 1, ctrlKey: true }],
+    ['macOS Firefox Ctrl+left-click during a middle drag', 'left', { button: 2, buttons: 5, ctrlKey: true }],
+    ['Ctrl+right-click with left held', 'menu', { button: 2, buttons: 3, ctrlKey: true }],
+    ['Ctrl+right-click with an empty buttons mask', 'menu', { button: 2, buttons: 0, ctrlKey: true }],
+    ['a right press reporting only left, without Ctrl', 'menu', { button: 2, buttons: 1, ctrlKey: false }],
+  ] as const)('routes %s as a %s press', (_label, expected, press) => {
+    const onVoidClick = vi.fn(() => true);
+    const onContextMenu = vi.fn();
+    render(
+      <RenderViewport3D
+        simulationState={makeSimulationState()}
+        onTileClick={vi.fn()}
+        showCoordinates={false}
+        renderer={makeRenderer()}
+        sceneBuilder={makeSceneBuilder()}
+        onVoidClick={onVoidClick}
+        onContextMenu={onContextMenu}
+      />,
+    );
+    const canvas = screen.getByLabelText('3D Game Grid');
+    stubCanvasRect(canvas);
+
+    fireEvent.mouseDown(canvas, { ...press, clientX: 100, clientY: 100 });
+    fireEvent.contextMenu(canvas, { clientX: 100, clientY: 100 });
+
+    if (expected === 'left') {
+      expect(onVoidClick).toHaveBeenCalledExactlyOnceWith({ x: 100, y: 100 }, true);
+      expect(onContextMenu).not.toHaveBeenCalled();
+    } else {
+      expect(onVoidClick).not.toHaveBeenCalled();
+      expect(onContextMenu).toHaveBeenCalledTimes(1);
+      // 5th argument (index 4) is the extras flag; Ctrl stands in for Shift.
+      expect(onContextMenu.mock.calls[0][4]).toBe(press.ctrlKey);
+    }
   });
 
   it('starts middle-mouse camera rotation when the press lands off-canvas (over UI)', () => {
@@ -4332,5 +4374,352 @@ describe('RenderViewport3D teleports and cutscenes', () => {
       pitch: before.pitch,
       fovScale: before.fovScale,
     });
+  });
+});
+
+describe('RenderViewport3D startup diagnostics', () => {
+  const initialLevel = log.getLevel();
+  let debug: MockInstance<typeof log.debug>;
+
+  /** Every startup line logged so far, without its elapsed time. */
+  const allStartupLines = () =>
+    debug.mock.calls
+      .map(([, message]) => String(message))
+      .filter((message) => message.startsWith('Startup '))
+      .map((message) => message.replace(/ \+\d+ms:/, ':'));
+  /** The startup lines of scene `kind`, without their prefix. */
+  const startupLines = (kind: string) =>
+    allStartupLines()
+      .filter((line) => line.startsWith(`Startup ${kind}: `))
+      .map((line) => line.slice(`Startup ${kind}: `.length));
+
+  /** `expected` are all logged, in this order; other lines may fall between them. */
+  const expectInOrder = (lines: string[], expected: string[]) =>
+    expect(lines.filter((line) => expected.includes(line))).toEqual(expected);
+
+  const captureFrames = () => {
+    const frames = { next: undefined as FrameRequestCallback | undefined, scheduled: 0 };
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      frames.next = callback;
+      return ++frames.scheduled;
+    });
+    return frames;
+  };
+
+  const lobbyState = () => new SimulationEngine({ encounter: new LobbyEncounter() }).getState();
+
+  beforeEach(() => {
+    log.setLevel(LogLevel.DEBUG);
+    debug = vi.spyOn(log, 'debug').mockImplementation(() => {});
+    vi.spyOn(log, 'info').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    log.setLevel(initialLevel);
+  });
+
+  it('checkpoints the first frame and each load, completing at the first ready frame the renderer returns', async () => {
+    const frames = captureFrames();
+    const loaded = new Set<string>();
+    const load = (step: string) => async () => {
+      loaded.add(step);
+    };
+    const builder = {
+      ...deferredTerrainBuilder(),
+      loadLocs: load('scenery'),
+      isLocsLoaded: () => loaded.has('scenery'),
+      loadNpc: load('npc'),
+      isNpcLoaded: () => loaded.has('npc'),
+      loadPlayer: load('player'),
+      isPlayerLoaded: () => loaded.has('player'),
+      loadSpotAnims: load('effects'),
+      isSpotAnimsLoaded: () => loaded.has('effects'),
+      getResidentMeshSources: () => [],
+    };
+    render(
+      <RenderViewport3D
+        simulationState={lobbyState()}
+        onTileClick={() => {}}
+        showCoordinates={false}
+        renderer={{ ...renderer, prepareResidentSources: vi.fn() }}
+        sceneBuilder={builder}
+        mapLoader={mapLoader}
+        textureLoader={textureLoader}
+        mapLocs={locsFor(4)}
+        locModelLoader={{} as LocModelLoader}
+        npcModelLoader={{} as NpcModelLoader}
+        animationSystem={new AnimationSystem()}
+        playerModelLoader={{} as PlayerModelLoader}
+        playerConfig={DEFAULT_PLAYER_CONFIG}
+        spotAnimModelLoader={{} as SpotAnimModelLoader}
+      />,
+    );
+    // The loop draws before the scene has loaded; the frames between that one and readiness log nothing.
+    act(() => frames.next?.(1000));
+    act(() => frames.next?.(1016));
+    await act(async () => builder.finishTerrain());
+    await waitFor(() => expect(startupLines('lobby')).toContain('scene ready'));
+    act(() => frames.next?.(1032));
+    const completed = startupLines('lobby');
+    act(() => frames.next?.(1048));
+
+    expectInOrder(completed, [
+      'textures started',
+      'textures finished',
+      'terrain started',
+      'first frame: scene build starting',
+      'first frame: renderer submission starting',
+      'first frame: renderer returned',
+      'terrain finished',
+      'scene ready',
+      'first ready frame: scene build starting',
+      'first ready frame: renderer submission starting',
+      'first ready frame: renderer returned; startup complete',
+    ]);
+    expectInOrder(completed, [
+      'effects finished',
+      'effectSources started',
+      'effectSources finished',
+      'effectQueue started',
+      'effectQueue finished',
+    ]);
+    for (const step of ['scenery', 'npc', 'effects', 'effectSources', 'effectQueue', 'player']) {
+      expectInOrder(completed, [
+        'terrain finished',
+        `${step} started`,
+        `${step} finished`,
+        'first ready frame: scene build starting',
+      ]);
+    }
+    expect(completed.at(-1)).toBe('first ready frame: renderer returned; startup complete');
+    expect(startupLines('lobby')).toEqual(completed);
+  });
+
+  it.each([
+    ['scene build', 'first frame: scene build starting'],
+    ['renderer submission', 'first frame: renderer submission starting'],
+    ['overlay update', 'first frame: renderer returned; startup complete'],
+  ] as const)('leaves its checkpoint before a %s failure and names the stage in the error log', (stage, checkpoint) => {
+    const frames = captureFrames();
+    const error = new TypeError(`broken ${stage}`);
+    let shouldFail = true;
+    let lastLineAtFailure: string | undefined;
+    const failAt = (at: typeof stage) => {
+      if (!shouldFail || at !== stage) return;
+      lastLineAtFailure = allStartupLines().at(-1);
+      throw error;
+    };
+    const build = vi.fn(() => {
+      failAt('scene build');
+      return {
+        ...createQueue(),
+        get overheadIcons() {
+          failAt('overlay update');
+          return [];
+        },
+      };
+    });
+    const testRenderer = makeRenderer();
+    vi.spyOn(testRenderer, 'render').mockImplementation(() => failAt('renderer submission'));
+    const reported = vi.spyOn(log, 'error').mockImplementation(() => {});
+    const state = makeSimulationState();
+    render(
+      <RenderViewport3D
+        simulationState={state}
+        onTileClick={vi.fn()}
+        showCoordinates={false}
+        renderer={testRenderer}
+        sceneBuilder={{ ...makeSceneBuilder(), build }}
+      />,
+    );
+
+    const scheduledBefore = frames.scheduled;
+    act(() => frames.next?.(1000));
+    act(() => frames.next?.(1016));
+    shouldFail = false;
+    act(() => frames.next?.(1032));
+
+    expect(lastLineAtFailure).toBe(`Startup ${state.encounter.kind}: ${checkpoint}`);
+    expect(allStartupLines().filter((line) => line.endsWith(checkpoint))).toHaveLength(1);
+    expect(allStartupLines().at(-1)).toMatch(/renderer returned; startup complete$/);
+    expect(reported).toHaveBeenCalledExactlyOnceWith('Renderer', `Live frame render failed during ${stage}`, error);
+    expect(frames.scheduled).toBe(scheduledBefore + 3);
+  });
+
+  it('logs a failed load without repeating its error, which stays in the original error log', async () => {
+    const error = new Error('missing map square');
+    const reported = vi.spyOn(log, 'error').mockImplementation(() => {});
+    render(
+      <RenderViewport3D
+        simulationState={lobbyState()}
+        onTileClick={() => {}}
+        showCoordinates={false}
+        renderer={renderer}
+        sceneBuilder={{ ...makeSceneBuilder(), isTerrainLoaded: () => false, loadTerrain: () => Promise.reject(error) }}
+        mapLoader={mapLoader}
+        textureLoader={textureLoader}
+      />,
+    );
+
+    await waitFor(() => expect(reported).toHaveBeenCalledWith('Renderer', 'Failed to load terrain', error));
+    expectInOrder(startupLines('lobby'), ['terrain started', 'terrain failed']);
+    expect(allStartupLines().some((line) => line.includes(error.message))).toBe(false);
+  });
+
+  it.each([
+    ['loading', 'effectSources'],
+    ['loading', 'effectQueue'],
+    ['already loaded', 'effectSources'],
+    ['already loaded', 'effectQueue'],
+  ] as const)('when effects are %s, attributes a failure in %s to that step, not to the effect load', async (path, failing) => {
+    const error = new Error(`private ${failing} detail`);
+    const reported = vi.spyOn(log, 'error').mockImplementation(() => {});
+    let effectsLoaded = path === 'already loaded';
+    const getResidentMeshSources = vi.fn((): readonly ImmutableMeshSource[] => {
+      if (failing === 'effectSources') throw error;
+      return [];
+    });
+    const prepareResidentSources = vi.fn(() => {
+      if (failing === 'effectQueue') throw error;
+    });
+    const builder = {
+      ...makeSceneBuilder(),
+      loadSpotAnims: vi.fn(async () => {
+        effectsLoaded = true;
+      }),
+      isSpotAnimsLoaded: () => effectsLoaded,
+      getResidentMeshSources,
+    };
+    const onSceneReady = vi.fn();
+    const view = () => (
+      <RenderViewport3D
+        simulationState={lobbyState()}
+        onTileClick={() => {}}
+        showCoordinates={false}
+        renderer={{ ...renderer, prepareResidentSources }}
+        sceneBuilder={builder}
+        spotAnimModelLoader={{} as SpotAnimModelLoader}
+        onSceneReady={onSceneReady}
+      />
+    );
+
+    if (path === 'loading') {
+      render(view());
+      // The load's own catch keeps logging the original error, once, and still settles readiness.
+      await waitFor(() =>
+        expect(reported).toHaveBeenCalledExactlyOnceWith('Renderer', 'Failed to load spot anims', error),
+      );
+      expect(onSceneReady).toHaveBeenCalledOnce();
+    } else {
+      // A loaded effect set is queued inside the effect, so the original error still escapes it unlogged.
+      expect(() => render(view())).toThrow(error);
+      expect(reported).not.toHaveBeenCalled();
+    }
+
+    const lines = startupLines('lobby');
+    const prefix = path === 'loading' ? ['effects started', 'effects finished'] : ['effects finished'];
+    const expected =
+      failing === 'effectSources'
+        ? [...prefix, 'effectSources started', 'effectSources failed']
+        : [...prefix, 'effectSources started', 'effectSources finished', 'effectQueue started', 'effectQueue failed'];
+    expect(lines.filter((line) => /^effect/.test(line))).toEqual(expected);
+    expect(lines).not.toContain('effects failed');
+    expect(getResidentMeshSources).toHaveBeenCalledOnce();
+    expect(prepareResidentSources).toHaveBeenCalledTimes(failing === 'effectQueue' ? 1 : 0);
+    expect(allStartupLines().some((line) => line.includes(error.message))).toBe(false);
+  });
+
+  it('reports a player load that resolved without a model as unavailable, and its recovery as finished', async () => {
+    let playerLoaded = false;
+    let produceModel = false;
+    const loadPlayer = vi.fn(async () => {
+      playerLoaded = produceModel;
+    });
+    const builder = { ...makeSceneBuilder(), loadPlayer, isPlayerLoaded: () => playerLoaded };
+    const onSceneReady = vi.fn();
+    const props = {
+      simulationState: lobbyState(),
+      onTileClick: () => {},
+      showCoordinates: false,
+      renderer,
+      sceneBuilder: builder,
+      playerModelLoader: {} as PlayerModelLoader,
+      onSceneReady,
+    };
+    const { rerender } = render(<RenderViewport3D {...props} playerConfig={DEFAULT_PLAYER_CONFIG} />);
+
+    await waitFor(() => expect(startupLines('lobby')).toContain('player unavailable'));
+    expect(startupLines('lobby')).not.toContain('player finished');
+    expect(startupLines('lobby')).not.toContain('scene ready');
+    expect(onSceneReady).not.toHaveBeenCalled();
+    expect(debug).not.toHaveBeenCalledWith('Renderer', 'Player loaded successfully');
+
+    produceModel = true;
+    rerender(<RenderViewport3D {...props} playerConfig={{ ...DEFAULT_PLAYER_CONFIG }} />);
+
+    await waitFor(() => expect(onSceneReady).toHaveBeenCalledOnce());
+    expect(loadPlayer).toHaveBeenCalledTimes(2);
+    expectInOrder(startupLines('lobby'), ['player started', 'player unavailable', 'player finished', 'scene ready']);
+    expect(debug).toHaveBeenCalledWith('Renderer', 'Player loaded successfully');
+  });
+
+  it('ends a replaced scene at the switch and traces only the new scene after it', async () => {
+    const frames = captureFrames();
+    const lobby = deferredTerrainBuilder();
+    const sol = deferredTerrainBuilder();
+    const props = { onTileClick: () => {}, showCoordinates: false, renderer, mapLoader, textureLoader };
+    const { rerender } = render(<RenderViewport3D {...props} simulationState={lobbyState()} sceneBuilder={lobby} />);
+    const solState = new SimulationEngine({ encounter: new SolHereditEncounter(7), combatSeed: 1 }).getState();
+    rerender(<RenderViewport3D {...props} simulationState={solState} sceneBuilder={sol} />);
+    // The replaced scene's load finishing late is not reported, for either scene.
+    await act(async () => lobby.finishTerrain());
+    await act(async () => sol.finishTerrain());
+    act(() => frames.next?.(1000));
+
+    expect(startupLines('lobby')).toEqual([
+      'textures started',
+      'textures finished',
+      'terrain started',
+      'abandoned: scene replaced',
+    ]);
+    expect(allStartupLines().at(3)).toMatch(/^Startup lobby: abandoned/);
+    expect(startupLines('sol_heredit')).toEqual([
+      'terrain started',
+      'terrain finished',
+      'scene ready',
+      'first frame: scene build starting',
+      'first frame: renderer submission starting',
+      'first frame: renderer returned; startup complete',
+    ]);
+  });
+
+  it('logs no startup lines while Renderer debug logging is off, still naming the failed stage', () => {
+    log.setLevel(LogLevel.WARN);
+    const frames = captureFrames();
+    const reported = vi.spyOn(log, 'error').mockImplementation(() => {});
+    const error = new TypeError('settling');
+    const build = vi
+      .fn((_ctx: RenderContext) => createQueue())
+      .mockImplementationOnce(() => {
+        throw error;
+      });
+    const onSceneReady = vi.fn();
+    render(
+      <RenderViewport3D
+        simulationState={lobbyState()}
+        onTileClick={() => {}}
+        showCoordinates={false}
+        renderer={renderer}
+        sceneBuilder={{ ...makeSceneBuilder(), build }}
+        onSceneReady={onSceneReady}
+      />,
+    );
+    act(() => frames.next?.(1000));
+    act(() => frames.next?.(1016));
+
+    expect(onSceneReady).toHaveBeenCalledOnce();
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(reported).toHaveBeenCalledExactlyOnceWith('Renderer', 'Live frame render failed during scene build', error);
+    expect(allStartupLines()).toEqual([]);
   });
 });
