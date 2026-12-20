@@ -27,9 +27,10 @@ import { enqueueEnginePendingHit } from '../../../test/helpers/pendingHits';
 import { createEmptyStats } from '../../../types/equipmentStats';
 import { createStatsFromBaseLevels } from '../../../types/playerState';
 import { type Coordinate, type MechanicsConfig, PrayerType } from '../../../types/simulation';
-import { encounterCountsDownFightStart } from '../../modules';
+import { encounterCountsDownFightStart, encounterOpeningLabel } from '../../modules';
 import { createSimulationEngineFromRunConfig } from '../../simulationEngineFactory';
 import { refineVerzikArena, VERZIK_ROOM } from '../arena';
+import type { VerzikPracticePhase } from '../commands';
 import {
   VERZIK_ACTOR_ID,
   VERZIK_DEATH_FORM_NPC_ID,
@@ -41,7 +42,7 @@ import {
   VERZIK_TORNADO_ID,
 } from '../constants';
 import { VERZIK_RENDER_CONFIG } from '../renderConfig';
-import { SPECIALS, VERZIK_CONTROLS, VERZIK_START_KEY, VerzikEncounter } from '../VerzikEncounter';
+import { SPECIALS, VERZIK_CONTROLS, VERZIK_PHASE_JUMPS, VERZIK_START_KEY, VerzikEncounter } from '../VerzikEncounter';
 import {
   ATHANATOS_BLOWPIPE_CAPTURE,
   ATHANATOS_DIRECT_HIT,
@@ -167,6 +168,15 @@ function setup(
     combatRandom: options.roll ?? (() => 0.4),
     mechanics: { [VERZIK_START_KEY]: options.start ?? 'phase-three', ...options.mechanics },
   });
+}
+
+/**
+ * Marks Verzik's Phase 3 opener as already made, so her next windup is a later attack with the melee
+ * option, from the geometry the test sets up (the opener has none).
+ */
+function spendOpener(engine: SimulationEngine): SimulationEngine {
+  engine['worldState'].getNpc(VERZIK_PHASE_THREE_ID)!.combat.lastAttackTick = 0;
+  return engine;
 }
 
 function advance(engine: SimulationEngine, tick: number, tile?: Coordinate): void {
@@ -419,7 +429,9 @@ describe('Verzik mistake tracker', () => {
       // every draw after the step is the style roll under test, melee's 1/6 included.
       for (const styleRoll of [0, 0.05, 0.1, 0.15, 0.3, 0.6, 0.9]) {
         let boss: NpcActor | undefined;
-        const engine = setup({ tile: [32, 23], roll: () => (boss && boss.position[1] !== 23 ? styleRoll : 0.25) });
+        const engine = spendOpener(
+          setup({ tile: [32, 23], roll: () => (boss && boss.position[1] !== 23 ? styleRoll : 0.25) }),
+        );
         boss = engine['worldState'].getNpc(BOSS)!;
         const ticks = record(engine, windup);
         expect(boss.position, `roll ${styleRoll}`).toEqual([29, 24]);
@@ -434,7 +446,7 @@ describe('Verzik mistake tracker', () => {
       { tile: [32, 20] as Coordinate, name: 'out of reach with her target on the player' },
     ])('says nothing $name', ({ tile }) => {
       for (const roll of [0, 0.1, 0.5, 0.9]) {
-        const engine = setup({ tile, roll: () => roll });
+        const engine = spendOpener(setup({ tile, roll: () => roll }));
         expect(engine['worldState'].getNpc(BOSS)!.combat.targetId).toBe('player');
         const ticks = record(engine, windup);
         const boss = engine['worldState'].getNpc(BOSS)!;
@@ -446,7 +458,7 @@ describe('Verzik mistake tracker', () => {
 
     it('says nothing when the player is still diagonal after her step', () => {
       for (const roll of [0, 0.1, 0.9]) {
-        const engine = setup({ tile: [28, 22], roll: () => roll });
+        const engine = spendOpener(setup({ tile: [28, 22], roll: () => roll }));
         const boss = engine['worldState'].getNpc(BOSS)!;
         // Held in place, so the windup finds the player diagonal to her corner.
         boss.debuffs = { boundUntilTick: 100 };
@@ -459,24 +471,76 @@ describe('Verzik mistake tracker', () => {
       }
     });
 
+    it('never melees on her first Phase 3 attack, on a fresh start or a jump, then can on the next', () => {
+      // The Blert set: the first P3 attack after all 465 natural transitions is never melee (244 range,
+      // 221 magic), although its target touched her footprint in 446 of them.
+      for (const jump of [false, true]) {
+        const engine = setup({ tile: [32, 22], roll: () => 0.05 });
+        let first = windup;
+        if (jump) {
+          advance(engine, 2);
+          engine.queueEncounterCommand({ encounter: 'verzik', type: 'jump-to-phase', phase: 'phase-three' });
+          first = 3 + windup;
+        }
+        const ticks = record(engine, first + 7);
+        const boss = engine['worldState'].getNpc(BOSS)!;
+        expect(footprintDistance(boss, [32, 22]), `jump ${jump}`).toBe(1);
+        const at = (tick: number) => ticks.find((record) => record.tick === tick)!.styles;
+        expect(at(first), `jump ${jump}`).toHaveLength(1);
+        expect(at(first), `jump ${jump}`).not.toContain('melee');
+        // Melee was not an option, so touching her was no mistake.
+        expect(
+          meleeLines(ticks).filter(([tick]) => tick === first),
+          `jump ${jump}`,
+        ).toEqual([]);
+        expect(at(first + 7), `jump ${jump}`).toEqual(['melee']);
+        expect(meleeLines(ticks).filter(([tick]) => tick === first + 7)).toEqual([[first + 7, MESSAGES.meleeTanked]]);
+      }
+    });
+
+    it('never melees on the first attack after a natural Phase 2 kill, then can on the next', () => {
+      const engine = setup({
+        start: 'phase-two-combat',
+        tile: SIDE,
+        mechanics: { infiniteHealth: true },
+        roll: () => 0.05,
+      });
+      advance(engine, 1, SIDE);
+      engine.setBossHp(0);
+      // The P2 defeat transitions to Phase 3 six ticks later.
+      while (!engine['worldState'].getNpc(BOSS) && engine.currentTick < 12) {
+        advance(engine, engine.currentTick + 1, SIDE);
+      }
+      expect(engine['worldState'].getNpc(BOSS)).toBeDefined();
+      const first = engine['worldState'].getNpc(BOSS)!.spawnTick! + windup;
+      const ticks = record(engine, first + 7, () => SIDE);
+      const at = (tick: number) => ticks.find((record) => record.tick === tick)!.styles;
+      expect(footprintDistance(engine['worldState'].getNpc(BOSS)!, SIDE)).toBe(1);
+      expect(at(first)).toHaveLength(1);
+      expect(at(first)).not.toContain('melee');
+      expect(meleeLines(ticks).filter(([tick]) => tick === first)).toEqual([]);
+      expect(at(first + 7)).toEqual(['melee']);
+    });
+
     it.each([
       [0.1, 'melee', MESSAGES.meleeTanked],
       [0.9, 'range', MESSAGES.meleeChanced],
-    ] as const)('says it for a cardinal windup with roll %s (%s)', (roll, style, line) => {
+    ] as const)('says it for a cardinal windup after the opener with roll %s (%s)', (roll, style, line) => {
       const engine = setup({ tile: [32, 22], roll: () => roll });
-      const ticks = record(engine, windup);
+      const ticks = record(engine, windup + 7);
       expect(ticks.at(-1)!.styles).toEqual([style]);
-      expect(meleeLines(ticks)).toEqual([[windup, line]]);
+      expect(meleeLines(ticks)).toEqual([[windup + 7, line]]);
     });
 
     it('says it once after a diagonal approach ends cardinal', () => {
       for (const roll of [0.1, 0.9]) {
         const engine = setup({ tile: [28, 22], roll: () => roll });
-        const ticks = record(engine, windup);
+        const ticks = record(engine, windup + 7);
         const boss = engine['worldState'].getNpc(BOSS)!;
         expect(footprintDistance(boss, [28, 22]), `roll ${roll}`).toBe(1);
+        // The opener has no melee option, so the line comes with her next attack.
         expect(meleeLines(ticks)).toEqual([
-          [windup, ticks.at(-1)!.styles.includes('melee') ? MESSAGES.meleeTanked : MESSAGES.meleeChanced],
+          [windup + 7, ticks.at(-1)!.styles.includes('melee') ? MESSAGES.meleeTanked : MESSAGES.meleeChanced],
         ]);
       }
     });
@@ -501,14 +565,15 @@ describe('Verzik mistake tracker', () => {
       // footprint. She steps after them on her next turn, whatever the tick.
       const next = windup + 7;
       const stepOut = (stepTick: number, roll: number, lastTick = next) => {
-        const engine = setup({ tile: [32, 22], roll: () => roll });
+        // Past the opener, so the first windup here could melee too.
+        const engine = spendOpener(setup({ tile: [32, 22], roll: () => roll }));
         const ticks = record(engine, lastTick, (tick) => (tick === stepTick ? [32, 21] : undefined));
         expect(engine.getState().playerPosition).toEqual([32, 21]);
         return { engine, ticks, attack: ticks.find(({ tick }) => tick === lastTick)! };
       };
 
       it.each([
-        ['the opening attack', windup],
+        ['the first windup', windup],
         ['a later attack', next],
       ])('never melees a player who stepped two tiles clear the tick before %s', (_, attackTick) => {
         for (const roll of [0, 0.1, 0.16, 0.5, 0.9]) {
@@ -616,10 +681,11 @@ describe('Verzik tank timing feedback', () => {
     [0.1, "I'm PKing my team!"],
     [0.9, 'Was I lucky?'],
   ])('warns when the tank steps under on the windup tick with a combat roll of %s', (roll, overheadText) => {
+    // After the opener, which has no melee option.
     const engine = setup({ tile: exposed, roll: () => roll });
-    advance(engine, windup - 1);
+    advance(engine, windup + 6);
     expect(feedback(engine)).toEqual([]);
-    advance(engine, windup, underneath);
+    advance(engine, windup + 7, underneath);
     expect(engine.getState().playerPosition).toEqual(underneath);
     expect(feedback(engine)).toEqual([
       expect.objectContaining({
@@ -631,7 +697,7 @@ describe('Verzik tank timing feedback', () => {
   });
 
   it('skips the message when the tank is under Verzik by windup', () => {
-    const engine = setup({ tile: exposed });
+    const engine = spendOpener(setup({ tile: exposed, roll: () => 0.05 }));
     advance(engine, windup - 2);
     advance(engine, windup - 1, underneath);
     engine.applyAction({ type: 'attackTarget', targetId: BOSS });
@@ -646,7 +712,7 @@ describe('Verzik tank timing feedback', () => {
     { tile: [32, 20] as Coordinate, roll: 0.1, style: 'magic' },
     { tile: [32, 20] as Coordinate, roll: 0.9, style: 'range' },
   ])('uses $style and skips the warning outside cardinal reach at $tile', ({ tile, roll, style }) => {
-    const engine = setup({ tile, roll: () => roll });
+    const engine = spendOpener(setup({ tile, roll: () => roll }));
     engine['worldState'].getNpc(BOSS)!.combat.targetId = null;
     advance(engine, windup);
     expect(cue(engine)[0]?.animations[0].clipId).toBe(style);
@@ -973,23 +1039,26 @@ describe('Verzik Phase 3', () => {
     { start: 'phase-three', windup: 6, style: 'magic' },
     { start: 'enrage', windup: 5, style: 'melee' },
   ])('uses the $start melee chance on cardinally adjacent windups', ({ start, windup, style }) => {
-    const engine = setup({ start, tile: SIDE, roll: () => 0.25 });
+    const engine = spendOpener(setup({ start, tile: SIDE, roll: () => 0.25 }));
     advance(engine, windup);
     expect(cue(engine)[0]?.animations[0].clipId).toBe(style);
   });
 
   it('locks in melee before the player moves and deals damage two ticks later through melee prayer', () => {
-    const rolls = [0, 0, 0.9999];
-    const engine = setup({ roll: () => rolls.shift() ?? 0.4 });
-    const t = CAPTURES.opening.first;
+    // Her second attack: the opener has no melee option.
+    const rolls: number[] = [];
+    const engine = setup({ mechanics: { infiniteHealth: true }, roll: () => rolls.shift() ?? 0.4 });
+    const t = CAPTURES.opening.first + 7;
     advance(engine, t - 1);
+    rolls.push(0, 0, 0.9999);
     engine.applyAction({ type: 'protectionPrayer', prayer: PrayerType.ProtectMelee });
     advance(engine, t, [32, 20]);
     expect(cue(engine)[0]?.animations[0].clipId).toBe('melee');
     expect(engine.getState().playerPosition).toEqual([32, 20]);
-    expect(engine.getDamageHistory()).toEqual([]);
+    const meleeHits = () => engine.getDamageHistory().filter(({ tick }) => tick > t);
+    expect(meleeHits()).toEqual([]);
     advance(engine, t + 2);
-    expect(engine.getDamageHistory()[0]).toMatchObject({ tick: t + 2, baseDamage: 63, effectiveDamage: 63 });
+    expect(meleeHits()[0]).toMatchObject({ tick: t + 2, baseDamage: 63, effectiveDamage: 63 });
   });
 
   it('measures projectile flight from the tile before a windup step', () => {
@@ -3017,6 +3086,33 @@ describe('Verzik Phase 2 combat', () => {
     expect(countsDown('phase-three', 'restart')).toBe(true);
     expect(countsDown('webs', 'restart')).toBe(true);
     expect(countsDown('enrage', 'restart')).toBe(true);
+  });
+
+  it('names the opening each Start choice and each practice jump leads into', () => {
+    const start = (value?: string) =>
+      encounterOpeningLabel('verzik', { mechanics: value === undefined ? {} : { [VERZIK_START_KEY]: value } });
+    const choices = VERZIK_CONTROLS.mechanicsToggles.find(({ key }) => key === VERZIK_START_KEY)?.choices ?? [];
+    expect(choices.map(({ value }) => [value, start(value)])).toEqual([
+      ['phase-two-entry', 'Phase 2'],
+      ['phase-three', 'Phase 3'],
+      ['webs', 'Phase 3 · Webs'],
+      ['enrage', 'Phase 3 · Enrage'],
+    ]);
+    // The default start, and an unknown saved one, run as the Phase 2 entry.
+    expect(start()).toBe('Phase 2');
+    expect(start('phase-four')).toBe('Phase 2');
+    const jump = (phase: VerzikPracticePhase) =>
+      encounterOpeningLabel('verzik', { command: { encounter: 'verzik', type: 'jump-to-phase', phase } });
+    expect(Object.keys(VERZIK_PHASE_JUMPS).map((phase) => [phase, jump(phase as VerzikPracticePhase)])).toEqual([
+      ['phase-two-combat', 'Phase 2'],
+      ['reds', 'Phase 2 · Reds'],
+      ['phase-three', 'Phase 3'],
+      ['webs', 'Phase 3 · Webs'],
+      ['enrage', 'Phase 3 · Enrage'],
+    ]);
+    // Another encounter names none.
+    expect(encounterOpeningLabel('yama_p3', { mechanics: {} })).toBeNull();
+    expect(encounterOpeningLabel('yama_p3', { command: { encounter: 'yama_p3', type: 'spawn-fireball' } })).toBeNull();
   });
 
   it('sets the east-side start on a fresh entry or a tick-zero setup edit', () => {

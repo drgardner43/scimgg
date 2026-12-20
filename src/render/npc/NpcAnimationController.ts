@@ -82,6 +82,8 @@ export class NpcAnimationController {
   private restoredRemainderMs: number | undefined;
 
   private tickRemainderMs = 0;
+  /** Held time not yet a whole cycle; see {@link advanceHeldIdle}. */
+  private heldRemainderMs = 0;
   private lastPoseKey: string | null = null;
   private _turnReleaseCount = 0;
 
@@ -204,6 +206,21 @@ export class NpcAnimationController {
 
     this.updateBaseTrack(input, wholeTicks);
 
+    this.applyPose();
+  }
+
+  /**
+   * Plays `deltaMs` the fight is held (a fight-start countdown) on an ordinary idle, on its own
+   * remainder. Spawn, attack and death clips, a scripted idle and the update clock stay on the sim
+   * clock, so the fight carries on from the held tick exactly as if it had not been held.
+   */
+  advanceHeldIdle(deltaMs: number): void {
+    const base = this.baseTrack;
+    if (base?.state !== 'idle' || this.animationSet.scriptedIdle) return;
+    this.heldRemainderMs += Math.max(0, deltaMs);
+    const wholeTicks = Math.floor(this.heldRemainderMs / CLIENT_TICK_MS);
+    this.heldRemainderMs -= wholeTicks * CLIENT_TICK_MS;
+    base.elapsedTicks += wholeTicks;
     this.applyPose();
   }
 

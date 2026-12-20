@@ -34,6 +34,8 @@ export interface EncounterNpcTypeRenderConfig {
   walkSeqId?: number;
   /** See {@link import('../npc/animationTypes').NpcAnimationSet.idlePlayMode}. */
   idlePlayMode?: AnimPlayMode;
+  /** See {@link import('../npc/animationTypes').NpcAnimationSet.scriptedIdle}. */
+  scriptedIdle?: boolean;
   attackClips?: Record<string, number>;
   /**
    * `attackClips` keys that take the sequence slot whatever is playing, skipping the forced-priority check: a clip the

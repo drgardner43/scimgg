@@ -2415,6 +2415,11 @@ export class SceneCompositor {
         this.advanceNpcAnimationsToTick(simulationState, interpolatedTick);
       // Advances nothing: applies triggers held for a model that has loaded since, and settles poses.
       this.npcInstanceManager.updateAnimations(0, this.speedMultiplier, []);
+      // The fight-start countdown holds the sim at the end of the displayed tick while the client keeps
+      // animating: this frame's wall time plays ordinary idles only, leaving the NPC clock, positions
+      // and every timed clip where the tick left them, so GO carries on as if there had been no hold.
+      if (ctx.fightStartCountdown === 'holding' && !paused && this.npcInterpFraction === 1)
+        this.npcInstanceManager.advanceHeldIdles((frameDeltaMs ?? 0) * this.speedMultiplier);
       this.reconstructPrunedCorpses(simulationState.npcs);
       frameProfiler.endPhase('npcAnims');
     }

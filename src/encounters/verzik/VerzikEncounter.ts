@@ -113,6 +113,24 @@ export const VERZIK_PHASE_JUMPS = {
   enrage: { label: 'Enrage', hp: ENRAGE_HP },
 } as const satisfies Record<VerzikPracticePhase, { label: string; hp: number }>;
 
+/**
+ * The opening a run's Start or a practice jump leads into, as the arrival card and the countdown name
+ * it beside "Verzik Vitur". The setup and jump buttons keep their short labels (P2, Reds, P3, …).
+ */
+const OPENING_LABELS = {
+  'phase-two-entry': 'Phase 2',
+  'phase-two-combat': 'Phase 2',
+  reds: 'Phase 2 · Reds',
+  'phase-three': 'Phase 3',
+  webs: 'Phase 3 · Webs',
+  enrage: 'Phase 3 · Enrage',
+} as const satisfies Record<Start | VerzikPracticePhase, string>;
+
+/** The opening label of a run's Start or of a practice jump's phase. */
+export function verzikOpeningLabel(opening: Start | VerzikPracticePhase): string {
+  return OPENING_LABELS[opening];
+}
+
 /** A run's start; an absent or unknown value is the default. */
 export function readVerzikStart(value: unknown): Start {
   switch (value) {
@@ -927,7 +945,11 @@ export class VerzikEncounter implements Encounter {
     // turn that started with the player underneath has no melee option either, as for every NPC
     // (`canNpcAttack`), even when her step leaves them cardinal (tob-normal-mage-packet-data-1.txt
     // t2603–2604 casts magic there). One predicate for the style roll and the tracker's line.
+    // The Blert set: the first P3 attack after all 465 natural transitions is never melee (244 range,
+    // 221 magic), though 446 targets touched her; later eligible attacks melee 494 of 2,077 times.
+    const opener = this.phaseThreeOpening === 'phase-three' && boss.combat.lastAttackTick === null;
     const meleeEligible =
+      !opener &&
       boss.combat.targetId === player.id &&
       !boss.combat.startedTurnOverlappingTarget &&
       chebyshevDistanceToRect(...ctx.playerPos, ...boss.previousPosition, boss.size) <= 1 &&

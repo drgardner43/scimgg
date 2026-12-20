@@ -44,6 +44,29 @@ export function resolveTitleParts(name: string, subtitle: string | null): TitleP
   };
 }
 
+/**
+ * The countdown's name line on a restart or a practice jump: the hero name, then the opening the
+ * encounter says the run leads into ("Verzik Vitur · Phase 3 · Webs"), if any.
+ */
+export function countdownEncounterName(displayName: string, openingLabel: string | null): string {
+  const { heroName } = resolveTitleParts(displayName, null);
+  return openingLabel ? `${heroName} · ${openingLabel}` : heroName;
+}
+
+/** The arrival card's metadata line: the variant, the opening and a lesson setup, whichever apply. */
+export function arrivalSubtitle({
+  variant,
+  opening,
+  lessonSetup = false,
+}: {
+  readonly variant?: string | null;
+  readonly opening?: string | null;
+  readonly lessonSetup?: boolean;
+}): string | null {
+  const parts = [variant, opening, lessonSetup ? 'Lesson setup' : null].filter((part): part is string => !!part);
+  return parts.length ? parts.join(' · ') : null;
+}
+
 export const EncounterTitleCard: React.FC<EncounterTitleCardProps> = ({
   encounterName,
   subtitle = null,

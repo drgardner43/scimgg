@@ -59,6 +59,8 @@ export const VERZIK_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
       idleSeqId: VERZIK_THRONE_DEPARTURE.pose,
       walkSeqId: -1,
       idlePlayMode: 'loopFrameStep',
+      // Timed from the fight: a fight-start countdown hold must not run it ahead.
+      scriptedIdle: true,
       depthBias: floorFace,
     },
     { npcTypeId: VERZIK_THRONE.npcTypeId, heightOffset: VERZIK_THRONE_BRIDGE_HEIGHT },

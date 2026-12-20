@@ -20,7 +20,7 @@ import { CreditsModal } from './components/Credits';
 import { DeathModal } from './components/DeathModal';
 import { EncounterPanel } from './components/EncounterPanel';
 import { EncounterPicker } from './components/EncounterPicker';
-import { EncounterTitleCard, resolveTitleParts } from './components/EncounterTitleCard';
+import { arrivalSubtitle, countdownEncounterName, EncounterTitleCard } from './components/EncounterTitleCard';
 import { FpsOverlay } from './components/FpsOverlay';
 import { Grid } from './components/Grid';
 import { GridProviders } from './components/GridProviders';
@@ -1313,6 +1313,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
     fightStartCountdownActive,
     fightStartCountdownPhase,
     fightStartPresentation,
+    fightStartOpeningLabel,
     runAttempt,
     handleFightStartCountdownFinished,
     fastForwardTicks,
@@ -3328,17 +3329,19 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                                   }
                                   layoutName={sceneState.kind === 'encounter' ? encounterDescriptor?.displayName : null}
                                   subtitle={
-                                    sceneState.kind === 'encounter'
+                                    sceneState.kind === 'encounter' && encounterDescriptor?.displayName
                                       ? (() => {
-                                          if (!encounterDescriptor?.displayName) return null;
-                                          const parts: string[] = [];
-                                          const variant = encounterDescriptor?.variants?.find(
+                                          const variant = encounterDescriptor.variants?.find(
                                             (v) => v.encounterKind === activeEncounterKind,
                                           );
-                                          if (variant && variant.encounterKind !== encounterDescriptor?.kind)
-                                            parts.push(variant.name);
-                                          if (tutorialMode) parts.push('Lesson setup');
-                                          return parts.length ? parts.join(' · ') : null;
+                                          return arrivalSubtitle({
+                                            variant:
+                                              variant && variant.encounterKind !== encounterDescriptor.kind
+                                                ? variant.name
+                                                : null,
+                                            opening: fightStartOpeningLabel,
+                                            lessonSetup: tutorialMode,
+                                          });
                                         })()
                                       : null
                                   }
@@ -3348,7 +3351,10 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                                           ...fightStartCountdown,
                                           encounterName:
                                             fightStartPresentation === 'restart' && encounterDescriptor?.displayName
-                                              ? resolveTitleParts(encounterDescriptor.displayName, null).heroName
+                                              ? countdownEncounterName(
+                                                  encounterDescriptor.displayName,
+                                                  fightStartOpeningLabel,
+                                                )
                                               : null,
                                           onFinished: () => handleFightStartCountdownFinished(fightStartCountdown.key),
                                         }

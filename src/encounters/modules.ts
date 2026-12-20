@@ -66,7 +66,13 @@ import { VARDORVIS_MAP_SQUARE } from './vardorvis/constants';
 import { VARDORVIS_CONTROLS } from './vardorvis/controls';
 import { VardorvisEncounter } from './vardorvis/VardorvisEncounter';
 import { VERZIK_MAP_SQUARE, VERZIK_PLAYER_START } from './verzik/constants';
-import { readVerzikStart, VERZIK_CONTROLS, VERZIK_START_KEY, VerzikEncounter } from './verzik/VerzikEncounter';
+import {
+  readVerzikStart,
+  VERZIK_CONTROLS,
+  VERZIK_START_KEY,
+  VerzikEncounter,
+  verzikOpeningLabel,
+} from './verzik/VerzikEncounter';
 import {
   BLOODIED_BLOWS_CONFIG,
   DIVINE_SEVERANCE_CONFIG,
@@ -138,7 +144,18 @@ export interface EncounterCoreModule {
    * Defaults to false: the other commands are aids within the running fight.
    */
   readonly practiceJumpCountdown?: (command: EncounterCommand) => boolean;
+  /**
+   * The opening a fresh run (from its setup) or a practice jump (from its command) leads into, which
+   * the arrival card shows as its subtitle and the countdown after the encounter's name, as in
+   * "Verzik Vitur · Phase 3 · Webs". Null, or absent, names none.
+   */
+  readonly openingLabel?: (opening: EncounterOpening) => string | null;
 }
+
+/** What a run opens on: a fresh run's setup, or the practice jump that replaced the fight. */
+export type EncounterOpening =
+  | { readonly mechanics: Readonly<Partial<MechanicsConfig>> }
+  | { readonly command: EncounterCommand };
 
 /**
  * Options are refused, not ignored the way Yama's factory ignores them: a recorded run whose
@@ -496,6 +513,12 @@ export const ENCOUNTER_CORE_MODULES: readonly EncounterCoreModule[] = [
     fightStartCountdown: (mechanics, start) =>
       start === 'entry' || readVerzikStart(mechanics[VERZIK_START_KEY]) !== 'phase-two-entry',
     practiceJumpCountdown: (command) => command.encounter === 'verzik' && command.type === 'jump-to-phase',
+    openingLabel: (opening) =>
+      'command' in opening
+        ? opening.command.encounter === 'verzik'
+          ? verzikOpeningLabel(opening.command.phase)
+          : null
+        : verzikOpeningLabel(readVerzikStart(opening.mechanics[VERZIK_START_KEY])),
   },
 ];
 
@@ -575,6 +598,11 @@ export function encounterCountsDownFightStart(
   start: 'entry' | 'restart' = 'entry',
 ): boolean {
   return encounterModuleForKind(kind)?.fightStartCountdown?.(mechanics, start) ?? true;
+}
+
+/** The opening a `kind` run leads into, or null (see `openingLabel`). */
+export function encounterOpeningLabel(kind: string, opening: EncounterOpening): string | null {
+  return encounterModuleForKind(kind)?.openingLabel?.(opening) ?? null;
 }
 
 /** Whether `command` in a `kind` run is a practice jump that counts down (see `practiceJumpCountdown`). */

@@ -766,6 +766,57 @@ describe('useSimulationWiring practice jump countdown', () => {
     expect(windups).toEqual([9]);
   });
 
+  it('names the opening the countdown leads into: the jump’s, then the restart’s', () => {
+    const { result, frame, jump } = mount();
+    frame(600);
+    jump();
+    jump({ encounter: 'verzik', type: 'jump-to-phase', phase: 'webs' });
+    frame(1200);
+    expect(result.current.fightStartCountdownPhase).toBe('holding');
+    // The later jump on the tick is the fight that opens.
+    expect(result.current.fightStartOpeningLabel).toBe('Phase 3 · Webs');
+    act(() => result.current.handleReset());
+    expect(result.current.fightStartCountdownPhase).toBe('holding');
+    expect(result.current.fightStartOpeningLabel).toBe('Phase 3');
+  });
+
+  it('names the opening a tick-zero setup edit moves the restart to, in the same countdown', () => {
+    const { result, rerender, frame } = mount();
+    frame(600);
+    act(() => result.current.handleReset());
+    expect(result.current.fightStartCountdownPhase).toBe('holding');
+    expect(result.current.fightStartOpeningLabel).toBe('Phase 3');
+    const key = result.current.fightStartCountdown?.key;
+    for (const [start, label] of [
+      ['webs', 'Phase 3 · Webs'],
+      ['enrage', 'Phase 3 · Enrage'],
+    ] as const) {
+      params = { ...params, activeMechanicsConfig: { ...mechanics, [VERZIK_START_KEY]: start } };
+      rerender(params);
+      expect(result.current.simulationState.currentTick).toBe(0);
+      expect(result.current.fightStartOpeningLabel).toBe(label);
+      expect(result.current.fightStartCountdown?.key).toBe(key);
+    }
+  });
+
+  it('names no opening for an encounter that has none', () => {
+    params = { ...params, sceneState: { kind: 'encounter', encounterKind: 'yama_p3' } };
+    const view = renderHook(useSimulationWiring, { initialProps: params });
+    act(() =>
+      view.result.current.setEngine(
+        new SimulationEngine({
+          encounter: new YamaEncounter(undefined, 1234),
+          combatSeed: 5678,
+          startPos: [31, 37],
+          enableIntro: false,
+        }),
+      ),
+    );
+    act(() => view.result.current.handleReset());
+    expect(view.result.current.fightStartCountdownPhase).toBe('holding');
+    expect(view.result.current.fightStartOpeningLabel).toBeNull();
+  });
+
   it('records the same frames as the run with the countdown off', () => {
     const run = (fightStartCountdownTicks: number | null) => {
       nowMs = 0;
@@ -833,11 +884,16 @@ describe('useSimulationWiring practice jump countdown', () => {
     frame(1200);
     expect(result.current.simulationState.currentTick).toBe(2);
     expect(result.current.fightStartCountdownPhase).toBe('holding');
-    // Queued during the hold, it runs on GO's tick with no second countdown.
+    expect(result.current.fightStartOpeningLabel).toBe('Phase 3 · Webs');
+    const held = result.current.fightStartCountdown;
+    // Queued during the hold, it runs on GO's tick with no second countdown, and the count names it.
     nowMs = 2000;
     jump();
+    expect(result.current.fightStartOpeningLabel).toBe('Phase 3');
+    expect(result.current.fightStartCountdown).toMatchObject({ key: held?.key, endsAtMs: held?.endsAtMs });
     frame(3000);
     expect(result.current.fightStartCountdownPhase).toBe('released');
+    expect(result.current.fightStartOpeningLabel).toBe('Phase 3');
     expect(result.current.simulationState.currentTick).toBe(3);
     for (let tick = 4; tick <= 9; tick++) frame(3000 + (tick - 3) * 600);
     expect(result.current.fightStartCountdownPhase).not.toBe('holding');

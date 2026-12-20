@@ -59,6 +59,11 @@ export interface NpcAnimationSet {
    * loop behavior, for effect NPCs whose idle has a distinct one-time intro.
    */
   idlePlayMode?: AnimPlayMode;
+  /**
+   * The idle is a scripted sequence timed from the fight (e.g. a cutscene pose) rather than an
+   * ordinary looping stance, so a fight-start countdown hold leaves it on the sim clock.
+   */
+  scriptedIdle?: boolean;
   /** See {@link import('../scene/encounterRenderConfig').EncounterNpcTypeRenderConfig.holdFinishedClips}. */
   holdFinishedClips?: boolean;
 }

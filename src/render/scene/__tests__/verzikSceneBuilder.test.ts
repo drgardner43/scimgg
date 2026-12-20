@@ -16,6 +16,7 @@ import {
   VERZIK_PHASE_THREE_SPOTS,
   VERZIK_PHASE_TWO_NPC_ID,
 } from '../../../encounters/verzik/constants';
+import { VERZIK_FALLING_PILLAR, VERZIK_THRONE_DEPARTURE } from '../../../encounters/verzik/phaseTwoOpening';
 import { VERZIK_RENDER_CONFIG } from '../../../encounters/verzik/renderConfig';
 import { VERZIK_START_KEY, VerzikEncounter } from '../../../encounters/verzik/VerzikEncounter';
 import { eventAudioRulesFor } from '../../../hooks/useAudioManager';
@@ -303,6 +304,80 @@ describe.skipIf(skipWithoutRealCache('pinned'))('Verzik frame sounds on the pinn
         expect(run.heard.slice(from).filter(({ id }) => id === 3990)).toEqual([]);
       } finally {
         run.dispose();
+      }
+    },
+    REAL_CACHE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    'plays the Phase 2 entry the same after GO whether or not a countdown held it',
+    async () => {
+      const { cache, info } = pinned;
+      const configs = cache.getIndex(2);
+      const models = new IndexModelLoader(cache.getIndex(7));
+      const npcs = new NpcModelLoader(new ArchiveNpcTypeLoader(info, configs.getArchive(9)), models);
+      const animation = new AnimationSystem();
+      animation.initialize(info, cache.getIndex(0), cache.getIndex(1), configs.getArchive(12), cache.getIndex(22));
+      const scriptedSeqs = new Set<number>([VERZIK_THRONE_DEPARTURE.pose, VERZIK_FALLING_PILLAR.sequenceId]);
+
+      /** The entry's scripted poses and frame sounds on every cycle of ticks 1–14, after `heldCycles` of hold. */
+      const entry = async (heldCycles: number) => {
+        let drawnCycle = 0;
+        const flaps: string[] = [];
+        const scene = new VerzikSceneCompositor();
+        scene.setFrameSoundTracker(
+          new FrameSoundTracker({
+            play: (id: number, _options: SoundPlayOptions, trigger: string) =>
+              flaps.push(`${drawnCycle}:${id}:${trigger}`),
+          } as unknown as AudioEngine),
+        );
+        const engine = new SimulationEngine({ encounter: new VerzikEncounter(), enableIntro: false, combatSeed: 1 });
+        const player = engine.getState().playerPosition;
+        const draw = (interpolatedTick: number, held = false) =>
+          scene.build(
+            {
+              simulationState: engine.getState(),
+              events: engine.getLastTickEvents(),
+              options: SCENE_OPTIONS,
+              interaction: { hoveredTile: null, targetTile: null },
+              interpolatedTick,
+              frameDeltaMs: 20,
+              speedMultiplier: 1,
+              ...(held ? { fightStartCountdown: 'holding' as const } : {}),
+            },
+            new Projection3D({ width: 800, height: 600, dpr: 1 }),
+            { width: 800, height: 600, dpr: 1 },
+          );
+        scene.setEncounterRenderConfig(VERZIK_RENDER_CONFIG);
+        await scene.loadNpc(npcs, animation);
+        try {
+          for (let cycle = 0; cycle <= CLIENT_CYCLES_PER_TICK; cycle++) draw(cycle / CLIENT_CYCLES_PER_TICK);
+          for (let cycle = 0; cycle < heldCycles; cycle++) draw(1, true);
+          const poses: string[] = [];
+          flaps.length = 0;
+          for (let tick = 1; tick <= 14; tick++) {
+            engine.advanceTick(player);
+            for (let cycle = 0; cycle < CLIENT_CYCLES_PER_TICK; cycle++) {
+              drawnCycle = tick * CLIENT_CYCLES_PER_TICK + cycle;
+              draw(tick + cycle / CLIENT_CYCLES_PER_TICK);
+              for (const state of scene['collectActorFrameStates']())
+                if (scriptedSeqs.has(state.seqId)) poses.push(`${drawnCycle}:${state.actorId}:${state.currentFrame}`);
+            }
+          }
+          return { poses, flaps };
+        } finally {
+          scene.dispose();
+        }
+      };
+
+      const unheld = await entry(0);
+      expect(unheld.poses.some((pose) => pose.includes(VERZIK_THRONE_DEPARTURE.id))).toBe(true);
+      expect(unheld.poses.some((pose) => pose.includes('pillar'))).toBe(true);
+      expect(unheld.flaps.some((flap) => flap.includes(':3961:'))).toBe(true);
+      for (const heldTicks of [3, 5]) {
+        const held = await entry(heldTicks * CLIENT_CYCLES_PER_TICK);
+        expect(held.poses, `${heldTicks}-tick hold`).toEqual(unheld.poses);
+        expect(held.flaps, `${heldTicks}-tick hold`).toEqual(unheld.flaps);
       }
     },
     REAL_CACHE_TEST_TIMEOUT_MS,

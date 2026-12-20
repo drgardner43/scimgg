@@ -97,6 +97,36 @@ describe('NpcAnimationController', () => {
     expect(sought['tickRemainderMs']).toBe(10);
   });
 
+  it('plays held time on an ordinary idle only, leaving clips, a scripted idle and the update clock', () => {
+    const idle = createFrameClip('idle', [100, 101, 102], [2, 3, 5]);
+    const attack = createFrameClip('attack', [200, 201, 202], [4, 4, 4]);
+    /** The frame shown after `heldCycles` of hold half a cycle in, and on each of the 8 cycles after GO. */
+    const play = (heldCycles: number, scriptedIdle: boolean, clip?: FrameClipRef) => {
+      const controller = new NpcAnimationController({
+        animationSet: { idle, scriptedIdle },
+        modelAdapter: createMockAdapter(),
+      });
+      if (clip) controller.triggerAttack({ clip });
+      controller.update(makeInput({ deltaMs: 0 }));
+      controller.update(makeInput({ deltaMs: 10 }));
+      for (let cycle = 0; cycle < heldCycles; cycle++) controller.advanceHeldIdle(CLIENT_TICK_MS);
+      const held = controller.getFrameState()?.currentFrameIndex;
+      expect(controller['tickRemainderMs']).toBe(10);
+      const afterGo = Array.from({ length: 8 }, () => {
+        controller.update(makeInput());
+        return controller.getFrameState()?.currentFrameIndex;
+      });
+      return { held, afterGo };
+    };
+
+    // An ordinary idle plays on through the hold.
+    expect(play(0, false).held).toBe(0);
+    expect(play(5, false).held).toBe(2);
+    // A clip playing over it, and a scripted idle, carry on after GO exactly as without the hold.
+    expect(play(5, false, attack)).toEqual(play(0, false, attack));
+    expect(play(5, true)).toEqual(play(0, true));
+  });
+
   it('restores a corpse at its local death age without updating intermediate poses', () => {
     const animationSet = { ...createMockAnimSet(), death: createFrameClip('death', [100, 101, 102], [20, 20, 20]) };
     const reference = new NpcAnimationController({ animationSet, modelAdapter: createMockAdapter() });
