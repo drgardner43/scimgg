@@ -2367,6 +2367,36 @@ describe('Verzik Phase 3', () => {
     ]);
   });
 
+  it('rebuilds the opening practice wave from its seeds and clears it on a fresh run', () => {
+    const engine = new SimulationEngine({
+      encounter: new VerzikEncounter(),
+      enableIntro: false,
+      mechanics: { [VERZIK_START_KEY]: 'phase-two-combat' },
+      startPos: [36, 25],
+      combatSeed: 7,
+    });
+    const run = engine.getRunConfig();
+    const seeds = { openingNylocas: 3, openingLayout: 1 };
+    engine.reset([36, 25], { ...run, encounter: { ...run.encounter, seeds } });
+    expect(engine.getRunConfig().encounter.seeds).toEqual(seeds);
+    const rebuilt = createSimulationEngineFromRunConfig(engine.getRunConfig(), null)!;
+    advance(engine, 3);
+    advance(rebuilt, 3);
+    expect(rebuilt.getState().npcs).toEqual(engine.getState().npcs);
+    expect(engine.getState().npcs.map((npc) => npc.position)).toEqual(
+      expect.arrayContaining([
+        [21, 27],
+        [40, 27],
+        [31, 32],
+      ]),
+    );
+    engine.reset([36, 25]);
+    expect(engine.getRunConfig().encounter.seeds).toEqual({});
+    engine.reset([36, 25], run);
+    advance(engine, 3);
+    expect(engine.getState().npcs).toHaveLength(2);
+  });
+
   it.each(NYLO_NORTH_SPAWN.npcTypeIds)('spawns solo Nylocas %s on the north tile', (npcTypeId) => {
     const engine = setup({
       tile: [32, 29],

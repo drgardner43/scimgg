@@ -97,6 +97,7 @@ import {
   greenBallDamage,
   meleeHits,
   moveTornado,
+  PHASE_TWO_OPENING_DELAY,
   SPECIALS,
   TANK_PATIENCE,
   TORNADO_FIRST_STEP,
@@ -431,6 +432,8 @@ export class VerzikEncounter implements Encounter {
   private greenBall: GreenBall | null = null;
   /** Whom each combat Nylocas chases, by its id. */
   private readonly nylocasTargets = new Map<ActorId, ActorId>();
+  /** A practice take can pin a recorded team layout for the first solo throw. */
+  private openingWave: { tiles: readonly Coordinate[]; index: number } | undefined;
   /** The last practice jump's tick; the renderer drops the replaced fight's earlier cues. */
   private cueCutBeforeTick: number | null = null;
   private outcome: EncounterOutcome = ACTIVE_ENCOUNTER_OUTCOME;
@@ -482,7 +485,8 @@ export class VerzikEncounter implements Encounter {
     const openingExists = openingIds.some((id) => ctx.world.getNpc(id));
     const changesPlayerStart = start === 'phase-two-entry' || this.start === 'phase-two-entry';
     this.start = start;
-    this.reset();
+    this.players.reset();
+    this.resetFight();
     if (!openingExists) return;
     for (const id of openingIds) ctx.despawnNpc(id);
     if (changesPlayerStart) ctx.placePlayer(this.getDefaultPlayerStart(mechanics));
@@ -515,7 +519,13 @@ export class VerzikEncounter implements Encounter {
     });
   }
 
-  reset(): void {
+  reset(seeds?: Record<string, unknown>): void {
+    const { openingNylocas: count, openingLayout: index } = seeds ?? {};
+    const wave =
+      typeof count === 'number' && typeof index === 'number' && Number.isInteger(index)
+        ? VERZIK_NYLO_WAVES.get(count)?.[index]
+        : undefined;
+    this.openingWave = wave && typeof index === 'number' ? { tiles: wave.tiles, index } : undefined;
     this.players.reset();
     this.resetFight();
   }
@@ -551,8 +561,9 @@ export class VerzikEncounter implements Encounter {
     this.outcome = ACTIVE_ENCOUNTER_OUTCOME;
   }
 
-  getSeeds() {
-    return {};
+  getSeeds(): Record<string, unknown> {
+    if (!this.openingWave) return {};
+    return { openingNylocas: this.openingWave.tiles.length, openingLayout: this.openingWave.index };
   }
 
   getDefaultMechanicsConfig() {
@@ -1630,8 +1641,13 @@ export class VerzikEncounter implements Encounter {
   private summonNylocas(ctx: EncounterContext): void {
     const roll = ctx.rollCombat ?? (() => 0);
     const living = livingPlayers(ctx).length;
+    const practice =
+      living === 1 && this.start === 'phase-two-combat' && ctx.tick === PHASE_TWO_OPENING_DELAY
+        ? this.openingWave
+        : undefined;
     const count = living === 1 ? 1 : 1 + Math.floor(roll() * living);
-    for (const [index, position] of this.nylocasTiles(count, ctx, roll).entries()) {
+    const tiles = practice?.tiles ?? this.nylocasTiles(count, ctx, roll);
+    for (const [index, position] of tiles.entries()) {
       const variant = VERZIK_NYLOCAS[Math.floor(roll() * VERZIK_NYLOCAS.length)];
       const id = `verzik-nylo-${ctx.tick}${index === 0 ? '' : `-${index + 1}`}`;
       ctx.spawnNpc(createVerzikNylocas({ id, variant, position, tick: ctx.tick, raidScale: this.raidScale }));
