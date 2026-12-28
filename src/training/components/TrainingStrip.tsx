@@ -181,7 +181,11 @@ function Console({
   const ready = phase === 'ready' && !guidedDone;
   const isDrill = mode === 'solo';
   const running = phase === 'live' || (phase === 'watching' && !!transport?.playing);
-  const repeat = isDrill && (phase === 'live' || phase === 'verdict' || (phase === 'preparing' && !!latest));
+  const repeat =
+    isDrill &&
+    !view.pauseAfterAttempt &&
+    !view.awaitsRestart &&
+    (phase === 'live' || phase === 'verdict' || (phase === 'preparing' && !!latest));
   function command(text: string, run: () => void, enabled: boolean, primary = false) {
     if (!enabled) return null;
     const onClick = () => {
@@ -211,7 +215,14 @@ function Console({
         ? command(mode === 'watch' ? (watchAgainLabel(view) ?? 'Watch again') : 'Replay miss', controls.play, true)
         : null;
   const verdictMiss = isDrill && phase === 'verdict' && latest?.outcome === 'miss' ? latest : null;
-  const issue = phase === 'error' || (phase === 'preparing' && !repeat && !note) ? stripMessage(view) : note;
+  const end = view.attemptEnd;
+  const issue =
+    phase === 'error' ||
+    (phase === 'preparing' && !repeat && !note) ||
+    (isDrill && phase === 'verdict' && !view.ending && !note) ||
+    end
+      ? stripMessage(view)
+      : note;
   // An open unit need not have a receipt yet. Never attach a later slip to the first slip's replay.
   const liveAnchor =
     view.missed &&
@@ -402,7 +413,12 @@ function Console({
                       {issue.text}
                     </p>
                   )}
-                  {miss && view.missed?.tip && <small className="ts-tip">{view.missed.tip}</small>}
+                  {end?.fight === 'paused' && end.tip && <small className="ts-tip">{end.tip}</small>}
+                  {end?.fight === 'paused' && end.measures.length > 0 && (
+                    <small>{end.measures.map(({ name, count }) => `${name} ${count}`).join(' · ')}</small>
+                  )}
+                  {!end && miss && view.missed?.tip && <small className="ts-tip">{view.missed.tip}</small>}
+                  {end?.fight === 'paused' && <small>Keep fighting for unscored practice.</small>}
                   <div className="ts-verdict-keys">
                     {reviewMiss &&
                       command(
@@ -414,14 +430,23 @@ function Console({
                         },
                         true,
                       )}
-                    {view.awaitsRestart
-                      ? command('Play again', controls.restart, actions.restart, true)
-                      : repeat &&
-                        phase === 'verdict' && (
-                          <small className="ts-rearm">
-                            Repeats soon<span className="ts-rearm-extra">, or restart now</span>.
-                          </small>
-                        )}
+                    {end ? (
+                      <>
+                        {command('Try again', controls.restart, actions.restart, true)}
+                        {controls.keepFighting &&
+                          command('Keep fighting', controls.keepFighting, end.fight === 'paused')}
+                        {command('Other lessons', onLessons, true)}
+                      </>
+                    ) : view.awaitsRestart ? (
+                      command('Play again', controls.restart, actions.restart, true)
+                    ) : (
+                      repeat &&
+                      phase === 'verdict' && (
+                        <small className="ts-rearm">
+                          Repeats soon<span className="ts-rearm-extra">, or restart now</span>.
+                        </small>
+                      )
+                    )}
                   </div>
                   {phase === 'error' && view.error?.detail && (
                     <>
@@ -484,7 +509,11 @@ function Console({
                 tabIndex={-1}
                 aria-pressed={selected}
                 aria-label={label}
-                hint={view.awaitsRestart && key === 'solo' ? 'Play at full speed.' : MODE_HINTS[key]}
+                hint={
+                  (view.pauseAfterAttempt || view.awaitsRestart) && key === 'solo'
+                    ? 'Play at full speed.'
+                    : MODE_HINTS[key]
+                }
                 disabled={!enabled || selected}
                 onClick={() => {
                   closePage();

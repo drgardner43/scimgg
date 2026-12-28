@@ -172,6 +172,42 @@ describe('TrainingSession in Solo, one-shot', () => {
   });
 });
 
+describe('a lesson that pauses after an attempt', () => {
+  const paused = tech({ ...prayerSwitch, id: 'pause-for-feedback', pauseAfterAttempt: true });
+
+  it('holds the result, lets the player continue without scoring again, and retries from the start', async () => {
+    const { host, session, view } = open(paused);
+    await host.settle();
+    session.start();
+    session.keepFighting();
+    host.tickUntil(() => view().phase === 'verdict');
+    host.elapse(30_000);
+    expect(host.clock).toBe('held');
+    expect(host.input).toBe('blocked');
+    expect(view()).toMatchObject({
+      awaitsRestart: true,
+      attemptEnd: { passed: false, fight: 'paused' },
+      stats: { attempts: 1, cleanPasses: 0 },
+    });
+    const receipt = view().receipts[0];
+    session.keepFighting();
+    expect(host.input).toBe('allowed');
+    expect(host.ticks(3)).toBe(3);
+    expect(view().attemptEnd?.fight).toBe('playing');
+    expect(view().receipts).toEqual([receipt]);
+    session.restart();
+    await host.settle();
+    expect(view()).toMatchObject({ phase: 'live', tick: 18, awaitsRestart: false });
+    expect(view().attemptEnd).toBeUndefined();
+    host.tickUntil(() => view().cycle !== null);
+    host.learner(protect('range'));
+    host.tickUntil(() => view().phase === 'verdict');
+    expect(view().attemptEnd).toMatchObject({ passed: true, fight: 'paused' });
+    expect(view().stats).toMatchObject({ attempts: 2, cleanPasses: 1 });
+    session.exit();
+  });
+});
+
 describe('TrainingSession in Solo, open-ended', () => {
   it('counts cycles through pass, miss and pass, and never stops or pauses', async () => {
     const { host, session, view } = open(waveLane);

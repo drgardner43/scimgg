@@ -325,6 +325,7 @@ export function useTraining({
       startDrill: () => session.startDrill(),
       startGuided: () => session.startGuided(),
       restart: () => session.restart(),
+      keepFighting: () => session.keepFighting(),
       solo: () => session.solo(),
       guided: () => session.guided(),
       watch: () => session.watch(),

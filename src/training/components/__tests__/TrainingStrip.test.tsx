@@ -32,7 +32,7 @@ const LIVE_ACTIONS = {
 const WATCH_ACTIONS = { ...LIVE_ACTIONS, restart: false } as const;
 
 /** Every control but `authoring`, which only development builds' sessions offer. */
-type MockControls = { [K in Exclude<keyof TrainingControls, 'authoring'>]: Mock<TrainingControls[K]> };
+type MockControls = { [K in Exclude<keyof TrainingControls, 'authoring'>]: Mock<NonNullable<TrainingControls[K]>> };
 
 function controls(): MockControls {
   return {
@@ -41,6 +41,7 @@ function controls(): MockControls {
     startGuided: vi.fn(),
     canReview: vi.fn(),
     restart: vi.fn(),
+    keepFighting: vi.fn(),
     solo: vi.fn(),
     guided: vi.fn(),
     watch: vi.fn(),
@@ -678,6 +679,44 @@ describe('Practice console', () => {
     expect(strip()).not.toHaveTextContent(REASON);
     expect(strip()).not.toHaveTextContent(missed.tip);
   });
+  it('shows the result and lets the learner repeat, play on, or choose another lesson', () => {
+    const { c, onLessons } = mount(
+      run([miss], {
+        phase: 'verdict',
+        pauseAfterAttempt: true,
+        awaitsRestart: true,
+        attemptEnd: {
+          passed: false,
+          reason: 'You moved too late.',
+          tip: 'Move a tick earlier.',
+          fight: 'paused',
+          measures: [{ name: 'Swings', count: 3 }],
+        },
+      }),
+    );
+    expect(strip()).toHaveTextContent('You moved too late.');
+    expect(strip()).toHaveTextContent('Move a tick earlier.');
+    expect(strip()).toHaveTextContent('Swings 3');
+    expect(strip()).not.toHaveTextContent('Repeats soon');
+    click('Try again');
+    click('Keep fighting');
+    click('Other lessons');
+    expect(c.restart).toHaveBeenCalledOnce();
+    expect(c.keepFighting).toHaveBeenCalledOnce();
+    expect(onLessons).toHaveBeenCalledOnce();
+  });
+
+  it('shows a clean verdict before a short drill repeats', () => {
+    mount(
+      run([], {
+        phase: 'verdict',
+        lastVerdict: { passed: true, tick: 12, sectionId: null, cycle: null, evidence: null, reason: null },
+      }),
+    );
+    expect(strip()).toHaveTextContent('Clean.');
+    expect(strip()).toHaveTextContent('Repeats soon');
+  });
+
   it('only offers Play again when the ending rests, and starts the next attempt on request', () => {
     const { c } = mount(run([], { phase: 'verdict', ending: 'The fight is over.', awaitsRestart: true }));
     expect(strip()).not.toHaveTextContent('Repeats soon');

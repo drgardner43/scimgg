@@ -130,6 +130,7 @@ export function TrainingStripPreview({ fixture, ticks }: { fixture: TrainingStri
       startGuided: record('startGuided'),
       canReview: (id) => TRAINING_STRIP_FIXTURES[fixture].reviewableReceipt === id,
       restart: record('restart'),
+      keepFighting: record('keepFighting'),
       solo: record('solo'),
       guided: record('guided'),
       watch: record('watch'),

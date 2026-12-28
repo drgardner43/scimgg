@@ -541,7 +541,11 @@ function Picker({
               >
                 {label}
               </OsrsButton>
-              <span id={`tp-preview-detail-${mode}`}>{detail}</span>
+              <span id={`tp-preview-detail-${mode}`}>
+                {mode === 'drill' && shown.pauseAfterAttempt
+                  ? 'Play at full speed. Pause for results after each run.'
+                  : detail}
+              </span>
             </div>
           ))}
         </div>

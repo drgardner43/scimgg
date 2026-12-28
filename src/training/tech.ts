@@ -190,6 +190,12 @@ export function tech(definition: Tech): Tech {
       'purpose',
     );
   }
+  if (
+    definition.pauseAfterAttempt &&
+    definition.sections.some((section) => section.endsWhen || section.until || (section.count ?? 1) > 1)
+  ) {
+    fail('pauseAfterAttempt', 'expected a single bounded attempt', 'sections');
+  }
   if (definition.topic !== undefined && (definition.topic.trim() === '' || /\n/.test(definition.topic))) {
     fail('topic', 'expected a one-line label for the mechanic or style it is about', 'topic');
   }

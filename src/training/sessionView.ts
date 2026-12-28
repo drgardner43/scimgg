@@ -85,6 +85,15 @@ export interface TrainingSessionView {
    * The session always sets it; optional only so hand-built views compile.
    */
   readonly awaitsRestart?: boolean;
+  readonly pauseAfterAttempt?: true;
+  /** A paused lesson's feedback stays with the attempt, even if the player continues unscored. */
+  readonly attemptEnd?: {
+    readonly passed: boolean;
+    readonly reason: string | null;
+    readonly tip: string | null;
+    readonly fight: 'paused' | 'playing' | 'ended';
+    readonly measures: CycleReport['measures'];
+  };
   /**
    * The line said between decisions right now, for as long as it takes to read (`readingTicks`), after
    * it happens; see {@link NoteView}.
@@ -756,6 +765,7 @@ export interface TechListing {
   readonly progress: TechProgress | null;
   /** What the player wants from it, its picker group; null when it has none. */
   readonly purpose: TechPurpose | null;
+  readonly pauseAfterAttempt?: true;
   /** The mechanic or style it is about, one short label; null when it names none. */
   readonly topic: string | null;
   /** Its encounter binding's line for `topic` (`Situation.trainingMenu.topics`); null when there is none. */
@@ -779,6 +789,7 @@ export function listTechs(techs: readonly Tech[], encounterKind: string): readon
       unit: judgedUnit(tech),
       progress: progress.get(tech.id) ?? null,
       purpose: tech.purpose ?? null,
+      ...(tech.pauseAfterAttempt && { pauseAfterAttempt: true as const }),
       topic: tech.topic ?? null,
       topicLine: (tech.topic && tech.situation.trainingMenu?.topics[tech.topic]) || null,
       about: tech.about ?? null,

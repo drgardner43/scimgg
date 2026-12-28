@@ -369,6 +369,25 @@ const FIXTURES = {
     recent: results('++-+++-+++'),
     tick: 405,
   }),
+  'attempt-paused': fakeTrainingView({
+    ...DECISION,
+    phase: 'verdict',
+    actions: LIVE_ACTIONS,
+    title: 'Phase 3 tanking · Step under',
+    pauseAfterAttempt: true,
+    awaitsRestart: true,
+    attemptEnd: {
+      passed: false,
+      reason: 'Verzik could melee you. Move one tick before she attacks.',
+      tip: 'Verzik attacks every 7 ticks. Step under on 6, click her on 7.',
+      fight: 'paused',
+      measures: [
+        { name: 'Scythe swings', count: 4 },
+        { name: 'Protected hits', count: 2 },
+        { name: 'Off-prayer hits', count: 1 },
+      ],
+    },
+  }),
   'verdict-pass': fakeTrainingView({
     ...DECISION,
     phase: 'verdict',

@@ -140,6 +140,16 @@ export function stripMessage(view: TrainingSessionView): StripMessage {
       flashKey: null,
     };
   }
+  if (view.attemptEnd) {
+    const { passed, reason, fight } = view.attemptEnd;
+    if (fight === 'playing')
+      return { tone: 'neutral', lead: 'Free practice.', text: 'The lesson is complete.', flashKey: null };
+    if (fight === 'ended')
+      return { tone: 'neutral', lead: 'Fight ended.', text: 'The lesson is complete.', flashKey: null };
+    return passed
+      ? { tone: 'pass', lead: 'Clean run.', text: 'All required steps and attacks were on time.', flashKey: null }
+      : { tone: 'miss', lead: 'Missed.', text: reason ?? 'You missed a step.', flashKey: null };
+  }
   if (view.mode === 'guided') return guidedMessage(view, summary);
   if (view.mode === 'watch') {
     if (view.transport?.ended) {

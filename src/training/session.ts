@@ -116,7 +116,7 @@ export type TrainingControls = Pick<
   | 'replay'
   | 'setHelp'
   | 'exit'
-> & { readonly authoring?: AuthoringControls };
+> & { readonly authoring?: AuthoringControls; readonly keepFighting?: () => void };
 
 /** Recording a take by playing: see `TrainingSession.record`. */
 export type AuthoringControls = Pick<TrainingSession, 'record' | 'stopRecording' | 'discardRecording'>;
@@ -208,6 +208,8 @@ interface Run {
   readonly judge: TechJudge;
   readonly seekTick: number;
   lastTick: number;
+  /** Only a settled, paused lesson can hand its live fight back to the player. */
+  fight: 'paused' | 'playing' | 'ended';
   update: JudgeUpdate | null;
   /** Each opened cycle's start tick, by `sectionId:cycle`, for Review's range. */
   readonly starts: Map<string, number>;
@@ -400,8 +402,8 @@ export class TrainingSession<Frame = unknown> {
   /** How long the verdict showing now waits before the next attempt (`TrainingSessionView.verdictWaitMs`). */
   private verdictWaitMs: number | null = REARM_DELAY_MS;
   /**
-   * A whole fight (`purpose: 'fight'`) does not start again by itself: when it ends, in a Drill or in
-   * Guided, it rests on its ending until the learner restarts. Every other lesson repeats.
+   * Whole fights and lessons that ask for a pause rest at the end of their scored window.
+   * Only the latter can hand control back to the learner without restarting.
    */
   private readonly restsAtEnd: boolean;
   /** The tip the latest failing verdict is shown with (`failed`); read only while `lastVerdict` is that miss. */
@@ -489,7 +491,7 @@ export class TrainingSession<Frame = unknown> {
     this.openEnded = practicesOpenEnded(lesson);
     this.builtOn = options.builtOn ?? null;
     this.sectionNames = sectionNamesOf(lesson);
-    this.restsAtEnd = lesson.purpose === 'fight';
+    this.restsAtEnd = lesson.purpose === 'fight' || lesson.pauseAfterAttempt === true;
     this.practiceRefs = practiceRefsOf(lesson);
     this.performer = scriptedPerformer(exampleTake(this.tech), this.tech);
     this.progress = loadTechProgress(lesson.id, lesson.goalVersion);
@@ -569,6 +571,16 @@ export class TrainingSession<Frame = unknown> {
     if (this.mode === 'watch') this.watch();
     else if (!this.started || this.phase === 'error') this.readyIn(this.mode);
     else this.rearm();
+  }
+
+  /** Resume the current fight without reopening the judge or filing another result. */
+  keepFighting(): void {
+    const run = this.run;
+    if (this.exited || run === null || this.snapshot.attemptEnd?.fight !== 'paused') return;
+    run.fight = 'playing';
+    this.host.setLearnerInput('allowed');
+    this.host.releaseClock('player');
+    this.publish();
   }
 
   /** Shows the demonstration from the situation, learner input blocked. */
@@ -1011,6 +1023,7 @@ export class TrainingSession<Frame = unknown> {
       judge: new TechJudge(this.tech, seekTick, kind === 'solo' || kind === 'guided' ? 'practice' : 'bounded'),
       seekTick,
       lastTick: seekTick,
+      fight: 'paused',
       update: null,
       starts: new Map(),
       anchored: false,
@@ -1055,6 +1068,12 @@ export class TrainingSession<Frame = unknown> {
   }
 
   private observe(run: Run, event: HostEvent): void {
+    if (event.type === 'fight-ended' || (event.type === 'tick' && event.fightEnded)) run.fight = 'ended';
+    if (run.judge.done && this.lesson.pauseAfterAttempt && (run.kind === 'solo' || run.kind === 'guided')) {
+      if (event.type === 'tick') run.lastTick = event.sample.tick;
+      if (event.type === 'fight-ended') this.holdAtEnd(run.generation);
+      return;
+    }
     // After a one-shot verdict the fight runs on until the re-arm; nothing more is judged.
     if (run.kind === 'solo' && this.phase !== 'live') return;
     // After Guided's attempt finished, likewise.
@@ -1732,7 +1751,7 @@ export class TrainingSession<Frame = unknown> {
         ...shown,
       });
     } else this.misses.clear();
-    // A whole fight is a place to stop: its end rests there, held, until the learner restarts.
+    // Hold the result until the learner chooses what to do next.
     if (this.restsAtEnd) {
       this.verdictWaitMs = null;
       this.holdAtEnd(run.generation);
@@ -1759,7 +1778,7 @@ export class TrainingSession<Frame = unknown> {
   }
 
   /**
-   * Holds the fight at a whole fight's end: the clock stopped and the learner's input blocked, until
+   * Holds the fight at a lesson's end: the clock stopped and the learner's input blocked, until
    * they restart, change mode or exit (each of which sets the fight up afresh). Fight audio is not
    * suspended, as a Guided hold suspends it: this fight does not go on, so a sound already playing
    * (the death's) finishes, and no new one starts while no tick runs. An end the Tech names
@@ -2235,7 +2254,24 @@ export class TrainingSession<Frame = unknown> {
           };
     const summarySpan = spanId === null || spanId === 'entry' ? null : this.span(spanId);
 
+    const attemptEnd =
+      this.lesson.pauseAfterAttempt && run?.judge.done && (run.kind === 'solo' || this.guidedPlayedThrough)
+        ? run.judge.result()
+        : null;
     const view: TrainingSessionView = {
+      ...(this.lesson.pauseAfterAttempt && { pauseAfterAttempt: true as const }),
+      ...(attemptEnd &&
+        run && {
+          attemptEnd: {
+            passed: attemptEnd.verdict.passed,
+            reason: attemptEnd.verdict.passed ? null : attemptEnd.verdict.reason,
+            tip: attemptEnd.verdict.passed
+              ? null
+              : this.tipFor(attemptEnd.verdict.evidence, attemptEnd.verdict.untipped),
+            fight: run.fight,
+            measures: attemptEnd.cycles.flatMap(({ report }) => report?.measures ?? []),
+          },
+        }),
       techId: tech.id,
       title: tech.title,
       summary: summarySpan?.summary ?? tech.sections[0].summary ?? null,

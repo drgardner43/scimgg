@@ -570,6 +570,11 @@ Nothing the framework says while the fight runs changes faster than it can be re
 
 - **`until.ending` and `endsWhen.ending`** are shown when their signal ends the run
   (`TrainingSessionView.ending`) and are filed on a receipt.
+- **A short lesson with `pauseAfterAttempt`** holds the fight after the attempt in Drill or Guided.
+  Drill records its usual result. Guided shows feedback without counting an attempt. Try again
+  resets the situation. Keep fighting resumes from the same tick without judging further play.
+  It is available while the fight is still going. Lessons with repeated sections or ending signals
+  use their own cycle and ending rules.
 - **A whole fight** (`purpose: 'fight'`) does not start again by itself. When it ends, in a Drill
   or in Guided, it rests on its ending with the clock held and input blocked until the learner
   restarts (`awaitsRestart`, `holdAtEnd`).

@@ -210,6 +210,12 @@
   flex-direction: column;
   flex-basis: 100%;
 }
+.ts-verdict-keys:has(.osrs-btn) {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+}
 .ts-verdict-keys:empty {
   display: none;
 }

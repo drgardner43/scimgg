@@ -749,6 +749,8 @@ export interface Tech {
   readonly spawns?: Readonly<Record<string, SpawnKind>>;
   /** What the player wants from it (see {@link TECH_PURPOSES}); its group in the picker. Absent, it is listed after the groups. */
   readonly purpose?: TechPurpose;
+  /** A short lesson that pauses for feedback and lets the learner continue the same fight. */
+  readonly pauseAfterAttempt?: true;
   /**
    * One short label for the mechanic or style it is about ("Shadow Crash", "Void flares", "Melee"),
    * shown with it. Techs of one topic are kept together within their group. On a `method` it is
