@@ -326,6 +326,30 @@ At Phase 2's active morph, the 16 group recorders have 15–50% special attack e
 Phase 2 checkpoint starts a new player with 100%. From that checkpoint, the same player's
 special attack energy and regeneration carry through the Phase 3 transition.
 
+### Phase 2 Boak routes
+
+The [Boak guide at 1:00](https://youtu.be/JuaAT1E3QrY?t=60) shows the west turn toward
+the northwest and the east turn toward the southeast. The one-spawn lessons use those turns
+with a combat Nylocas spawning at (31,32) on the opening throw. On the east route the player
+cuts back east to draw that Nylocas away before returning south for the last swing.
+
+The larger lessons use one of the [team layouts](#combat-nylocas-in-a-team) for the opening
+throw, with the raid scale set to the selected count. The solo player draws every Nylocas.
+These are practice setups. They use the same pursuit, fuse and blast rules as the fight.
+
+The [room test](../../src/training/content/verzik/__tests__/boak.test.ts) plays all ten takes
+from the Phase 2 combat start with the Scythe preset and the pinned room collision map.
+Every take swings on ticks 3, 8 and 13 and clears the wave without a bounce or a hit.
+Repeated ticks mark simultaneous explosions.
+
+| Nylocas | East explosion ticks | West explosion ticks |
+| --- | --- | --- |
+| 1 | 13 | 10 |
+| 2 | 15, 16 | 10, 13 |
+| 3 | 12, 15, 16 | 10, 13, 16 |
+| 4 | 12, 12, 15, 17 | 10, 13, 16, 17 |
+| 5 | 12, 12, 15, 15, 17 | 10, 13, 13, 16, 17 |
+
 ### Cabbages
 
 Raiders call the ranged urnbombs cabbages. Verzik's floor dip and throw animation `8114` starts
@@ -916,6 +940,10 @@ catch the opening. She stays clickable throughout. The attack lock blocks weapon
 during the walk and accepts a fresh click on the first spin tick if the player is in reach and ready.
 [Sticky webs](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Sticky_webs)
 
+The [clockwise webs lesson](../../src/training/content/verzik/p3-webs.tech.ts) starts at 40% HP
+so the player can practice the run before enrage. The [room test](../../src/training/content/verzik/__tests__/webs.test.ts)
+checks the six swings and every tile against the partner route through the second north pass.
+
 Across all 20 spin openings, seven players start the windup under her footprint. All seven
 are moved to the center of the nearest outside edge and play player sequence 1114 on the
 windup tick, including C:t395 and F:t342. East wins both
@@ -1103,6 +1131,36 @@ who just passed it only if nobody else is there. It has at most one leg for each
 then deals the full hit. The Wiki has it end once it has visited the team, and says a repeat
 recipient hurts both players; neither is recorded.
 [Green ball](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies#Green_ball) · [Verzik mechanics](https://oldschool.runescape.wiki/w/Verzik_Vitur#Mechanics)
+
+### Pogwebs
+
+The [Pogwebs demonstration](https://www.youtube.com/watch?v=D1b4eWwnOHU&t=179s)
+shows a clockwise web run into a normal claw attack on the north side and a switch
+back to the Scythe. The short claw cycle brings the next Scythe swing forward one
+tick. The [lesson test](../../src/training/content/verzik/__tests__/pogwebs.test.ts)
+starts the Webs setup at 21% HP. Both takes reach enrage during the spin and use
+the simulator's [web recovery timing](#tornadoes).
+
+In these takes the spin starts on tick 6. The player swings on ticks 6, 12, 17,
+22, 27 and 32, scratches with Dragon claws on tick 37 and swings the Scythe
+again on tick 41. The next four swings coincide with Verzik's attacks on ticks
+46, 51, 56 and 61. The player steps under a tick before each and clicks Verzik
+on the windup to hold her at (29,21). The test checks all four prayers and
+the absence of web binds and tornado contact.
+
+### Pogtank
+
+The [Pogtank demonstration](https://www.youtube.com/watch?v=7M-bpmIwca8&t=31s)
+shows a tank circling Verzik during enrage. The [tanking guide](https://infernal-osrs.com/guides/tob-general/)
+describes stepping under on the animation reset. In the sim, an attack click while
+underneath holds Verzik in place. See [Phase 3 replay comparison](#phase-3-replay-comparison).
+
+The [lesson test](../../src/training/content/verzik/__tests__/pogtank.test.ts) checks
+one counterclockwise lap from the east edge on the pinned room floor. The player steps
+under on ticks 4, 9, 14, 19 and 24, then clicks Verzik on the next tick. The five
+Scythe swings start on ticks 5, 10, 15, 20 and 25. Verzik stays at (29,23), the
+tornado misses and all five shots land with the right prayer on ticks 9, 14, 19,
+24 and 29. These timings apply to the lesson's opening and route.
 
 ### Tornadoes
 
