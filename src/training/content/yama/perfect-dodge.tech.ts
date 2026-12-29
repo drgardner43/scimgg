@@ -4,11 +4,11 @@ export default burstTech({
   id: 'yama-perfect-dodge',
   title: 'Perfect dodge',
   goalVersion: 3,
+  // What it gets them is said here: nothing in the example shows it.
   about:
-    'With Mark of Darkness active, dodge each Shadow Crash by exactly one tile: your next attack comes one tick sooner.',
+    'Perfect dodge three Shadow Crashes in a row. With Mark of Darkness, a perfect dodge can bring your next attack forward a tick, once per attack.',
+  firstLine: 'Step one tile off the center fireball.',
   buildsOn: 'yama-crash-read',
   perfect: true,
-  summary:
-    'With Mark of Darkness active, step exactly one tile to the side of the center fireball. That is a perfect dodge: your next attack comes one tick sooner.',
   evidence: ['src/__tests__/perfectDodge.integration.test.ts'],
 });

@@ -1,3 +1,4 @@
+import { canonicalJson } from './canonicalJson';
 import type { Tech } from './model';
 import { attemptTickBound, isValidatedTech, trainingMessage, variationName, variationsOf } from './tech';
 
@@ -84,15 +85,48 @@ export function validateCatalog(files: readonly TechFile[], context: CatalogCont
       }
     }
   }
+  problems.push(...topicProblems(files));
   problems.push(...methodProblems(files));
   return problems;
 }
 
 /**
+ * A topic of one encounter kind is described once: every Tech's `trainingMenu` that lists it says the
+ * same, so what a chooser shows does not depend on which lesson it reads.
+ */
+function topicProblems(files: readonly TechFile[]): string[] {
+  const first = new Map<string, { readonly id: string; readonly info: string }>();
+  const differing = new Map<string, { readonly encounter: string; readonly topic: string; readonly ids: string[] }>();
+  for (const { exported } of files) {
+    if (!isValidatedTech(exported)) continue;
+    const { encounter, trainingMenu } = exported.situation;
+    for (const [topic, entry] of Object.entries(trainingMenu?.topics ?? {})) {
+      const key = `${encounter}:${topic}`;
+      const info = canonicalJson(entry);
+      const described = first.get(key);
+      if (described === undefined) first.set(key, { id: exported.id, info });
+      else if (described.info !== info) {
+        if (!differing.has(key)) differing.set(key, { encounter, topic, ids: [described.id] });
+        differing.get(key)!.ids.push(exported.id);
+      }
+    }
+  }
+  return [...differing.values()].map(({ encounter, topic, ids }) =>
+    trainingMessage(
+      `topic '${topic}' (${encounter})`,
+      'trainingMenu.topics',
+      `expected one description, but those of ${ids.join(', ')} differ`,
+      "their bindings' trainingMenu.topics: share one entry",
+    ),
+  );
+}
+
+/**
  * The `method` Techs of one encounter kind and topic are one method, listed step by step: exactly one
  * first step (building on no step of the method, though it may build on another lesson) and each
- * later step building on the one before it, never two on one. Unknown ids and cycles are
- * `buildsOnProblems`'.
+ * later step building on the one before it, never two on one. Where the topic declares
+ * `alternatives` they are independent instead: none builds on another of them. Unknown ids and
+ * cycles are `buildsOnProblems`'.
  */
 function methodProblems(files: readonly TechFile[]): string[] {
   const methods = new Map<string, Tech[]>();
@@ -109,6 +143,20 @@ function methodProblems(files: readonly TechFile[]): string[] {
     const method = `method '${topic}' (${encounter})`;
     const ids = new Set(steps.map((step) => step.id));
     const list = (techs: readonly Tech[]) => techs.map((step) => step.id).join(', ');
+    if (topic !== undefined && steps[0].situation.trainingMenu?.topics[topic]?.alternatives) {
+      const chained = steps.filter((step) => step.buildsOn !== undefined && ids.has(step.buildsOn));
+      if (chained.length > 0) {
+        problems.push(
+          trainingMessage(
+            method,
+            'buildsOn',
+            `expected alternatives that stand alone, but ${chained.map((step) => `${step.id} builds on ${step.buildsOn}`).join(', ')}`,
+            `their buildsOn: drop it, or drop alternatives from '${topic}' if its lessons are successive steps`,
+          ),
+        );
+      }
+      continue;
+    }
     const firsts = steps.filter((step) => step.buildsOn === undefined || !ids.has(step.buildsOn));
     if (firsts.length > 1) {
       problems.push(

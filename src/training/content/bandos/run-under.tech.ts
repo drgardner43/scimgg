@@ -29,7 +29,7 @@ export default tech({
   goalVersion: 1,
   purpose: 'method',
   topic: 'Door-altar',
-  about: 'Shoot as Graardor appears, then click the altar to run under him.',
+  about: 'Shoot as Graardor appears, run under him with the altar click, then shoot again.',
   evidence: [...DOOR_ALTAR_EVIDENCE],
   situation: bandos.situation({ sergeants: false, ...LAP_SEEDS, throughTick: APPEARS_ON - 4 }),
   places: PLACES,
@@ -41,9 +41,12 @@ export default tech({
     {
       id: 'crossing',
       start: bandos.lapStart({ within: 5 }),
-      example: lapExample({ steps: STEPS, thenShot: true }),
-      summary:
-        'Start on Shoot-Altar. Shoot as Graardor appears. Click the altar, not the ground. Shoot again from the first A tile.',
+      // A ground click there lets him step away, and looks the same in the example.
+      example: lapExample({
+        steps: STEPS,
+        thenShot: true,
+        firstLine: 'Shoot, then click the altar, not the floor.',
+      }),
       goal: lapGoal({ steps: STEPS, thenShot: true, within: LAP[1].shotOffset }),
     },
   ],

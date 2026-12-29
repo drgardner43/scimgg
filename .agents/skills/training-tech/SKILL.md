@@ -117,7 +117,7 @@ ask before building a lesson on it.
 
 Everything below is reference for the steps above.
 
-## Sections, summaries and names
+## Sections and names
 
 - When the last section's `until` signal ends the Tech, its optional `ending` is one line that
   tells the learner why the fight stopped, whatever the verdict
@@ -126,8 +126,7 @@ Everything below is reference for the steps above.
   ([below](#how-open-ended-practice-ends)).
 - A one-off section whose goal window must fit its longest variation can end sooner with
   `until`: the waves lesson ends a few ticks after its last wave, hit or not.
-- Give each section one `summary` line in the player's terms. In a Tech of several sections,
-  give each a short `name` ("Opening", "Cycle"): the strip then names a cycle by it, alone for a
+- In a Tech of several sections, give each a short `name` ("Opening", "Cycle"): the strip then names a cycle by it, alone for a
   section that plays once ("Opening missed.") and with its number for one that repeats
   ("Cycle 5"). Without a name it also says "Cycle 5".
 
@@ -215,9 +214,11 @@ How the chooser lists and suggests lessons from them is in
   then load as nothing.
 - **`topic`**: one short label for the mechanic or style the Tech is about ("Shadow Crash",
   "Void flares", "Melee"), shown as a tag on a drill. Not blank, no newline. On a method it is
-  required: it is the method's name and heading, and the binding must give it a line.
-- **`about`**: one line saying what the learner can do after it, shown when the player turns on
-  the picker's descriptions. Every catalog Tech has one. Not blank, no newline.
+  required: it is the method's name and heading, and the binding must give it a `payoff`.
+- **`about`**: one line saying what this exercise has the learner do, shown when the player turns on
+  the picker's descriptions. Every catalog Tech has one. Not blank, no newline. It is the
+  lesson's goal, so it claims nothing the lesson does not judge: a reminder is not part of it. What
+  the method gets the player belongs in the topic's `payoff`, and how to do it in the example.
 - **`buildsOn`**: the id of another Tech of the same encounter that this one adds to. Within a
   section a path stays together, each Tech right after the one it builds on; the steps of the
   learning path and of each method are numbered. It may point into another section (a drill can build on a step of the
@@ -234,12 +235,28 @@ about: 'Kill both void flares of a pair in one cast each with Mark of Darkness, 
 buildsOn: 'yama-mage-prayers',
 ```
 
+### Where each piece of text goes
+
+The lesson page only introduces the technique. How to do it is shown in the example, where the learner
+is looking.
+
+- **The topic** (`payoff`, `intro`): what it is, why and when.
+- **`about`**: the goal.
+- **The example's lines, count and markers**: how. A decision's line is the third argument of
+  `decision(prompt, input, say)`: one short line said over the player in Watch, `null` for none, absent
+  for the prompt itself. Say what the picture alone cannot show, and nothing a player can see.
+- **Guided's prompts and tips**: what to do now, and how to fix it. Guided does not show the example's
+  lines, so repeat there anything a learner who skips Watch has to know.
+
+If a line or a tip gives a tick or a tile, check it against an example run, as the Verzik lessons'
+tests do.
+
 ### A method, step by step
 
 A method is the `method` Techs of one encounter kind with one `topic`, in `buildsOn` order. The
 picker lists each method under its topic, numbers its steps when there are more than one, and
 suggests its next step not yet attempted. Nothing else is registered: a three-step method is
-three ordinary Tech files and one line of binding copy. Graardor's door-altar is one:
+three ordinary Tech files and one topic in the binding. Graardor's door-altar is one:
 
 ```ts
 // run-under.tech.ts: the first step builds on no step of the method.
@@ -258,32 +275,45 @@ buildsOn: 'bandos-door-altar-lap',
 ```
 
 ```ts
-// The binding's trainingMenu: one line per topic, in the fight's teaching order.
+// The binding's trainingMenu: its topics, in the fight's teaching order.
 topics: {
-  'Door-altar': 'Shoot every four ticks and run under him at each end.',
+  'Door-altar': {
+    payoff: 'Keep shooting without letting Graardor attack.',
+    intro: 'It works when he spawns on his usual tile. The door and altar clicks run you under him at each end.',
+  },
 },
 ```
+
+The `payoff` is the first line the learner reads: what the method gets them, before any steps
+([Words](../../../docs/design/training-guidelines.md#words)). The optional `intro` says when to use it
+or gives a caveat, and never repeats the payoff. Topics side by side may share a `listHeading`
+("Phase 3") where their methods are listed; it changes nothing else.
 
 - Exactly one first step per method. It may build on a lesson of another group (a step of the
   learning path) without joining that path or its numbering.
 - Each later step builds on the step before it, and only one step builds on each: a branch is
   another method with its own topic.
 - A single `method` Tech is a method of one lesson, listed without a number.
+- Lessons that are independent ways to do one thing (from the west side or the east) are not steps.
+  Give them one topic with `alternatives: true` beside its `payoff`, and no `buildsOn` between them:
+  they are listed without numbers, and trying one does not suggest the next. Write the menu
+  `as const satisfies Situation['trainingMenu']`, or `true` widens to `boolean`.
 - The kind is exact: a contract's method is another method than the base fight's of the same
   topic, so give each kind's steps their own chain.
 - A drill with the same topic stays a drill, even when it builds on a step of the method.
 - Turning lessons into a method's steps changes no progress: results are kept by Tech id and
   `goalVersion`, so leave `goalVersion` alone unless what counts changes.
 
-`tech()` refuses a method without a topic or a binding line for it; the catalog test refuses a
-second first step, none, or a fork, naming the method, its Tech ids and the fix.
+`tech()` refuses a method without a topic or without a `payoff` for it; the catalog test refuses a
+second first step, none, or a fork, an alternative that builds on another, and two lessons of a kind
+whose bindings describe a topic differently, naming the Tech ids and the fix.
 
 ## Variations
 
 A lesson can have several worlds: the fight deals one of a few openings, and the learner must
 read which. Each world is a **variation**: a name and only what differs from the Tech, which is
 its `situation` (other seeds, mechanic options or prefix) and its `example` for any span it
-names (`entry` or a section id, keyed as a take). Section ids, starts, goals, summaries,
+names (`entry` or a section id, keyed as a take). Section ids, starts, goals,
 guidance and comparability are the lesson's and shared. The first variation is usually the
 Tech itself, with only a name. From
 [`src/training/__tests__/lessonFixtures.ts`](../../../src/training/__tests__/lessonFixtures.ts):
@@ -296,7 +326,6 @@ export const twoWays = lobbyTech({
       id: 'go',
       start: { name: 'tick three', within: 5, matches: ({ tick }) => tick === 3 },
       example: [decision('Step north.', beforeOffset(1, walkTo(AWAY)))],
-      summary: 'Step off the tile you start on.',
       goal: { expect: [offTheStart], avoid: [], checkpoints: [], within: 4, timeout: 'You did not step off.' },
     },
   ],
@@ -891,6 +920,17 @@ const MAGE_PACK = getPresetById('yama_p3_mage_contract');
 export const MAGE_TILES: readonly Tile[] = (MAGE_PACK?.markers ?? [])
   .filter((marker, _, markers) => marker.color === markers[0].color)
   .map((marker): Tile => [marker.x, marker.y]);
+```
+
+- **The count** a method is taught on: `count` puts "Tick N" over the player in Watch and Guided,
+  never in a drill. Use it when the text names clicks by tick ("on tick 4, attack her"), and count
+  the same way in both: the sample that shows the start is tick 1, and a click made on tick N lands
+  on the next one, so an example input N ticks after the start (`beforeOffset`) is clicked on tick N.
+  `starts` reads one sample and nothing else, and every world of the lesson shares it. `length` is
+  the last number shown before a new start: the last tick the lesson asks something on.
+
+```ts
+count: { starts: ({ events }) => events.some(startsHerAttack), length: 4 },
 ```
 
 - **The boss's HP** at the start: `bossHp` in the baseline sets it at tick zero through the

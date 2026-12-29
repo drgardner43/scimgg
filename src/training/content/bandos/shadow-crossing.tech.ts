@@ -9,6 +9,7 @@ import {
   routeExample,
   routeGoal,
   SHADOW_COMPARABILITY,
+  SHADOW_DETOUR_TIP,
   SHADOW_GUIDANCE,
   SHADOW_RHYTHM_TIP,
   shadowSituation,
@@ -31,12 +32,12 @@ export default tech({
   goalVersion: 1,
   purpose: 'method',
   topic: 'Shadow 5:0',
-  about: 'Attack from the first five tiles. Click the anglerfish to run under Graardor.',
+  about: 'Attack from all five tiles. Take the anglerfish to run under Graardor.',
   evidence: [...SHADOW_EVIDENCE],
   situation: shadowSituation({ sergeants: false, ...SHADOW_SEEDS, throughTick: APPEARS_ON - 4 }),
   places: ATTACK_TILES,
   placeLabels: ATTACK_TILE_LABELS,
-  tips: [SHADOW_RHYTHM_TIP],
+  tips: [SHADOW_RHYTHM_TIP, SHADOW_DETOUR_TIP],
   comparability: SHADOW_COMPARABILITY,
   guidance: SHADOW_GUIDANCE,
   sections: [
@@ -46,17 +47,22 @@ export default tech({
       name: 'Opening',
       start: bandos.lapStart({ within: 5 }),
       example: routeExample({ from: 1, to: OPENING_TO, startsOn: 0 }),
-      summary:
-        'Before Graardor respawns, drop an item on tile 5. Start on tile 1. Attack as Graardor appears, then every five ticks. Follow the arrows to tile 4.',
       goal: routeGoal({ from: 1, to: OPENING_TO, startsOn: 0, within: OPENING_TO + 1 }),
     },
     {
       id: 'crossing',
       name: 'Run under Graardor',
       start: sinceAppearing(CROSSING_FROM, 2),
-      example: routeExample({ from: CROSSING_FROM + 1, to: CROSSING_TO, startsOn: CROSSING_FROM }),
-      summary:
-        "We've dropped an anglerfish on tile 5 for you. Click it after attacking from tile 4. Attack again as soon as you reach it.",
+      // What the example cannot show: a floor click runs the same way, and a late attack picks the fish up.
+      example: routeExample({
+        from: CROSSING_FROM + 1,
+        to: CROSSING_TO,
+        startsOn: CROSSING_FROM,
+        lines: {
+          [CROSSING_FROM + 1]: 'Attack, then click the anglerfish, not the floor.',
+          [CROSSING_TO]: 'Attack now to leave the fish down.',
+        },
+      }),
       goal: routeGoal({
         from: CROSSING_FROM + 1,
         to: CROSSING_TO,

@@ -13,7 +13,8 @@ import type { TrainingSessionView } from '../../../sessionView';
 import { walkTo } from '../../../tech';
 import { GRAARDOR } from '../binding';
 import doorAltar from '../door-altar.tech';
-import { APPEARS_ON, LAP, LAP_TICKS, lapsThrough, STOPS } from '../doorAltar';
+import { APPEARS_ON, LAP, LAP_TICKS, lapsThrough, MISSILES_PROMPT, STOPS } from '../doorAltar';
+import shadow from '../shadow.tech';
 
 /**
  * The door-altar method practiced open-ended in a Drill: lap after lap from Graardor's appearance
@@ -113,4 +114,20 @@ describe.skipIf(!WITH_ITEM_STATS)('the door-altar method, practiced until Graard
     );
     expect(view().ending).toBe(ENDING);
   });
+});
+
+it.each([
+  doorAltar,
+  shadow,
+])('tells a learner who starts $id in Guided what the prayer does not block', async (lesson) => {
+  const host = new FakeHost(engineFor(lesson, itemStats));
+  const session = new TrainingSession<FakeFrame>(lesson, host, 'guided');
+  await host.settle();
+  session.start();
+  host.tickUntil(() => session.getSnapshot().phase === 'holding');
+  expect(session.getSnapshot().guided?.hold).toMatchObject({
+    prompt: MISSILES_PROMPT,
+    tip: 'It blocks Grimspike. The other two sergeants can still hurt you.',
+  });
+  session.exit();
 });

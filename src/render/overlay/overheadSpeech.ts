@@ -2,7 +2,8 @@
  * Presentation-only overhead speech: lines an actor the scene draws says over its head, in the
  * overhead text style, like an actor's overhead chat. Never chat, an event, a sound or a recording.
  * The training ghost says its lines (`GhostActorInput.speech`); the local player says the lines of a
- * {@link PlayerSpeechInput} (the demonstrator in Watch, or a state label while Guided is paused).
+ * {@link PlayerSpeechInput} (the demonstrator in Watch, or a state label while Guided is paused, and a
+ * lesson's count above either).
  * Both use {@link speechLineAt}; Guided removes its state label when it releases the clock.
  */
 
@@ -38,4 +39,10 @@ export function speechLineAt(lines: readonly SpeechLine[] | undefined, tick: num
 export interface PlayerSpeechInput {
   readonly lines: readonly SpeechLine[];
   readonly tickOffset: number;
+  /**
+   * A second, white line one line above the first's place, whether or not the first says anything: a
+   * lesson's count ("Tick 4"). In the displayed fight's own ticks: `tickOffset` does not apply. While
+   * given, even empty, both lines leave room for the prayer icon with none up, so neither moves with it.
+   */
+  readonly count?: readonly SpeechLine[];
 }

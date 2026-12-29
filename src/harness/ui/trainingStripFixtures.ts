@@ -24,7 +24,6 @@ import {
 const DECISION = {
   techId: 'yama-prayer-switch',
   title: 'Switch prayers on the tell',
-  summary: 'Yama starts a ranged attack: switch to Protect from Missiles before it lands.',
 } as const;
 
 const DECISION_BEATS: readonly BeatView[] = [{ offset: 1, prompt: 'Ranged tell: switch to Protect from Missiles.' }];
@@ -32,7 +31,6 @@ const DECISION_BEATS: readonly BeatView[] = [{ offset: 1, prompt: 'Ranged tell: 
 const CYCLE = {
   techId: 'yama-wave-lane',
   title: 'Hold the wave lane',
-  summary: 'When a wave is four tiles ahead, run to the next marker and let it pass beneath you.',
 } as const;
 
 const CYCLE_BEATS: readonly BeatView[] = [
@@ -224,8 +222,6 @@ function authored(authoring: AuthoringView): TrainingSessionView {
 const PHASE = {
   techId: 'yama-mage-waves',
   title: 'Add shadow waves',
-  summary:
-    'Each cycle has three shadow waves. The first arrives with a Shadow Crash: skip the wave first, then step to the side of the fireballs.',
   // As the whole-phase drills name their sections: an opening that plays once, then the loop.
   sectionNames: { opening: { name: 'Opening', repeats: false }, loop: { name: 'Cycle', repeats: true } },
 } as const;
@@ -313,8 +309,6 @@ function phaseEnding(change: Partial<TrainingSessionView>): TrainingSessionView 
     ...PHASE,
     techId: 'yama-mage-phase',
     title: 'The whole phase',
-    summary:
-      'Each cycle has three Shadow Crashes, three shadow waves and two void flares. The cycle repeats until Yama dies.',
     phase: 'verdict',
     actions: LIVE_ACTIONS,
     ending: 'Yama is dead. Phase 3 is done.',
@@ -373,17 +367,16 @@ const FIXTURES = {
     ...DECISION,
     phase: 'verdict',
     actions: LIVE_ACTIONS,
-    title: 'Phase 3 tanking · Step under',
+    title: 'Tank by stepping under',
     pauseAfterAttempt: true,
     awaitsRestart: true,
     attemptEnd: {
       passed: false,
-      reason: 'Verzik could melee you. Move one tick before she attacks.',
-      tip: 'Verzik attacks every 7 ticks. Step under on 6, click her on 7.',
+      reason: 'You were in melee range. If your step landed as she attacked, it was a tick late.',
+      tip: 'Her attack is 1. Click under on 6, Verzik on 7.',
       fight: 'paused',
       measures: [
         { name: 'Scythe swings', count: 4 },
-        { name: 'Protected hits', count: 2 },
         { name: 'Off-prayer hits', count: 1 },
       ],
     },
@@ -590,7 +583,6 @@ const FIXTURES = {
   'report-ending-undecided': phaseEnding({
     techId: PHASE.techId,
     title: PHASE.title,
-    summary: PHASE.summary,
     lastVerdict: null,
     stats: { unit: 'cycle', attempts: 12, cleanPasses: 8 },
     recent: results('-+-++-+-++++'),
@@ -1287,7 +1279,7 @@ const consoleStates = {
         ...miss,
         techId: 'yama-melee-step-out',
         evidence: 'Melee hit',
-        tip: 'Next to him, Yama swings every 7 ticks: step out 2 ticks before.',
+        tip: 'His attack is 1. Click out on 6, Yama on 7.',
         reason: 'Yama hit you with his axe: you were in melee range when he picked his attack.',
       },
     ],

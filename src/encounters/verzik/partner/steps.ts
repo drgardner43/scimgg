@@ -3,7 +3,7 @@ import type { ActorId } from '../../../core/actors/types';
 import { getCollisionMap, getWalkableTiles } from '../../../core/constants';
 import type { NpcMovementRequest } from '../../../core/encounters/types';
 import { standardNpcCombatMove } from '../../../core/npcCombatMovement';
-import { sameTile, type Tile } from '../../../core/partners/view';
+import type { Tile } from '../../../core/partners/view';
 import { WorldState } from '../../../core/WorldState';
 import { createVerzikNpc, footprintDistance } from '../../../npcs/verzik/actors';
 import {
@@ -15,7 +15,7 @@ import {
 } from '../../../npcs/verzik/nylocas';
 import type { Coordinate } from '../../../types/simulation';
 import { VERZIK_PHASE_THREE_ID, VERZIK_PHASE_THREE_NPC_ID, VERZIK_PHASE_THREE_SIZE } from '../constants';
-import { moveTornado } from '../hazards';
+import { moveTornado, tornadoCatches } from '../hazards';
 
 /** Whatever chases a player, and where it steps next, by the fight's own rules. */
 
@@ -120,21 +120,11 @@ export function blastOf(
   return timesOut ? on : null;
 }
 
-/** Whether a tornado is on `held` as `tick` begins, having followed its player there, who was on `target(after)` after each tick. */
-export function catches(
-  { tile, stepsFrom }: Omit<Chaser, 'id'>,
+/** `tornadoCatches`, with the steps remembered. */
+export const catches = (
+  tornado: Omit<Chaser, 'id'>,
   now: number,
   tick: number,
   held: Tile,
   target: (after: number) => Tile,
-): boolean {
-  let on = tile;
-  for (let next = now + 1; next < tick; next++) {
-    // It takes one step a tick, so most paths are told apart without following it to the end.
-    if (distance(on, held) > tick - next) return false;
-    const to = target(next - 1);
-    if (sameTile(on, to)) return false;
-    if (next >= stepsFrom) on = tornadoStep(on, to);
-  }
-  return sameTile(on, held);
-}
+): boolean => tornadoCatches(tornado, now, tick, held, target, tornadoStep);

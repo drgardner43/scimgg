@@ -30,7 +30,6 @@ export default tech({
         decision('Last wave: run to the third marker.', beforeOffset(20, walkTo([30, 34]))),
         beforeOffset(38, walkTo([30, 40])),
       ],
-      summary: 'When a wave is four tiles ahead, run to the next marker and let it pass beneath you.',
       goal: lane.goal,
     },
   ],

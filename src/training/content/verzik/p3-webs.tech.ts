@@ -1,82 +1,72 @@
-import { VERZIK_PLAYER_START } from '../../../encounters/verzik/constants';
-import { WEB_SPIN } from '../../../encounters/verzik/hazards';
-import type { Hazard } from '../../model';
 import { tech } from '../../tech';
-import { markedRoute, sameTile, swing, swingCheck } from './tanking';
-import {
-  spin,
-  start,
-  web,
-  webClicks,
-  webDirection,
-  webPath,
-  webPlaces,
-  webSituation,
-  webStart,
-  webSwings,
-  webTips,
-} from './webs';
+import { attackApplies } from './binding';
+import { ATTACK, CLICK_VERZIK, swingCheck, web } from './phase3';
+import { runExample, SPIN, swings, WEB_TILES, type WebTile, webRunAim, webSituation } from './webs';
 
-const route = markedRoute(
-  webPath.map(([tick, tile, travel], index) => ({
-    offset: tick - start,
-    tile,
-    travel,
-    prompt: webDirection(index),
-    say: null,
-  })),
-  'Webs',
-  start,
-  'You missed the mark. Run clockwise to the corner, then to the middle of the next side.',
-);
-
-const wait: Hazard = {
-  name: 'Opening wait',
-  observe: (sample) =>
-    sample.tick === spin + 1 && !sameTile(sample.state.playerPosition, VERZIK_PLAYER_START)
-      ? 'Stay south for one tick after your first swing. Then run west.'
-      : null,
+const START = SPIN - 1;
+/** Clockwise from the south. */
+const NAMES = Object.keys(WEB_TILES) as WebTile[];
+const LABELS: Record<WebTile, string> = {
+  south: 'South',
+  southwest: 'SW',
+  west: 'West',
+  northwest: 'NW',
+  north: 'North',
+  northeast: 'NE',
+  east: 'East',
+  southeast: 'SE',
 };
+/** The run is five ticks a side, so one who starts it without the wait swings a tick early all the way round. */
+const checks = swings.map((tick, index) =>
+  index === 0
+    ? swingCheck('Scythe swing 1', 'You missed the first Scythe swing as Verzik started spinning.', tick)
+    : swingCheck(`Scythe swing ${index + 1}`, 'You missed a Scythe swing on the run.', tick - 1, tick),
+);
 
 export default tech({
   id: 'verzik-p3-webs',
-  title: 'Phase 3 Webs · Clockwise',
+  title: 'Clockwise webs',
   goalVersion: 1,
   purpose: 'method',
   topic: 'Webs',
-  about:
-    'Swing as webs start. Wait one tick, then run west. Swing on the west tile six ticks after the opener, then every five ticks.',
+  pauseAfterAttempt: true,
+  about: 'Six swings clockwise, from the south to your second west hit.',
   evidence: [
     'docs/encounters/verzik-facts-spec.md#webs-and-yellow-pools',
     'src/encounters/verzik/partner/webRun.ts',
     'src/training/content/verzik/__tests__/webs.test.ts',
   ],
-  situation: webSituation(7, '40'),
-  places: webPlaces,
-  placeLabels: ['Start', 'West', 'North', 'East'],
-  tips: webTips,
-  guidance: route.guidance,
-  comparability: {
-    diverged: (sample) => {
-      if (webSwings.includes(sample.tick) && !swing(sample)) return 'You missed a Scythe swing.';
-      if (sample.walkHeld) return 'A web caught you.';
-      return null;
+  situation: webSituation({ seed: 7, hp: '40', throughTick: START - 1 }),
+  places: NAMES.map((name) => WEB_TILES[name]),
+  placeLabels: NAMES.map((name) => LABELS[name]),
+  tips: [
+    {
+      text: 'Click her as you reach the middle of the side.',
+      decisions: [CLICK_VERZIK],
+      checks: checks.slice(1).map(({ name }) => name),
+      follow: ({ tick }) => (swings.includes(tick + 1) && tick + 1 > SPIN ? [ATTACK] : []),
+    },
+  ],
+  guidance: {
+    applies: attackApplies,
+    groundClickAim: ({ sample, input }) => {
+      if (input.input.kind !== 'walk') return undefined;
+      const next = checks[swings.findIndex((tick) => tick > sample.tick + 1)];
+      return webRunAim(sample, input.decision!, input.input.to, next.name);
     },
   },
   sections: [
     {
       id: 'webs',
-      name: 'Clockwise run',
-      start: webStart,
-      summary:
-        'Start south. Click Verzik as she starts spinning. Wait one tick after your swing, then run west. Click the corner, then the middle of the west side. Swing there six ticks after the opener. Keep circling clockwise and swing every five ticks. Keep moving so the webs land behind you.',
-      example: [...route.moves, ...webClicks].sort((a, b) => a.beforeOffset - b.beforeOffset),
+      name: 'Six swings',
+      start: { name: 'the spin', within: 1, matches: ({ tick }) => tick === START },
+      example: runExample(START),
       goal: {
-        expect: webSwings.map(swingCheck),
-        avoid: [web, wait, ...route.hazards],
+        expect: checks,
+        avoid: [web],
         checkpoints: [],
-        within: spin + WEB_SPIN - start,
-        timeout: 'Keep running clockwise until you reach the north tile a second time.',
+        within: swings.at(-1)! - START,
+        timeout: 'Keep running and swing on each side.',
       },
     },
   ],

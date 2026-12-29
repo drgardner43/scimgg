@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { getEncounterLocInteractions } from '../../../components/gridEncounterMapSquare';
 import type { EncounterLocInteractionTarget } from '../../../core/encounters/types';
 import type { GameEvent } from '../../../core/events/types';
-import { demonstratorSpeech, promptSpeech } from '../../../hooks/trainingSpeech';
+import { countSpeech, demonstratorSpeech, promptSpeech } from '../../../hooks/trainingSpeech';
 import { stepMarksInput } from '../../../hooks/trainingStepMarks';
 import { stepMarkDrawing } from '../../../render/ghost/stepMarks';
 import { speechLineAt } from '../../../render/overlay/overheadSpeech';
@@ -81,6 +81,8 @@ export interface Row {
   readonly bar: string;
   /** The line over the demonstrator's (Watch) or the ghost's head. */
   readonly overhead: string | null;
+  /** The lesson's count over the player ("Tick 4"), above that line. */
+  readonly count: string | null;
   /** Step markers drawn on this tick. */
   readonly marks: readonly { readonly tile: Tile; readonly arrow: boolean }[];
   /** Object markers drawn on this tick: the in-game name of each object with an arrow over it. */
@@ -536,6 +538,7 @@ class Stage {
       cue: { tone: message.tone, lead: message.lead, text: message.text },
       bar: beatNow,
       overhead,
+      count: view.count === null || tick === null ? null : speechLineAt(countSpeech(view.count), tick),
       marks,
       objectMarks,
       pointer,

@@ -57,6 +57,7 @@ import {
   type AuthoringView,
   type BeatView,
   beatsOf,
+  type CountView,
   type CycleReportView,
   type CycleView,
   cycleName,
@@ -186,6 +187,8 @@ interface Captured<Frame> {
   readonly reference: boolean;
   /** Where the example stood beside this sample, as the live ghost showed it: Review shows it the same. */
   readonly alignment: TrackAlignment;
+  /** The lesson's count as it ran on this sample (`TrainingSessionView.count`). */
+  readonly count: CountView | null;
 }
 
 /** Where the demonstration stood on a frame: what the cue, cycle and prompt show while it is displayed. */
@@ -211,6 +214,8 @@ interface Run {
   /** Only a settled, paused lesson can hand its live fight back to the player. */
   fight: 'paused' | 'playing' | 'ended';
   update: JudgeUpdate | null;
+  /** The lesson's count running on the latest sample (`TrainingSessionView.count`). */
+  count: CountView | null;
   /** Each opened cycle's start tick, by `sectionId:cycle`, for Review's range. */
   readonly starts: Map<string, number>;
   /** A one-shot attempt reviews its first failure. */
@@ -293,7 +298,6 @@ interface Span {
   readonly example: readonly OffsetInput[];
   readonly length: number;
   readonly repeating: boolean;
-  readonly summary: string | null;
   readonly startName: string;
 }
 
@@ -1025,6 +1029,7 @@ export class TrainingSession<Frame = unknown> {
       lastTick: seekTick,
       fight: 'paused',
       update: null,
+      count: this.countOn(boundary.sample, null),
       starts: new Map(),
       anchored: false,
       assisted: false,
@@ -1069,6 +1074,8 @@ export class TrainingSession<Frame = unknown> {
 
   private observe(run: Run, event: HostEvent): void {
     if (event.type === 'fight-ended' || (event.type === 'tick' && event.fightEnded)) run.fight = 'ended';
+    // Past the last judged tick (or the fight's end) there is nothing left to time.
+    if (event.type === 'fight-ended' || run.judge.done) run.count = null;
     if (run.judge.done && this.lesson.pauseAfterAttempt && (run.kind === 'solo' || run.kind === 'guided')) {
       if (event.type === 'tick') run.lastTick = event.sample.tick;
       if (event.type === 'fight-ended') this.holdAtEnd(run.generation);
@@ -1091,6 +1098,7 @@ export class TrainingSession<Frame = unknown> {
       this.markAssisted(run);
       update = run.judge.observe(event.sample);
       run.lastTick = event.sample.tick;
+      run.count = this.countOn(event.sample, run.count);
       run.update = update;
       run.final = update.final;
       // Before the mode's own handling, so a miss on a read tick keeps where the learner stood for Review.
@@ -1105,6 +1113,7 @@ export class TrainingSession<Frame = unknown> {
           diverged: this.liveDivergence(),
           reference: this.liveReference(),
           alignment: this.liveAlignment(),
+          count: run.count,
         };
         if (run.kind === 'solo') {
           this.soloFrames.push(captured);
@@ -1125,6 +1134,21 @@ export class TrainingSession<Frame = unknown> {
     else if (run.kind === 'guided') this.onGuidedUpdate(run, update, event);
     else if (run.kind === 'record') this.onRecordUpdate(run, update);
     else this.onWatchUpdate(run, update, event);
+  }
+
+  /** The count running on `sample`: a new one where it starts, else `running` until its last number. */
+  private countOn(sample: Sample, running: CountView | null): CountView | null {
+    const { count } = this.tech;
+    if (count === undefined) return null;
+    if (count.starts(sample)) return { startTick: sample.tick, length: count.length };
+    return running !== null && sample.tick < running.startTick + running.length ? running : null;
+  }
+
+  /** The count of what is on screen: Watch's displayed frame, or Guided's live fight until it rests on its end. */
+  private shownCount(shown: Captured<Frame> | undefined): CountView | null {
+    if (this.mode === 'watch') return shown === undefined ? (this.run?.count ?? null) : shown.count;
+    if (this.mode !== 'guided' || (this.restsAtEnd && this.guidedPlayedThrough)) return null;
+    return this.run?.count ?? null;
   }
 
   /**
@@ -2252,7 +2276,6 @@ export class TrainingSession<Frame = unknown> {
             playing: transport.playing,
             ended: transport.ended,
           };
-    const summarySpan = spanId === null || spanId === 'entry' ? null : this.span(spanId);
 
     const attemptEnd =
       this.lesson.pauseAfterAttempt && run?.judge.done && (run.kind === 'solo' || this.guidedPlayedThrough)
@@ -2274,7 +2297,6 @@ export class TrainingSession<Frame = unknown> {
         }),
       techId: tech.id,
       title: tech.title,
-      summary: summarySpan?.summary ?? tech.sections[0].summary ?? null,
       mode: this.mode,
       phase: this.phase,
       actions: {
@@ -2317,6 +2339,7 @@ export class TrainingSession<Frame = unknown> {
       help: this.help,
       error: this.error,
       tick: shown?.tick ?? run?.lastTick ?? null,
+      count: this.shownCount(shown),
       guided:
         this.mode === 'guided'
           ? {
@@ -2432,7 +2455,6 @@ export class TrainingSession<Frame = unknown> {
         example: entry.example,
         length: entry.corroborate.window[1],
         repeating: true,
-        summary: null,
         startName: entry.acquire.name,
       };
     }
@@ -2441,7 +2463,6 @@ export class TrainingSession<Frame = unknown> {
       example: section.example,
       length: section.goal.within,
       repeating: section.until !== undefined || (section.count ?? 1) > 1,
-      summary: section.summary ?? null,
       startName: section.start.name,
     };
   }

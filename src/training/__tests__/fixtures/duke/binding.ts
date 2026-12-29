@@ -48,7 +48,7 @@ function hasCue(sample: Sample, cue: DukeAudioCue): boolean {
 export const duke = {
   trainingMenu: {
     summary: 'Take cover from Freezing Gaze.',
-    topics: { 'Freezing Gaze': 'Get behind a pillar when Duke opens his eyes.' },
+    topics: { 'Freezing Gaze': { payoff: 'Get behind a pillar when Duke opens his eyes.' } },
   },
   /** Duke awake from start phase `phase`, the player unkillable; Always Bile stays off. */
   awake(options: { readonly phase: AwakePhase; readonly start: Tile; readonly throughTick: number }): Situation {

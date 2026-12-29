@@ -21,7 +21,6 @@ export default tech({
       id: 'switch',
       start: yama.tell('range'),
       example: [decision('Ranged tell: switch to Protect from Missiles.', beforeOffset(1, protect('range')))],
-      summary: 'Yama starts a ranged attack: switch to Protect from Missiles before it lands.',
       goal: yama.nextHitPrayedAgainst('range'),
     },
   ],

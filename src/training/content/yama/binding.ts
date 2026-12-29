@@ -44,6 +44,7 @@ import type {
   SpawnKind,
   TakeInput,
   Tech,
+  TickCount,
   TickInput,
   Tile,
   Tip,
@@ -806,6 +807,8 @@ export interface RouteStep {
   readonly to: Tile;
   /** Marks the step as a decision; absent for a supporting step (back to where the example stands). */
   readonly prompt?: string;
+  /** What the example's figure says for it in place of the prompt. */
+  readonly say?: string;
   /** For a step off a Shadow Crash line: the set it dodges, as the example's fight aimed it. */
   readonly aim?: CrashAim;
   /** A step into a shadow wave reaching `from`: judged by whether the wave hits, not by its tile. */
@@ -844,6 +847,10 @@ const COMPASS: Record<string, string> = {
  * in the fewest words. The hazard reasons carry the full explanation.
  */
 const WAVE_STEP_PROMPT = 'Wave: step into it.';
+/** The waves tip, and what the figure says at the first wave of a section: when to click. */
+const WAVE_TIMING_LINE = 'Four tiles away: click toward it.';
+/** Said at a wave that arrives as a Shadow Crash is aimed: the two are answered in that order. */
+const WAVE_THEN_CRASH_LINE = 'Wave first, then dodge.';
 const RETURN_PROMPT = 'Back to your tile.';
 /**
  * How many ticks before a wave step's tell a learner off the tile the waves are met from is asked
@@ -855,8 +862,8 @@ const STEP_OUT_PROMPT = 'Before swing: step out.';
 const STEP_OUT_INSTRUCTION = 'Before he swings: step out of melee range.';
 /** The click that walks back into his reach and attacks: the first one, and each one after a step out. */
 const STEP_IN_PROMPT = 'Step in: attack Yama.';
-/** What the example's figure says for a step out and the step back in after it. */
-const STEP_PAIR_LINE = 'Step out, then back in.';
+/** What the example's figure says for a step out and the step back in after it, on the count over it (`beatCount`). */
+const STEP_PAIR_LINE = 'Out on 6, Yama on 7.';
 
 /** The first attack of a lesson that starts with none: asked for, so a learner who does only what is asked is attacking. */
 const FIRST_ATTACK_PROMPT = 'Attack Yama.';
@@ -938,9 +945,9 @@ function waveTipStep(sample: Sample): Tile | null {
 }
 
 /**
- * The melee tip as a step ("Next to him, Yama swings every 7 ticks: step out 2 ticks before."):
- * counted from the phase's first beat and nothing else, on the tick before every seventh, the nearest
- * tile out of his melee range for a learner standing in it. He picks his attack on the beat, from
+ * The melee tip as a step ("His attack is 1. Click out on 6, Yama on 7."), its click out: counted
+ * from the phase's first beat and nothing else, on the tick before every seventh, the nearest tile
+ * out of his melee range for a learner standing in it. He picks his attack on the beat, from
  * where the learner stands once that tick has moved them, and the swing is first seen the tick
  * after: so the click is made on the tick before the beat, two ticks before the swing would show. It never reads what he is doing: his beats
  * are fixed ticks of the phase whatever the learner does (`getYamaBeatInfo` is a function of the
@@ -1002,10 +1009,17 @@ export const phase3 = {
     subtitle: 'Phase 3',
     summary: 'Prayers, Shadow Crash, shadow waves and void flares.',
     topics: {
-      'Shadow Crash': 'Dodge the fireballs he drops on your tile.',
-      'Shadow waves': 'Skip the waves that sweep the arena.',
-      'Void flares': 'Kill each flare in one cast.',
-      Melee: 'Hit him in melee without getting hit back.',
+      'Shadow Crash': { payoff: 'Dodge the line of fireballs he drops on your tile.' },
+      'Shadow waves': { payoff: 'Skip the waves that sweep the arena.' },
+      'Void flares': {
+        payoff: 'Kill each void flare in one cast.',
+        intro: 'When one explodes, it hurts you and heals Yama.',
+      },
+      Melee: {
+        payoff: 'Keep hitting Yama in melee without drawing his axe.',
+        intro:
+          "Step out of melee range between swings. If you're beside him when he picks his attack, he can use his axe, and it hits through prayer.",
+      },
     },
   },
   /** One loop of Yama's song in ticks, and how long the opening is before the first full loop. */
@@ -1239,7 +1253,15 @@ export const phase3 = {
     const steps: RouteStep[] = arrivals.flatMap((arrival, index): RouteStep[] => {
       const next = arrivals[index + 1];
       return [
-        { section, offset: offsetOf(arrival) - 1, from: home, to: through, prompt: WAVE_STEP_PROMPT, wave: true },
+        {
+          section,
+          offset: offsetOf(arrival) - 1,
+          from: home,
+          to: through,
+          prompt: WAVE_STEP_PROMPT,
+          ...(index === 0 ? { say: WAVE_TIMING_LINE } : {}),
+          wave: true,
+        },
         ...(next === undefined
           ? []
           : [
@@ -1520,6 +1542,7 @@ export const phase3 = {
       {
         readonly to: Tile;
         readonly prompt?: string;
+        readonly say?: string;
         readonly aim?: CrashAim;
         readonly wave?: true;
         readonly back?: { readonly nextOffset: number; readonly start: Tile };
@@ -1536,7 +1559,7 @@ export const phase3 = {
       if (wave !== undefined) {
         if (wave !== burst.aimed + 1)
           fail(`a wave reaches home on tick ${wave}, inside the burst aimed on ${burst.aimed}`);
-        moves.set(wave - 1, { to: through, prompt: WAVE_STEP_PROMPT, wave: true });
+        moves.set(wave - 1, { to: through, prompt: WAVE_STEP_PROMPT, say: WAVE_THEN_CRASH_LINE, wave: true });
         handled.add(wave);
         at = through;
       }
@@ -1567,7 +1590,12 @@ export const phase3 = {
     }
     for (const hit of waves) {
       if (handled.has(hit)) continue;
-      moves.set(hit - 1, { to: through, prompt: WAVE_STEP_PROMPT, wave: true });
+      moves.set(hit - 1, {
+        to: through,
+        prompt: WAVE_STEP_PROMPT,
+        ...(hit === waves[0] ? { say: WAVE_TIMING_LINE } : {}),
+        wave: true,
+      });
       // Back home after it: a decision when another wave follows in the section, as the next one may
       // reach a learner left out there before they can answer it; otherwise only supporting.
       const next = waves.find((later) => later > hit);
@@ -1591,6 +1619,7 @@ export const phase3 = {
         from: at,
         to: move.to,
         ...(move.prompt === undefined ? {} : { prompt: move.prompt }),
+        ...(move.say === undefined ? {} : { say: move.say }),
         ...(move.aim === undefined ? {} : { aim: move.aim }),
         ...(move.wave === undefined ? {} : { wave: move.wave }),
         ...(move.back === undefined ? {} : { back: move.back }),
@@ -1662,10 +1691,42 @@ export const phase3 = {
     return { steps, inputs };
   },
 
+  /**
+   * `inputs`, the example of a section starting on `startTick`, with the figure saying `lines[tick]`
+   * for the one decision whose tell is that tick, in place of its own line.
+   */
+  withLines(inputs: readonly OffsetInput[], startTick: number, lines: Readonly<Record<number, string>>): OffsetInput[] {
+    const said = new Map(Object.entries(lines).map(([tick, say]) => [Number(tick) + 1 - startTick, say]));
+    for (const offset of said.keys()) {
+      const told = inputs.filter((input) => input.beforeOffset === offset && input.decision !== undefined);
+      if (told.length !== 1) {
+        throw new Error(
+          `phase3.withLines: expected one decision told on tick ${startTick + offset - 1}, got ${told.length}`,
+        );
+      }
+    }
+    return inputs.map((input) => {
+      const say = input.decision === undefined ? undefined : said.get(input.beforeOffset);
+      return say === undefined ? input : { ...input, say };
+    });
+  },
+
+  /**
+   * The melee method's count, over the player: 1 on the tick each attack of his starts, his axe
+   * included, and 7 on the last tick before the next. With an attack on every beat it never breaks.
+   */
+  beatCount(): TickCount {
+    return {
+      length: PATTERN.beatIntervalTicks,
+      starts: (sample) =>
+        sample.events.some((event) => isCoreEvent(event, 'attack_started') && event.sourceId === YAMA),
+    };
+  },
+
   /** A step of the route; a decision when it carries a prompt. */
   step(step: RouteStep): OffsetInput {
     const input = beforeOffset(step.offset, walkTo(step.to));
-    return step.prompt === undefined ? input : decision(step.prompt, input);
+    return step.prompt === undefined ? input : decision(step.prompt, input, step.say);
   },
 
   /**
@@ -1977,7 +2038,7 @@ export const phase3 = {
   tips: {
     /** `__tests__/waveRule.test.ts`: on a tile both arms land their lower row on, with the wave drawn four tiles ahead. */
     waves: {
-      text: 'Four tiles away: click toward it.',
+      text: WAVE_TIMING_LINE,
       checks: ['shadow wave hit', 'shadow wave skip'],
       decisions: [WAVE_STEP_PROMPT],
       follow: (sample) => {
@@ -2015,7 +2076,7 @@ export const phase3 = {
     },
     /** `yama.ts` `postTick`: in melee range he swings on every beat, and a beat is every seventh tick of the phase. */
     melee: {
-      text: 'Next to him, Yama swings every 7 ticks: step out 2 ticks before.',
+      text: 'His attack is 1. Click out on 6, Yama on 7.',
       checks: [meleeSwing.name],
       decisions: [STEP_OUT_PROMPT],
       follow: (sample) => {

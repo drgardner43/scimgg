@@ -1,417 +1,294 @@
+import { isEncounterVisualEvent } from '../../../core/events/encounterVisual';
+import { PLAYER_ACTOR_ID } from '../../../core/players/playerIds';
 import { getPresetById } from '../../../data/tilePackPresets';
-import { VERZIK_PHASE_TWO_CENTER } from '../../../encounters/verzik/constants';
-import { PHASE_TWO_INTERVAL, PHASE_TWO_OPENING_DELAY } from '../../../encounters/verzik/hazards';
-import type { Hazard, OffsetInput, Sample, Tech, Tile, Tip } from '../../model';
-import { beforeOffset, decision, walkTo } from '../../tech';
-import {
-  ATTACK,
-  attackGuidance,
-  avoid,
-  bouncing,
-  knockedBack,
-  opening,
-  popChecks,
-  purpleThrow,
-  situation,
-  swingChecks,
-  swingOffsets,
-  swung,
-  waveTick,
-} from './binding';
+import { VERZIK_ACTOR_ID, VERZIK_NYLOCAS } from '../../../encounters/verzik/constants';
+import { canBounce, PHASE_TWO_INTERVAL, PHASE_TWO_OPENING_DELAY } from '../../../encounters/verzik/hazards';
+import { VERZIK_START_KEY } from '../../../encounters/verzik/VerzikEncounter';
+import { verzikNylocasBlast } from '../../../npcs/verzik/scaling';
+import type { Hazard, Opportunity, Outcome, Sample, Situation, Tech, Tile } from '../../model';
+import { beforeOffset, beforeTick, decision, protect, walkTo } from '../../tech';
+import { attackApplies, attackOn, sameTile, scytheLoadout, tileAim, trainingMenu } from './binding';
 
-// The two supplied P2 presets are also the source of the numbered clicks in each lesson.
-function standardRoute(side: 'east' | 'west') {
-  const pack = getPresetById(`verzik_boak_p2_${side}`);
-  if (!pack) throw new Error(`Missing the ${side} Boak pack`);
-  const prefix = side === 'east' ? 'E' : 'W';
-  const tiles: Record<string, Tile> = {};
-  for (const { x, y, label } of pack.markers) {
-    if (label) tiles[prefix + label] = [x, y];
-  }
-  return { pack, tiles };
+const ATTACK = attackOn(VERZIK_ACTOR_ID);
+
+/** One click of the pattern: the tick it lands on, counted from the purple throw, and its numbered tile (none: Verzik). */
+interface Click {
+  readonly at: number;
+  readonly tile?: string;
+  readonly prompt: string;
+  /** The line Watch says; none where the line before it covers this click too. */
+  readonly say?: string;
+  /** The tick a longer run arrives on. */
+  readonly arrives?: number;
 }
 
-const westRoute = standardRoute('west');
-const eastRoute = standardRoute('east');
+interface Side {
+  readonly start: Tile;
+  readonly startName: string;
+  readonly about: string;
+  /** The tiles clicked a tick apart after tile 1, and the line that puts them on the count of her attack. */
+  readonly burst: { readonly tiles: readonly string[]; readonly text: string };
+  /** The reason for the first one missed. */
+  readonly missedBurst: string;
+  readonly clicks: readonly Click[];
+}
 
-// A dash is a tick with no new click, including ticks spent running.
-// A:t28–35 and N:t124–131 show the hold before W1. For the solo north spawn, waiting
-// on W1 through +4 keeps the add one tile farther north when it lights its fuse.
-const westOpening = ['attack', '-', '-', 'W1', '-', 'attack', 'W2', 'W3'];
-const westReturn = [...westOpening, 'W4', 'attack', '-', 'W3', '-'];
-// From W3 a single run passes (29,25) on the way to (31,23). Returning to W4
-// here draws the eastern add into the return path. Keep running south after swing three.
-const westCrowd = [...westOpening, 'south', '-', 'attack', 'edge', '-', 'W3', '-', '-', '-'];
-const eastOpening = ['attack', 'E1', 'E2', 'E3', 'attack', '-'];
-const eastCrowd = [...eastOpening, 'E2', 'E4', '-', '-', 'attack', 'SE', '-', '-', 'E3', '-'];
-const routes = {
+const WAIT_ONE = 'Click Verzik. Wait one tick.';
+/** Not the walk's prompt: the walk's count does not hold at the end of the pattern. */
+const LAST_CLICK = 'Click Verzik to finish.';
+const TILE_ONE = 'Tile 1 instead, then Verzik.';
+/** Said as the first blast reaches the example: the pattern takes one from the edge of it. */
+const GLANCED = '7 from a crab is fine.';
+const KEEP_GOING = "Don't wait for your Scythe.";
+/** The tiles are numbers too, so the count says "tick" throughout these lessons. */
+const WALK_COUNT = 'Her attack is 1. Click out on tick 3, Verzik on tick 4.';
+
+/** The pattern each side is taught (facts spec, Phase 2 Boak lessons). The tiles are the pack's. */
+const SIDES = {
   west: {
-    pack: westRoute.pack,
     start: [28, 29],
-    step: [29, 28],
-    direction: 'northwest',
-    tiles: {
-      ...westRoute.tiles,
-      // Extra dodges for the larger practice waves are only shown as timed steps.
-      south: [31, 23],
-      edge: [31, 21],
-    },
-    waves: [
-      { layout: 0, pops: [7], steps: westReturn },
-      { layout: 1, pops: [7, 10], steps: westReturn },
-      { layout: 1, pops: [7, 10, 13], steps: westCrowd.slice(0, -1) },
-      { layout: 0, pops: [7, 10, 13, 16], steps: westCrowd },
-      { layout: 1, pops: [7, 10, 10, 13, 16], steps: westCrowd },
+    startName: 'northwest',
+    about: "Leave a tick early after tile 1 and hit every numbered tile. Your swings don't count here.",
+    burst: { tiles: ['2', '3', '4'], text: 'Click tiles 2, 3 and 4 on ticks 2, 3 and 4' },
+    missedBurst:
+      'You missed tile 2. After clicking Verzik, wait one tick, then click tiles 2, 3 and 4 on consecutive ticks.',
+    clicks: [
+      { at: 3, tile: '1', prompt: 'Click tile 1 instead.', say: TILE_ONE },
+      { at: 4, prompt: WAIT_ONE },
+      { at: 6, tile: '2', prompt: 'Click tile 2.', say: 'Leave one tick early: 2, 3, 4.' },
+      { at: 7, tile: '3', prompt: 'Click tile 3.' },
+      { at: 8, tile: '4', prompt: 'Click tile 4.' },
+      { at: 9, prompt: WAIT_ONE, say: GLANCED },
+      { at: 11, tile: '5', prompt: 'Click tile 5. Wait one tick.', say: 'Wait a tick on tile 5.' },
+      { at: 13, prompt: WAIT_ONE, say: KEEP_GOING },
+      { at: 15, tile: '2', prompt: 'Click tile 2 again.', say: 'Back to 2, then Verzik.' },
+      { at: 16, prompt: LAST_CLICK },
     ],
   },
   east: {
-    pack: eastRoute.pack,
     start: [36, 23],
-    step: [35, 24],
-    direction: 'southeast',
-    tiles: {
-      ...eastRoute.tiles,
-      SE: [37, 19],
-    },
-    waves: [
-      { layout: 0, pops: [10], steps: [...eastOpening, 'E2', '-', 'E4', '-', 'attack', 'E3'] },
-      { layout: 1, pops: [13, 13], steps: eastCrowd },
-      { layout: 1, pops: [9, 13, 13], steps: eastCrowd },
-      { layout: 0, pops: [9, 13, 13, 14], steps: eastCrowd },
-      { layout: 1, pops: [9, 13, 13, 13, 14], steps: eastCrowd },
+    startName: 'southeast',
+    about: "Keep your usual step-out timing and hit every numbered tile. Your swings don't count here.",
+    burst: { tiles: ['2', '3'], text: 'Click tiles 2 and 3 on ticks 3 and 4' },
+    missedBurst:
+      'You missed tile 2. After clicking Verzik, wait two ticks, then click tiles 2 and 3 on consecutive ticks.',
+    clicks: [
+      { at: 3, tile: '1', prompt: 'Click tile 1 instead.', say: TILE_ONE },
+      { at: 4, prompt: 'Click Verzik. Wait two ticks.' },
+      { at: 7, tile: '2', prompt: 'Click tile 2.', say: 'Usual timing: tiles 2 and 3.' },
+      { at: 8, tile: '3', prompt: 'Click tile 3.' },
+      { at: 9, prompt: WAIT_ONE, say: GLANCED },
+      { at: 11, tile: '4', prompt: 'Click tile 4.', say: 'Tile 4, then all the way to 2.' },
+      { at: 12, tile: '2', prompt: 'Click tile 2. Run all the way.', arrives: 13 },
+      { at: 14, prompt: LAST_CLICK, say: KEEP_GOING },
     ],
   },
-} as const;
+} as const satisfies Record<string, Side>;
 
-const sameTile = (a: Tile, b: Tile) => a[0] === b[0] && a[1] === b[1];
-const stepName = (offset: number) => `Boak step ${offset}`;
-const firstAttack = 'Click Verzik on her throw.';
-const returnAttack = 'Click Verzik for your next swing.';
+/** Waves the learner meets at random, to see that the pattern stays the same. `turn` is the attack that throws purple. */
+const WAVES = [
+  { name: '1 crab', seeds: { openingPurpleTurn: 3 } },
+  { name: '3 crabs', seeds: { openingNylocas: 3, openingLayout: 1, openingPurpleTurn: 4 } },
+  { name: '5 crabs', seeds: { openingNylocas: 5, openingLayout: 1, openingPurpleTurn: 5 } },
+];
 
-function routeNotes(side: keyof typeof routes, count: number) {
-  const east = side === 'east';
-  const turn = east ? 'south' : 'north';
-  const finish = east
-    ? count === 1
-      ? 'Run to tile 2, turn to 4, swing, then return to 3.'
-      : 'Click 2, then 4 next tick. After the third swing, clear the blasts to the southeast and return to tile 3.'
-    : count < 3
-      ? 'Run to 4, swing, then return to tile 3.'
-      : 'Run south from 3, swing, then run south again and return to 3.';
+function situation(start: Tile, seeds: Situation['baseline']['seeds']): Situation {
   return {
-    about: `Turn ${turn} and pop ${count === 1 ? 'the north Nylocas' : `all ${count} Nylocas`} while swinging every five ticks. ${finish}`,
-    summary: east
-      ? `Step back after the purple throw. Turn south. ${finish}`
-      : `Swing on purple. Wait two ticks, then click 1. Hold one tick and click Verzik. Run to 2, then 3. ${finish}`,
+    encounter: 'verzik',
+    trainingMenu,
+    baseline: {
+      ...scytheLoadout,
+      mechanics: { [VERZIK_START_KEY]: 'phase-two-combat', infiniteHealth: true, infinitePrayer: true },
+      seeds,
+      combatSeed: 7,
+      start,
+    },
+    prefix: [beforeTick(1, protect('range'))],
+    throughTick: 1,
   };
 }
 
-// Practice starts with two full cycles, then picks one of three turns for the first purple.
-const openings = [2, 3, 4];
+/** Each cycle of the walk opens the tick before she attacks. */
+const nextAttack: Opportunity = {
+  name: "Verzik's next attack",
+  within: PHASE_TWO_INTERVAL,
+  matches: ({ tick }) => (tick + 1 - PHASE_TWO_OPENING_DELAY) % PHASE_TWO_INTERVAL === 0,
+};
 
-function walkIn({ start, step, direction }: (typeof routes)[keyof typeof routes], turns: number) {
-  const beats: OffsetInput[] = [];
-  for (let turn = 0; turn < turns; turn++) {
-    const offset = turn * PHASE_TWO_INTERVAL + 1;
-    // The five-tick Scythe falls one tick further behind each four-tick throw.
-    // Leave early on the last cabbage so the Scythe is ready for purple.
-    const leaveEarly = turn === turns - 1;
-    const cue = leaveEarly ? 'Step back while your Scythe is on cooldown.' : `Swing, then move ${direction}.`;
-    beats.push(decision(firstAttack, beforeOffset(offset, ATTACK), cue));
-    const stepBack = turn === 0 || leaveEarly;
-    if (stepBack) {
-      // Running straight back would put us on the cabbage's target when it lands.
-      beats.push(decision(`Step ${direction}.`, beforeOffset(offset + 1, walkTo(step)), null));
-    }
-    const returnOffset = stepBack ? offset + 2 : offset + turn + 1;
-    beats.push(decision('Return to the starting tile.', beforeOffset(returnOffset, walkTo(start)), null));
-  }
-  beats.push(decision(firstAttack, beforeOffset(turns * PHASE_TWO_INTERVAL + 1, ATTACK), null));
-  return beats;
-}
+const isCrab = ({ npcTypeId }: { readonly npcTypeId?: number }) =>
+  VERZIK_NYLOCAS.some((crab) => crab.npcTypeId === npcTypeId);
 
-export function boak(side: keyof typeof routes, count = 1): Omit<Tech, 'goalVersion'> {
-  const route = routes[side];
-  const wave = route.waves[count - 1];
-  const tiles: Record<string, Tile> = route.tiles;
-  const notes = routeNotes(side, count);
-  const east = side === 'east';
-  const shortWest = !east && count < 3;
-  const westCrowdRun = !east && count >= 3;
-  const quickTurn = east && count > 1;
-  const turnOffset = 3;
-  const { start, direction } = route;
-  const plans = openings.map((turns) => ({
-    name: `${turns} cabbages before the purple throw`,
-    situation: situation(start, count, wave.layout, turns + 1),
-    example: { walk: walkIn(route, turns) },
-  }));
-  // A run can take several ticks. The marker and the judge use the same arrival tick.
-  const runTicks: Record<number, number> = east
-    ? count === 1
-      ? { 6: 2, 8: 2 }
-      : { 7: 2, 11: 3, 14: 2 }
-    : shortWest
-      ? { 11: 2 }
-      : { 8: 2, 11: 2, 13: 3 };
-  const landingOffset = (offset: number) => offset + (runTicks[offset] ?? 1) - 1;
-  // After swing two, the larger waves need the E4 click one tick into the run to E2.
-  // The player passes through the diagonal walk tile before changing direction.
-  const landingTile = (offset: number, target: Tile) => (quickTurn && offset === 6 ? route.step : target);
-  const turnAttack = east ? 'Click Verzik from tile 3.' : 'Click Verzik now from tile 1.';
-  const finish = east ? 'E3' : 'W3';
-  const finishOffset = wave.steps.lastIndexOf(finish);
-  const turnCue = east ? 'Turn south. Click Verzik on tile 3.' : 'Click 1. Hold one tick.';
-  const finishPrompt = 'Return to tile 3.';
-  const moves = wave.steps.flatMap((label, index) =>
-    label === 'attack' || label === '-' ? [] : [{ offset: index, tile: tiles[label] }],
+const purpleThrow: Opportunity = {
+  name: 'the crabs',
+  within: PHASE_TWO_INTERVAL,
+  matches: ({ state, tick }) => state.npcs.some((npc) => npc.spawnTick === tick && isCrab(npc)),
+};
+
+const animates = (sample: Sample, clips: readonly string[]) =>
+  sample.events.some(
+    (event) =>
+      isEncounterVisualEvent(event) &&
+      event.animations.some(({ actorId, clipId }) => actorId === VERZIK_ACTOR_ID && clips.includes(clipId)),
   );
-  const example: OffsetInput[] = [];
-  const sinceThrow = (sample: Sample) => sample.tick - (waveTick(sample) ?? Infinity);
-  const turnPrompt = east ? 'Turn south to tile 3.' : 'Click tile 1 now.';
-  const firstMove = 'Step back to tile 1.';
-  const tips: Tip[] = [
-    {
-      text: shortWest
-        ? 'Click from 4 to reach melee range for your third swing.'
-        : 'Click now. Your third swing lands five ticks after the second.',
-      decisions: [returnAttack],
-      checks: ['Scythe swing 3'],
-      follow: (sample) => (sinceThrow(sample) === (shortWest ? 8 : 9) ? [ATTACK] : []),
-    },
-    {
-      text: east
-        ? 'Click on arrival at tile 3. Your Scythe swings on the next tick.'
-        : 'You held 1 for one tick. Click now to keep the Nylocas north.',
-      decisions: [turnAttack],
-      checks: ['Scythe swing 2'],
-      follow: (sample) => (sinceThrow(sample) === (east ? 3 : 4) ? [ATTACK] : []),
-    },
-  ];
-  if (east) {
-    tips.push({
-      text: 'Verzik checks your tile before you move. Leave melee range now.',
-      decisions: [firstMove],
-      checks: [stepName(1)],
-      follow: (sample) => (swung(sample) && sinceThrow(sample) === 0 ? [walkTo(tiles.E1)] : []),
-    });
-  }
-  const away = quickTurn ? 'Click 2, then 4 next tick.' : 'Run to tile 2 after your swing.';
-  const finalMove = east ? 'Run southeast after the last swing.' : 'Run straight south after your swing.';
-  const southRun = 'Run southeast from tile 3.';
-  tips.push(
-    {
-      text:
-        side === 'east'
-          ? 'From 2, turn southwest to 3. Click Verzik when you arrive.'
-          : 'Two ticks have passed since the swing. Step north to 1 now.',
-      decisions: [turnPrompt],
-      checks: [stepName(turnOffset)],
-      follow: (sample) => (sinceThrow(sample) === turnOffset - 1 ? [walkTo(tiles[wave.steps[turnOffset]])] : []),
-    },
-    {
-      text: east
-        ? quickTurn
-          ? 'Turn toward 4 before you reach 2. This draws the Nylocas away.'
-          : 'Run east, then southwest to 4. Stay on this side.'
-        : 'Move right after the swing. A stopped Nylocas explodes two ticks later.',
-      decisions: [away],
-      checks: [stepName(6)],
-      follow: (sample) => (swung(sample) && sinceThrow(sample) === 5 ? [walkTo(tiles[wave.steps[6]])] : []),
-    },
-  );
-  tips.push({
-    text: east
-      ? 'Finish on tile 3, two tiles east of the center line.'
-      : count >= 4
-        ? 'Return to 3 in three ticks. Hold there for the last blast.'
-        : 'Return to tile 3 after your third swing.',
-    decisions: [finishPrompt],
-    checks: [stepName(finishOffset)],
-    follow: (sample) => {
-      const ready = shortWest
-        ? swung(sample) &&
-          sameTile(sample.state.playerPosition, [31, 28]) &&
-          (waveTick(sample) === undefined || sinceThrow(sample) === 10) &&
-          sample.tick > PHASE_TWO_OPENING_DELAY
-        : sinceThrow(sample) === finishOffset - 1;
-      return ready ? [walkTo(tiles[finish])] : [];
-    },
-  });
-  if (westCrowdRun) {
-    tips.push({
-      text: 'The eastern Nylocas will catch you on 4. Run two ticks southeast.',
-      decisions: [southRun],
-      checks: [stepName(8)],
-      follow: (sample) => (sinceThrow(sample) === 7 ? [walkTo(tiles.south)] : []),
-    });
-  }
-  if (finishOffset !== 11) {
-    tips.push({
-      text: east
-        ? 'Run southeast to clear the blasts, then return to tile 3.'
-        : 'Run two ticks south to draw the last Nylocas away from 3.',
-      decisions: [finalMove],
-      checks: [stepName(11)],
-      follow: (sample) => (swung(sample) && sinceThrow(sample) === 10 ? [walkTo(tiles[wave.steps[11]])] : []),
-    });
-  }
-  for (const { offset, tile } of moves) {
-    const number = route.pack.markers.find((marker) => marker.x === tile[0] && marker.y === tile[1])?.label;
-    const prompt =
-      offset === finishOffset
-        ? finishPrompt
-        : offset === 1
-          ? firstMove
-          : offset === turnOffset
-            ? turnPrompt
-            : offset === 6
-              ? away
-              : westCrowdRun && offset === 8
-                ? southRun
-                : offset === 11
-                  ? finalMove
-                  : number
-                    ? `Run to tile ${number}.`
-                    : 'Run to the marked tile.';
-    // Guide every click, but let Watch speak once for each pair of steps.
-    const say = offset === finishOffset && finishOffset > 11 ? finishPrompt : offset === turnOffset ? turnCue : null;
-    example.push(decision(prompt, beforeOffset(offset, walkTo(tile)), say));
-  }
-  const attacks = wave.steps.flatMap((label, index) => (label === 'attack' && index > 0 ? [index] : []));
-  for (const [index, offset] of attacks.entries()) {
-    example.push(
-      decision(
-        index === 0 ? turnAttack : returnAttack,
-        beforeOffset(offset, ATTACK),
-        index === 0 ? 'Click back, then run to 2.' : westCrowdRun ? 'Swing, then run south.' : 'Swing, then move away.',
-      ),
-    );
-  }
-  example.sort((a, b) => a.beforeOffset - b.beforeOffset);
-  const baseId = `verzik-p2-boak-${side}`;
+const bouncing = (sample: Sample) => animates(sample, ['bounce']);
+/** Each of her turns is a throw, the purple included, or a bounce, and the encounter says no other attack start. */
+const herAttack = (sample: Sample) => animates(sample, ['urnbomb', 'bounce']);
 
-  const crossed = (sample: Sample) => {
-    const x = sample.state.playerPosition[0];
-    return east ? x < VERZIK_PHASE_TWO_CENTER[0] : x > VERZIK_PHASE_TWO_CENTER[0];
-  };
-  const crossing: Hazard = {
-    name: 'Crossed the center line',
-    observe: (sample) => {
-      if (crossed(sample)) {
-        return east
-          ? 'You crossed west of tile 4. Stay on the east side.'
-          : 'You crossed to the east. Stay on the west side.';
+const bounce: Hazard = {
+  name: 'Verzik bounce',
+  observe: (sample) => (bouncing(sample) ? 'You were too close when Verzik attacked. She knocked you back.' : null),
+};
+
+/** The outermost ring of a crab's blast: the pattern takes it, and it is not a miss. */
+const GLANCING_BLAST = verzikNylocasBlast(1).at(-1)!;
+
+const hit: Hazard = {
+  name: 'Throw or crab hit',
+  observe: ({ state, tick }) => {
+    for (const { source, targetId, tick: landed, baseDamage } of state.damageHistory) {
+      if (landed !== tick || targetId !== PLAYER_ACTOR_ID) continue;
+      if (source === 'Verzik Nylocas') {
+        if (baseDamage > GLANCING_BLAST) return 'You were too close when a crab exploded.';
+      } else if (source !== 'Verzik lightning' && source !== 'Verzik bounce') {
+        return "Verzik's throw caught you before you got clear.";
       }
-      return null;
-    },
+    }
+    return null;
+  },
+};
+
+export function boak(side: keyof typeof SIDES): Omit<Tech, 'goalVersion'> {
+  const { start, startName, about, burst, missedBurst }: Side = SIDES[side];
+  const pack = getPresetById(`verzik_boak_p2_${side}`);
+  if (!pack) throw new Error(`Missing the ${side} Boak pack`);
+  const tileOf = (label: string): Tile => {
+    const marker = pack.markers.find((candidate) => candidate.label === label);
+    if (!marker) throw new Error(`The ${side} Boak pack has no tile ${label}`);
+    return [marker.x, marker.y];
   };
-  const steps = moves.map(
-    ({ offset: due, tile }): Hazard => ({
-      name: stepName(due),
-      observe: (sample, { offset }) => {
-        // A knockback replaces this walk. Its windup has already failed the bounce check.
-        if (
-          offset !== landingOffset(due) ||
-          knockedBack(sample) ||
-          sameTile(sample.state.playerPosition, landingTile(due, tile))
-        )
-          return null;
-        if (quickTurn && due === 6) return 'Click 2 right after your second swing, then 4 next tick.';
-        return 'You missed the marked tile. Start the run on the marked tick.';
+  const clicks: readonly Click[] = SIDES[side].clicks;
+  const steps = clicks.flatMap(({ at, tile, arrives = at }, index) =>
+    tile === undefined
+      ? []
+      : [
+          {
+            at,
+            tile,
+            arrives,
+            to: tileOf(tile),
+            ...(clicks.slice(0, index).some((before) => before.tile === tile)
+              ? { check: `Tile ${tile} again`, missed: `You didn't get back to tile ${tile} in time.` }
+              : {
+                  check: `Tile ${tile}`,
+                  missed: tile === burst.tiles[0] ? missedBurst : `You weren't on tile ${tile} when you needed to be.`,
+                }),
+          },
+        ],
+  );
+  const onTiles = steps.map(
+    ({ arrives, to, check, missed }): Outcome => ({
+      name: check,
+      observe: ({ state }, { offset }) => {
+        if (offset !== arrives) return null;
+        return sameTile(state.playerPosition, to) ? { passed: true } : { passed: false, reason: missed };
       },
     }),
   );
+  /** The burst's clicks: the first on each of its tiles. */
+  const burstSteps = burst.tiles.map((tile) => steps.find((step) => step.tile === tile)!);
+  const stepOut = `Click the ${startName} tile.`;
+  const worlds = WAVES.map(({ name, seeds }) => ({ name, situation: situation(start, seeds) }));
 
   return {
-    id: count === 1 ? baseId : `${baseId}-${count}`,
-    title: `Phase 2 Boak · ${side === 'west' ? 'West' : 'East'} · ${count} Nylocas`,
-    ...(count > 1 ? { buildsOn: count === 2 ? baseId : `${baseId}-${count - 1}` } : {}),
+    id: `verzik-p2-boak-${side}`,
+    title: `${side === 'west' ? 'West' : 'East'} Boak`,
     purpose: 'method',
-    topic: side === 'east' ? 'East Boak' : 'West Boak',
+    topic: 'Boak',
     pauseAfterAttempt: true,
-    about: `Walk ${direction} and back. ${notes.about}`,
+    about,
     evidence: [
-      'docs/encounters/verzik-facts-spec.md#phase-2-boak-routes',
-      'src/data/tilePackPresets.ts',
+      'docs/encounters/verzik-facts-spec.md#phase-2-boak-lessons',
       'docs/encounters/verzik-facts-spec.md#lightning-and-nylocas',
-      'src/encounters/verzik/__tests__/VerzikEncounter.test.ts',
-      'src/npcs/verzik/nylocas.ts',
+      'src/data/tilePackPresets.ts',
       'src/training/content/verzik/__tests__/boak.test.ts',
     ],
-    situation: plans[0].situation,
-    variations: plans,
-    placePack: route.pack,
-    tips,
-    guidance: {
-      applies: attackGuidance,
-      groundClickAim: ({ input, sample, offset, sectionId }) => {
-        if (input.input.kind !== 'walk') return undefined;
-        // A bounce already in flight overrides even a reachable ground click on the next tick.
-        if (bouncing(sample)) return { kind: 'not-applicable', reason: 'Verzik is about to knock you back.' };
-        const tile = input.input.to;
-        const walking = sectionId === 'walk';
-        const landing = sample.tick + (walking ? 1 : (runTicks[offset] ?? 1));
-        const expected = walking ? tile : landingTile(offset, tile);
-        // Project the uninterrupted click to its destination so Guided points at E2.
-        // The next decision interrupts that run after the first step.
-        const destinationTick = !walking && quickTurn && offset === 6 ? landing + 1 : landing;
-        return {
-          instruction: input.decision!,
-          marks: [tile],
-          readsThrough: destinationTick,
-          checks: walking ? ['Verzik or Nylocas hit'] : [stepName(offset)],
-          answeredBy: (move) =>
-            sameTile(move.at(landing), expected) && sameTile(move.at(destinationTick), tile)
-              ? { accepted: true }
-              : { accepted: false, reason: 'That click will not put you on the marked tile in time.' },
-        };
+    situation: worlds[0].situation,
+    variations: worlds,
+    count: { starts: herAttack, length: PHASE_TWO_INTERVAL },
+    placePack: pack,
+    tips: [
+      {
+        text: WALK_COUNT,
+        // Not the click on Verzik: the first one comes before there is an attack to count from.
+        decisions: [stepOut],
+        checks: [bounce.name],
+        follow: ({ tick, state }) => {
+          // The walk is over once anything else is in the room.
+          if (state.npcs.length > 1) return [];
+          const count = (tick + 1 - PHASE_TWO_OPENING_DELAY) % PHASE_TWO_INTERVAL;
+          return count === 0 ? [ATTACK] : count === 3 ? [walkTo(start)] : [];
+        },
       },
-    },
-    comparability: {
-      diverged: (sample: Sample) => {
-        const offset = sinceThrow(sample);
-        if (!Number.isFinite(offset)) return null;
-        if (crossed(sample)) return 'You crossed the center line.';
-        if (swingOffsets.includes(offset) && !swung(sample)) return 'You missed a Scythe swing.';
-        const move = moves.find((move) => landingOffset(move.offset) === offset);
-        return move && !sameTile(sample.state.playerPosition, landingTile(move.offset, move.tile))
-          ? 'You took a different route.'
-          : null;
+      {
+        text: `${burst.text}.`,
+        decisions: burst.tiles.map((tile) => clicks.find((click) => click.tile === tile)!.prompt),
+        checks: burstSteps.map(({ check }) => check),
+        follow: ({ tick, state }) => {
+          const thrown = state.npcs.find(isCrab)?.spawnTick;
+          const step = burstSteps.find(({ at }) => thrown !== undefined && thrown + at === tick + 1);
+          return step ? [walkTo(step.to)] : [];
+        },
+      },
+    ],
+    guidance: {
+      applies: attackApplies,
+      groundClickAim: ({ input, sample, sectionId, offset }) => {
+        if (input.input.kind !== 'walk') return undefined;
+        const step = sectionId === 'boak' ? steps.find(({ at }) => at === offset) : undefined;
+        const longer = step ? step.arrives - step.at : 0;
+        // A bounce throws the learner the tick after she starts it, so one on the next tick cuts a longer run short.
+        const verzik = sample.state.npcs.find(({ id }) => id === VERZIK_ACTOR_ID);
+        if (bouncing(sample) || (longer > 0 && verzik && canBounce(sample.state.playerPosition, verzik)))
+          return { kind: 'not-applicable', reason: 'Verzik is about to knock you back.' };
+        const lands = sample.tick + 1 + longer;
+        return tileAim(input.decision!, input.input.to, lands, step?.check ?? bounce.name);
       },
     },
     sections: [
       {
         id: 'walk',
-        name: 'P2 walk',
-        start: opening,
-        summary: `Click Verzik on each throw. Move ${direction} after your swing or step back on cooldown. Aim to swing on purple. Solo lightning can still hit you.`,
-        example: plans[0].example.walk,
+        name: 'Walk',
+        start: nextAttack,
+        example: [
+          decision('Click Verzik.', beforeOffset(1, ATTACK), null),
+          decision(stepOut, beforeOffset(PHASE_TWO_INTERVAL, walkTo(start)), 'Out on tick 3, Verzik on tick 4.'),
+        ],
         until: {
           signal: purpleThrow,
           within: 5 * PHASE_TWO_INTERVAL,
-          onTimeout: { passed: false, reason: 'Keep moving out of melee range before each throw.' },
+          onTimeout: { passed: false, reason: 'The crabs did not come.' },
         },
         goal: {
           expect: [],
-          avoid: [...avoid, crossing],
+          avoid: [bounce, hit],
           checkpoints: [],
-          within: 5 * PHASE_TWO_INTERVAL,
-          timeout: 'Avoid the bounce and the cabbages.',
+          within: PHASE_TWO_INTERVAL,
+          timeout: 'Keep stepping out and in.',
         },
       },
       {
         id: 'boak',
+        name: 'Boak',
         start: purpleThrow,
-        name: side === 'east' ? 'East turn' : 'West turn',
-        summary: notes.summary,
-        example,
+        example: clicks.map(({ at, tile, prompt, say = null }) =>
+          decision(prompt, beforeOffset(at, tile === undefined ? ATTACK : walkTo(tileOf(tile))), say),
+        ),
         goal: {
-          expect: [...swingChecks, ...popChecks(wave.pops)],
-          avoid: [...avoid, crossing, ...steps],
+          expect: onTiles,
+          avoid: [bounce, hit],
           checkpoints: [],
-          within: wave.steps.length - 1,
-          timeout: 'Follow the marked route to pop the whole wave.',
+          within: clicks.at(-1)!.at,
+          timeout: 'Run the numbered tiles in order.',
         },
       },
     ],

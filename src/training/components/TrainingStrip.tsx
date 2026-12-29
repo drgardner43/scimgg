@@ -50,7 +50,7 @@ export interface TrainingStripProps {
   onSaveReplay?: () => void;
   authorTools?: boolean;
   offersFor?: (receipt: ResultReceipt) => readonly PracticeOffer[];
-  onWatchLesson?: (id: string) => void;
+  onOpenLesson?: (id: string) => void;
   destinations?: { fightName: string; returnLabel: string; onReturn: () => void };
 }
 
@@ -133,7 +133,7 @@ function Console({
   onSaveReplay,
   authorTools,
   offersFor,
-  onWatchLesson,
+  onOpenLesson,
   destinations,
 }: TrainingStripProps) {
   const mobile = useMobileLayout();
@@ -285,6 +285,18 @@ function Console({
             <path fill="currentColor" d="M0 0h2v1h1v1h1v1h1V2h1V1h1V0h2v2H8v1H7v1H6v1H5v1H4V5H3V4H2V3H1V2H0z" />
           </svg>
         </HoverHintButton>
+        {onOpenLesson && (
+          <HoverHintButton
+            type="button"
+            tabIndex={-1}
+            className="ts-text-btn ts-about"
+            aria-label="About this lesson"
+            onClick={() => onOpenLesson(view.techId)}
+          >
+            <StripGlyphIcon glyph="info" />
+            <span>About</span>
+          </HoverHintButton>
+        )}
         {authoring && (
           <button
             type="button"
@@ -334,7 +346,7 @@ function Console({
             select={select}
             close={closePage}
             offers={offersFor?.(reader)}
-            onWatchLesson={onWatchLesson}
+            onOpenLesson={onOpenLesson}
             destinations={destinations}
           />
         ) : aidsOpen ? (
@@ -487,7 +499,11 @@ function Console({
                   true,
                   true,
                 )}
-                <p>{MODE_HINTS[next]}</p>
+                <p>
+                  {next === 'solo' && view.pauseAfterAttempt
+                    ? 'Play at full speed. Pause for results.'
+                    : MODE_HINTS[next]}
+                </p>
                 {guidedDone && <small>Try it without help, or turn on Step markers in Visual aids.</small>}
               </div>
             )}

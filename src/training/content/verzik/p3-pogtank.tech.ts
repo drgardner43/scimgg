@@ -1,171 +1,125 @@
+import { RAID_SCALE_KEY } from '../../../encounters/raidScale';
 import { VERZIK_PHASE_THREE_POSITION } from '../../../encounters/verzik/constants';
 import { ENRAGE_INTERVAL } from '../../../encounters/verzik/hazards';
-import type { Hazard, OffsetInput } from '../../model';
-import { tech, walkTo } from '../../tech';
+import { phaseThreeOpeningDelay } from '../../../encounters/verzik/phaseThree';
+import { VERZIK_P3_SPECIALS_KEY, VERZIK_START_KEY } from '../../../encounters/verzik/VerzikEncounter';
+import type { Tile } from '../../model';
+import { beforeOffset, decision, tech, walkTo } from '../../tech';
+import { attackApplies } from './binding';
 import {
-  boss,
-  holdClick,
-  holdTip,
-  markedRoute,
+  herAttack,
+  KEEPS_HER_STILL,
   meleeRisk,
+  NO_MELEE_UNDER,
+  openers,
+  phaseThree,
   prayer,
-  protection,
-  type Style,
-  sameTile,
-  setup,
-  stepUnder,
-  swing,
-  swingCheck,
   tankMeasures,
-  tankShots,
   tornado,
-} from './tanking';
+} from './phase3';
+import { pogtankLoop, RHYTHM_LAP } from './pogtankLoop';
 
-// Five laps from the east edge. Each leg starts with a two-tick
-// run, turns the corner and ends under the next edge. The attack paths out to melee range.
-const lap = [
-  { under: [35, 25], run: [36, 29], corner: [35, 30] },
-  { under: [33, 29], run: [29, 30], corner: [28, 29] },
-  { under: [29, 27], run: [28, 23], corner: [29, 22] },
-  { under: [31, 23], run: [35, 22], corner: [36, 23] },
-] as const;
-const legs = Array.from({ length: tankShots }, (_, index) => lap[index % lap.length]);
-const start = 3;
-const swings = legs.map((_, index) => (index + 1) * ENRAGE_INTERVAL);
-const end = swings.at(-1)! + ENRAGE_INTERVAL - 1;
-const directions = ['north', 'west', 'south', 'east'];
-const steps = legs.flatMap(({ under, run, corner }, index) => {
-  const offset = swings[index] - start;
-
-  return [
-    { offset: offset - 1, tile: under, travel: 1, prompt: stepUnder, say: 'Step under, then attack.' },
-    {
-      offset: offset + 1,
-      tile: run,
-      travel: 2,
-      prompt: `Run ${directions[index % 4]} along the edge.`,
-      say: null,
-    },
-    { offset: offset + 3, tile: corner, travel: 1, prompt: 'Turn the corner.', say: null },
-  ];
+/** She attacks for the first time five ticks after the tornado comes out. */
+const FIRST_ATTACK = phaseThreeOpeningDelay('enrage');
+const START = FIRST_ATTACK + 1;
+/** Where she is from her first attack on: she takes a step toward the player as she makes it. */
+const HER: Tile = [VERZIK_PHASE_THREE_POSITION[0] + 1, VERZIK_PHASE_THREE_POSITION[1] + 1];
+/** Two swings on each side, from her second attack. */
+const loop = pogtankLoop({
+  start: START,
+  first: FIRST_ATTACK + ENRAGE_INTERVAL,
+  count: 8,
+  at: HER,
+  runsFrom: FIRST_ATTACK,
+  says: [
+    RHYTHM_LAP,
+    { under: NO_MELEE_UNDER },
+    { click: KEEPS_HER_STILL },
+    { corner: 'Run as you swing: the tornado stays behind.' },
+    { under: 'The same three clicks every side.' },
+    { corner: 'It works counterclockwise too.' },
+    { corner: "If you're early, wait a tick at the corner." },
+  ],
 });
-
-const route = markedRoute(steps, 'Pogtank', start);
-
-// The examples switch prayer on the second tick of the run after each indicated attack.
-function example(switches: readonly [number, Style][]): OffsetInput[] {
-  const inputs = [
-    ...route.moves,
-    ...swings.map((tick) => holdClick(tick - start)),
-    ...switches.map(([shot, style]) => prayer(swings[shot - 1] - start + 2, style)),
-  ];
-  return inputs.sort((a, b) => a.beforeOffset - b.beforeOffset);
-}
-
-const hold: Hazard = {
-  name: 'Verzik moved',
-  observe: (sample) => {
-    const verzik = boss(sample);
-    return verzik && !sameTile(verzik.position, VERZIK_PHASE_THREE_POSITION)
-      ? 'Verzik moved. Click her as soon as you step under.'
-      : null;
-  },
-};
+const [NORTHEAST] = loop.corners;
+/**
+ * The west end of her north side, so the first run is the length of a side like the later ones. It is clear of her
+ * reach until she steps up to it with her attack, so that attack cannot be a melee.
+ */
+const START_TILE: Tile = [HER[0], NORTHEAST[1]];
+const RUN_TO_NORTHEAST = 'Run to the northeast corner.';
+const within = loop.swings.at(-1)! - START;
+const worlds = openers({
+  sectionId: 'loop',
+  route: loop.example,
+  attacks: [FIRST_ATTACK, ...loop.swings].map((tick) => tick - START),
+  situation: (seed) =>
+    phaseThree({
+      // The larger raid's hitpoints keep her alive for the whole lesson.
+      mechanics: { [VERZIK_START_KEY]: 'enrage', [VERZIK_P3_SPECIALS_KEY]: false, [RAID_SCALE_KEY]: '5' },
+      seed,
+      start: START_TILE,
+      throughTick: 0,
+    }),
+  range: { seed: 6, shots: 'rmmrrmmm' },
+  magic: { seed: 7, shots: 'mmrmmrrm' },
+});
 
 export default tech({
   id: 'verzik-p3-pogtank',
-  title: 'Phase 3 Pogtank',
-  goalVersion: 3,
-  topic: 'Phase 3 tanking',
+  title: 'Pogtank at enrage',
+  goalVersion: 1,
   purpose: 'method',
+  topic: 'Pogtank',
+  buildsOn: 'verzik-p3-tank-under',
   pauseAfterAttempt: true,
-  buildsOn: 'verzik-p3-tank-enrage',
-  about:
-    'Circle Verzik five times counterclockwise with P3 Specials off. Step under one tick early. Click Verzik to attack and step out, then run along the edge.',
+  about: 'Make eight swings, two on each side, without risking a melee or getting caught by the tornado.',
   evidence: [
-    'docs/encounters/verzik-facts-spec.md#pogtank',
+    'docs/encounters/verzik-facts-spec.md#pogtank-lesson',
     'docs/encounters/verzik-facts-spec.md#phase-3-replay-comparison',
     'src/training/content/verzik/__tests__/pogtank.test.ts',
   ],
-  situation: setup('enrage', 2, [36, 23]),
-  variations: [
-    { name: 'Ranged opener' },
-    {
-      name: 'Magic opener',
-      situation: setup('enrage', 24, [36, 23]),
-      example: {
-        lap: example([
-          [1, 'magic'],
-          [2, 'range'],
-          [4, 'magic'],
-          [8, 'range'],
-          [9, 'magic'],
-          [10, 'range'],
-          [12, 'magic'],
-          [20, 'range'],
-        ]),
-      },
-    },
-  ],
-  places: lap.map((leg) => leg.under),
-  placeLabels: ['East', 'North', 'West', 'South'],
+  situation: worlds[0].situation,
+  variations: worlds,
+  count: { starts: herAttack, length: ENRAGE_INTERVAL },
+  places: loop.corners,
   tips: [
-    route.stepUnderTip,
-    holdTip(swings),
     {
-      text: 'After the swing, run two ticks along the edge, then turn.',
-      decisions: directions.map((side) => `Run ${side} along the edge.`),
-      checks: [tornado.name],
-      follow: (sample) => {
-        const leg = swings.indexOf(sample.tick);
-        return leg < 0 ? [] : [walkTo(legs[leg].run)];
-      },
-    },
-    {
-      text: 'Turn for one tick. Your next click takes you under her.',
-      decisions: ['Turn the corner.'],
+      text: 'Click the corner as she attacks.',
+      decisions: [RUN_TO_NORTHEAST],
       checks: [],
-      follow: (sample) => {
-        const leg = swings.indexOf(sample.tick - 2);
-        return leg < 0 ? [] : [walkTo(legs[leg].corner)];
-      },
+      follow: ({ tick }) => (tick === FIRST_ATTACK ? [walkTo(NORTHEAST)] : []),
     },
+    ...loop.tips,
   ],
-  guidance: route.guidance,
-  comparability: {
-    diverged: (sample) => {
-      if (swings.includes(sample.tick) && !swing(sample)) return 'You missed a Scythe swing.';
-      const verzik = boss(sample);
-      if (verzik && !sameTile(verzik.position, VERZIK_PHASE_THREE_POSITION)) return 'Verzik moved.';
-      return null;
-    },
-  },
+  comparability: loop.comparability,
+  guidance: { applies: attackApplies, groundClickAim: loop.aim },
   sections: [
     {
-      id: 'lap',
-      name: 'Five counterclockwise laps',
-      start: { name: 'the east edge', within: 2, matches: (sample) => sample.tick === start },
-      summary:
-        'At enrage, Verzik and your Scythe attack every five ticks. Step under one tick early to avoid melee. Click Verzik as she attacks. Your attack moves you out and keeps her still. After the swing, run north for two ticks, turn the corner and step under again. Continue counterclockwise and pray as usual.',
-      example: example([
-        [1, 'range'],
-        [2, 'magic'],
-        [3, 'range'],
-        [5, 'magic'],
-        [8, 'range'],
-        [9, 'magic'],
-        [14, 'range'],
-      ]),
+      id: 'start',
+      name: 'Start',
+      start: { name: "Verzik's first attack", within: FIRST_ATTACK, matches: ({ tick }) => tick === FIRST_ATTACK },
+      example: [decision(RUN_TO_NORTHEAST, beforeOffset(1, walkTo(NORTHEAST)), 'Run to the corner as she attacks.')],
       goal: {
-        expect: [
-          ...swings.map(swingCheck),
-          ...swings.map((tick, index) => protection(index, tick + 1, tick + ENRAGE_INTERVAL - 1)),
-        ],
-        avoid: [hold, meleeRisk, tornado, ...route.hazards],
+        expect: [],
+        avoid: [meleeRisk, tornado],
+        checkpoints: [],
+        within: START - FIRST_ATTACK,
+        timeout: 'Run to the corner as she attacks.',
+      },
+    },
+    {
+      id: 'loop',
+      name: 'Eight swings',
+      start: { name: 'the count', within: 1, matches: ({ tick }) => tick === START },
+      example: worlds[0].example.loop,
+      goal: {
+        expect: [...loop.checks, prayer(within)],
+        avoid: [meleeRisk, tornado, loop.moved],
         checkpoints: [],
         measures: tankMeasures,
-        within: end - start,
-        timeout: 'Keep swinging and step under before each attack.',
+        within,
+        timeout: 'Swing your Scythe every five ticks.',
       },
     },
   ],

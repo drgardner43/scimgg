@@ -4,7 +4,7 @@ import type { PointerCue } from '../../training/pointer';
 import type { ExampleTrack } from '../../training/track';
 import { PrayerType } from '../../types/simulation';
 import { GhostInputSource } from '../trainingGhost';
-import { demonstratorSpeech, GUIDED_PAUSE_SPEECH, promptSpeech } from '../trainingSpeech';
+import { countSpeech, demonstratorSpeech, GUIDED_PAUSE_SPEECH, promptSpeech, withCount } from '../trainingSpeech';
 
 const CUES: readonly PointerCue[] = [
   {
@@ -95,5 +95,27 @@ describe('demonstratorSpeech', () => {
     expect(demonstratorSpeech(null, true)).toBeNull();
     expect(demonstratorSpeech(track({ comparable: false, reason: 'Out of step.' }), true)).toBeNull();
     expect(demonstratorSpeech(track({ cues: [CUES[1]] }), true)).toBeNull();
+  });
+});
+
+describe('the lesson’s count', () => {
+  const count = { startTick: 40, length: 3 };
+
+  it('numbers the displayed ticks from its start through its last number', () => {
+    expect([39, 40, 41, 42, 43].map((tick) => speechLineAt(countSpeech(count), tick))).toEqual([
+      null,
+      'Tick 1',
+      'Tick 2',
+      'Tick 3',
+      null,
+    ]);
+    expect(countSpeech(count)).toBe(countSpeech(count));
+  });
+
+  it('goes above what the player says, whatever that is, and keeps its place while none runs', () => {
+    expect(withCount(GUIDED_PAUSE_SPEECH, count)).toEqual({ ...GUIDED_PAUSE_SPEECH, count: countSpeech(count) });
+    expect(withCount(null, count)).toEqual({ lines: [], tickOffset: 0, count: countSpeech(count) });
+    expect(withCount(GUIDED_PAUSE_SPEECH, null)).toEqual({ ...GUIDED_PAUSE_SPEECH, count: [] });
+    expect(withCount(null, null)).toEqual({ lines: [], tickOffset: 0, count: [] });
   });
 });

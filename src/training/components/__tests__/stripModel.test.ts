@@ -134,8 +134,12 @@ describe('stripMessage', () => {
     });
   });
 
-  it('shows the summary, not an old verdict, before the learner starts', () => {
-    expect(stripMessage(fakeTrainingView({ lastVerdict: MISS }))).toMatchObject({ tone: 'neutral', lead: null });
+  it('says nothing before the learner starts, not even an old verdict', () => {
+    expect(stripMessage(fakeTrainingView({ lastVerdict: MISS }))).toMatchObject({
+      tone: 'neutral',
+      lead: null,
+      text: '',
+    });
   });
 
   it('captions a demonstration with the beat now or next, then says it ended', () => {

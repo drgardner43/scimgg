@@ -1,16 +1,13 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { isCoreEvent } from '../../../../core/events/types';
-import { PLAYER_ACTOR_ID } from '../../../../core/players/playerIds';
 import { VERZIK_PHASE_THREE_ID } from '../../../../encounters/verzik/constants';
 import { REAL_CACHE_TEST_TIMEOUT_MS } from '../../../../test/helpers/real-cache';
 import { itemStatsAvailable, plainEngineFor, saveArena } from '../../../__tests__/testEngine';
-import { TrainingDriver } from '../../../driver';
-import { variationsOf } from '../../../tech';
+import { exampleTake, runAttempt, scriptedPerformer } from '../../../driver';
+import { beforeOffset, variationsOf } from '../../../tech';
 import { swung } from '../binding';
 import away from '../p3-tank-away.tech';
-import enrage from '../p3-tank-enrage.tech';
 import under from '../p3-tank-under.tech';
-import { loadRoom } from './room';
+import { attackTicks, loadRoom, playExample, roomClicks, shownCounts } from './room';
 
 let restore: () => void;
 beforeEach(() => {
@@ -19,43 +16,34 @@ beforeEach(() => {
 afterEach(() => restore());
 
 it(
-  'tanks both openers on the room floor without a melee chance, a missed prayer or a tornado hit',
+  'needs the step a tick before each attack: any one of the six made on the attack is a melee risk',
   async () => {
     if (!itemStatsAvailable()) return;
     const stats = await loadRoom();
-    for (const route of [under, away, enrage]) {
-      for (const lesson of variationsOf(route)) {
-        const driver = new TrainingDriver(plainEngineFor(lesson, stats));
-        driver.applySituation(lesson);
-        const { example, goal, start } = lesson.sections[0];
-        const opening = driver.advance()!;
-        expect(start.matches(opening)).toBe(true);
-        const swings: number[] = [];
-        const shots: number[] = [];
-        for (let offset = 1; offset <= goal.within; offset++) {
-          for (const beat of example) {
-            if (beat.beforeOffset === offset && beat.input.kind !== 'spawned') driver.apply(beat.input);
-          }
-          const sample = driver.advance()!;
-          if (swung(sample, VERZIK_PHASE_THREE_ID)) swings.push(sample.tick);
-          for (const event of sample.events) {
-            if (isCoreEvent(event, 'overhead_text')) expect(event.overheadTextPlugin).not.toBe('tobMistakes');
-            if (isCoreEvent(event, 'hit_applied') && event.targetId === PLAYER_ACTOR_ID) {
-              expect(event.prayedCorrectly, lesson.id).toBe(true);
-              expect(['magic_water', 'range_arrow']).toContain(event.attackKind);
-              shots.push(sample.tick);
-            }
-          }
+    for (const lesson of [under, away]) {
+      for (const world of variationsOf(lesson)) {
+        const { tank } = exampleTake(world);
+        const steps = tank.filter(({ input }) => input.kind === 'walk');
+        expect(steps).toHaveLength(6);
+        for (const step of steps) {
+          const take = {
+            // Late on this step, and with no click after it that would replace it on the same tick.
+            tank: tank.flatMap((input) =>
+              input === step
+                ? [beforeOffset(step.beforeOffset + 1, step.input)]
+                : input.decision !== undefined && input.beforeOffset === step.beforeOffset + 1
+                  ? []
+                  : [input],
+            ),
+          };
+          const { verdict } = runAttempt(plainEngineFor(world, stats), world, scriptedPerformer(take, world));
+          // The lesson starts on tick 7, so the late step lands on the attack's own tick.
+          expect(verdict, `${lesson.id}, step ${step.beforeOffset}`).toMatchObject({
+            passed: false,
+            evidence: 'Melee range on her attack',
+            tick: 7 + step.beforeOffset + 1,
+          });
         }
-        expect(swings, lesson.id).toEqual(
-          route === enrage
-            ? Array.from({ length: 21 }, (_, index) => 5 + 5 * index)
-            : [
-                6, 11, 16, 21, 27, 32, 37, 42, 48, 53, 58, 63, 69, 74, 79, 84, 90, 95, 100, 105, 111, 116, 121, 126,
-                132, 137, 142,
-              ],
-        );
-        expect(shots, lesson.id).toHaveLength(20);
       }
     }
   },
@@ -63,33 +51,31 @@ it(
 );
 
 it(
-  'recognizes a late step even when Verzik rolls a projectile instead of melee',
+  "starts the first step on the learner's first swing, then keeps the count its lines and tip give",
   async () => {
     if (!itemStatsAvailable()) return;
     const stats = await loadRoom();
-    for (const route of [under, away]) {
-      for (const [index, lesson] of variationsOf(route).entries()) {
-        const driver = new TrainingDriver(plainEngineFor(lesson, stats));
-        driver.applySituation(lesson);
-        const { example, goal } = lesson.sections[0];
-        const start = driver.advance()!;
-        const risk = goal.avoid.find(({ name }) => name === 'Melee range on her attack')!;
-        // Move on the windup itself, one tick after the example. Her check has already happened.
-        for (let offset = 1; offset <= 8; offset++) {
-          for (const beat of example) {
-            const due = beat.beforeOffset === 7 ? 8 : beat.beforeOffset;
-            if (due === offset && beat.input.kind !== 'spawned' && beat.beforeOffset !== 8) driver.apply(beat.input);
-          }
-          const sample = driver.advance()!;
-          if (offset === 8) {
-            expect(sample.tick).toBe(13);
-            expect(risk.observe(sample, { start, offset })).toBeTruthy();
-            expect(sample.events).toContainEqual(
-              expect.objectContaining({
-                type: 'overhead_text',
-                overheadText: index === 0 ? "I'm PKing my team!" : 'Was I lucky?',
-              }),
-            );
+    for (const lesson of [under, away]) {
+      const [opening, rhythm] = lesson.sections[0].example.flatMap(({ say }) => say ?? []);
+      const [{ text }] = lesson.tips!;
+      for (const world of variationsOf(lesson)) {
+        const { frames } = playExample(world, stats);
+        const counts = shownCounts(world, frames);
+        expect([...counts].flatMap(([tick, count]) => (count === 1 ? [tick] : []))).toEqual(
+          attackTicks(frames, VERZIK_PHASE_THREE_ID),
+        );
+        // The seek is never drawn, so a swing on its last tick is not one the learner sees.
+        const clicks = roomClicks(frames);
+        expect(frames.slice(1).find(({ sample }) => swung(sample, VERZIK_PHASE_THREE_ID))!.tick, world.id).toBe(
+          clicks[0].tick,
+        );
+        expect(opening).toContain(`First swing is ${counts.get(clicks[0].tick)}.`);
+        expect(clicks).toHaveLength(12);
+        for (const { on, tick } of clicks) {
+          const count = counts.get(tick);
+          expect(count, `${world.id}, tick ${tick}`).toBe(on === 'boss' ? 7 : 6);
+          for (const words of [rhythm, text]) {
+            expect(words).toContain(on === 'boss' ? `Verzik on ${count}.` : ` on ${count},`);
           }
         }
       }

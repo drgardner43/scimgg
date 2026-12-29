@@ -332,14 +332,14 @@ describe("the prayer for Zulrah's color", () => {
     expect(listing?.about).toContain('A ring of recoil kills little snakes when they hurt you.');
   });
 
-  it("says it in Watch with each prayer, while Guided's prompt stays the short one", () => {
+  it("says it in Watch with green, and with blue to keep Magic on, while Guided's prompt stays the short one", () => {
     const decisions = variationsOf(protectionPrayer).flatMap((world) =>
       world.sections.flatMap((section) => section.example.filter((input) => input.decision !== undefined)),
     );
     expect(decisions.map(({ decision, say }) => [decision, say])).toEqual(
       expect.arrayContaining([
         [zulrah.prompts.green, 'Green: Protect from Missiles. Let your ring handle the little snakes.'],
-        [zulrah.prompts.blue, 'Blue: Protect from Magic. Let your ring handle the little snakes.'],
+        [zulrah.prompts.blue, 'Blue: Protect from Magic, even when it uses Ranged.'],
       ]),
     );
   });

@@ -777,7 +777,7 @@ describe('TechJudge', () => {
 });
 
 describe('TechJudge in practice', () => {
-  const rhythm = (extra: Partial<Section> = {}): Section => ({
+  const rhythm = (extra: Partial<Pick<Section, 'id' | 'until' | 'endsWhen' | 'count' | 'goal'>> = {}): Section => ({
     id: 'rhythm',
     count: 2,
     start: beat,

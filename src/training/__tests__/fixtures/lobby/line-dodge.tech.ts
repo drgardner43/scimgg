@@ -48,7 +48,6 @@ function beat(id: string, tick: number, east: number): Section {
     id,
     start: { name: `tick ${tick}`, within: 5, matches: (sample) => sample.tick === tick },
     example: [decision('Step east off the line.', beforeOffset(1, { kind: 'walk', to: [east, 25] }))],
-    summary: 'A line through your tile: step off it to either side.',
     goal: { expect: [clearOfTheLine], avoid: [], checkpoints: [], within: HITS_AFTER + 1, timeout: '' },
   };
 }

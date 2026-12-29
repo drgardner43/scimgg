@@ -64,7 +64,7 @@ const OPAQUE_SURFACES: readonly (readonly [file: string, selector: string])[] = 
   ['training/components/TrainingStrip.css', '.training-strip'],
   ['training/components/TrainingStrip.css', '.ts-options'],
   ['components/TutorialPickerModal.css', '.tp-shell'],
-  // Docked beside the live scene, the foot carries the previewed lesson's text and starts.
+  // The lesson footer carries the mode choices and their explanations.
   ['components/TutorialPickerModal.css', '.tp-foot'],
   ['training/components/TrainingStrip.css', '.ts-results'],
 ];
@@ -87,6 +87,8 @@ const SCROLLING_TEXT_BOXES: readonly (readonly [file: string, selector: string])
   ['components/MobileToolWindow.css', '.osm-tools__compact-note'],
   ['components/MobileToolWindow.css', '.osm-tools__window[data-tiny-slot] .osm-tools__practice'],
   ['components/TutorialPickerModal.css', '.tp-body'],
+  ['components/TutorialPickerModal.css', '.tp-reading'],
+  ['components/TutorialPickerModal.css', '.tp-foot'],
   ['training/components/TrainingStrip.css', '.ts-reader'],
   ['training/components/TrainingStrip.css', '.ts-content'],
   ['training/components/TrainingStrip.css', '.ts-options'],

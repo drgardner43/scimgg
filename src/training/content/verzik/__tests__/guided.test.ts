@@ -1,12 +1,51 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { REAL_CACHE_TEST_TIMEOUT_MS } from '../../../../test/helpers/real-cache';
+import { PrayerType } from '../../../../types/simulation';
 import { type FakeFrame, FakeHost } from '../../../__tests__/fakeHost';
 import { memoryStorage } from '../../../__tests__/memoryStorage';
-import { engineFor, itemStatsAvailable, saveArena } from '../../../__tests__/testEngine';
+import { engineFor, itemStatsAvailable, plainEngineFor, saveArena } from '../../../__tests__/testEngine';
 import { TECHS } from '../../../catalog';
+import { exampleTake, runAttempt, scriptedPerformer } from '../../../driver';
+import type { TakeInput, Tech } from '../../../model';
+import { PerformanceCache } from '../../../performance';
+import { pointerCues } from '../../../pointer';
 import { TrainingSession } from '../../../session';
-import { variationsOf, walkTo } from '../../../tech';
+import { beforeTick, variationsOf, walkTo } from '../../../tech';
+import { tipForCheck } from '../../../tips';
+import pogwebs from '../p3-pogwebs.tech';
 import { loadRoom } from './room';
+
+const LESSONS = TECHS.filter((tech) => tech.situation.encounter === 'verzik');
+
+const OPENING_SWING = "Click Verzik now. You'll swing before her first attack.";
+const UNDER = 'From the corner, click two tiles straight under her.';
+const SWING = 'Click her right after stepping under. That keeps her still.';
+
+/** How a prompt can name a marker by its label. */
+const SPOKEN: Readonly<Record<string, string>> = {
+  NE: 'northeast',
+  SE: 'southeast',
+  SW: 'southwest',
+  NW: 'northwest',
+};
+
+it('names no marker in a ground click prompt but the one it asks for', () => {
+  let named = 0;
+  for (const world of LESSONS.flatMap(variationsOf)) {
+    const markers = world.placePack
+      ? world.placePack.markers.map(({ x, y, label }) => ({ tile: [x, y], label }))
+      : (world.places ?? []).map((tile, index) => ({ tile, label: world.placeLabels?.[index] }));
+    for (const { decision: prompt, input } of Object.values(exampleTake(world)).flat()) {
+      if (prompt === undefined || input.kind !== 'walk') continue;
+      for (const { tile, label } of markers) {
+        if (!label || !new RegExp(`\\b(${label}|${SPOKEN[label] ?? label})\\b`, 'i').test(prompt)) continue;
+        expect(tile, `${world.id}: "${prompt}" names ${label}`).toEqual(input.to);
+        named += 1;
+      }
+    }
+  }
+  expect(named).toBeGreaterThan(0);
+});
 
 let restore: () => void;
 beforeEach(() => {
@@ -19,11 +58,12 @@ afterEach(() => {
 });
 
 it(
-  'teaches each route through the holds alone, with timing tips at the decisions that change the rhythm',
+  'passes a learner who does only what the holds ask, then pauses',
   async () => {
     if (!itemStatsAvailable()) return;
     const stats = await loadRoom();
-    for (const lesson of TECHS.filter((tech) => tech.situation.encounter === 'verzik')) {
+    expect(LESSONS).not.toHaveLength(0);
+    for (const lesson of LESSONS) {
       for (const [index, world] of variationsOf(lesson).entries()) {
         const host = new FakeHost(engineFor(world, stats));
         const session = new TrainingSession<FakeFrame>(lesson, host, 'guided', { pickVariation: () => index });
@@ -34,59 +74,112 @@ it(
           if (note && note.kind !== 'reminder') misses.add(note.text);
         });
         session.start();
-        const tips = new Map<number, string>();
+        const tips = new Map<number, string | null>();
         const view = () => session.getSnapshot();
-        for (let i = 0; i < 160 && view().receipts.length === 0; i++) {
+        for (let i = 0; i < 60 && view().receipts.length === 0; i++) {
           host.tickUntil(() => view().guided?.state !== 'between' || view().receipts.length > 0, 80);
           const hold = view().guided?.hold;
           if (!hold) break;
-          if (hold.tip) tips.set(hold.tick, hold.tip);
+          tips.set(hold.tick, hold.tip ?? null);
           const mark = view().stepMarks?.[0];
-          if (hold.prompt === 'Run southeast from tile 3.') expect(mark?.step).toEqual([31, 23]);
-          if (hold.prompt === 'Run straight south after your swing.') expect(mark?.step).toEqual([31, 21]);
-          if (hold.prompt === 'Click 2, then 4 next tick.') expect(mark?.step).toEqual([36, 25]);
           for (const input of session.getHeldInputs() ?? []) {
-            expect(input.input.kind === 'action' && input.input.action.type === 'protectionPrayer').toBe(false);
-            if (input.aim) expect(mark, hold.prompt).toBeDefined();
+            // Prayers and the claw special are left to the learner.
+            const type = input.input.kind === 'action' ? input.input.action.type : null;
+            expect(type).not.toBe('protectionPrayer');
+            if (type === 'specialAttackToggle') continue;
             host.learner(input.aim && mark ? walkTo(mark.step) : input.input);
           }
           expect(view().phase, hold.prompt).not.toBe('holding');
         }
         expect(view().guided?.state, lesson.id).toBe('done');
         expect([...misses], lesson.id).toEqual([]);
-        if (lesson.pauseAfterAttempt) {
-          expect(view().attemptEnd).toMatchObject({ passed: true, fight: 'paused' });
-          expect(host.clock).toBe('held');
-          expect(view().stats.attempts).toBe(0);
-          session.keepFighting();
-          expect(host.tick()).toBe(true);
-          expect(view().attemptEnd?.fight).toBe('playing');
-          expect(view().stats.attempts).toBe(0);
-        }
-        expect(tips.size, lesson.id).toBeGreaterThan(1);
-        if (lesson.id === 'verzik-p3-tank-under') {
-          expect([...tips.keys()]).toEqual([
-            5,
-            ...Array.from({ length: 19 }, (_, i) => [11 + i * 7, 12 + i * 7]).flat(),
+        expect(view().attemptEnd, lesson.id).toMatchObject({ passed: true, fight: 'paused' });
+        if (lesson === pogwebs) {
+          // She first attacks with the loop's second swing, so the first one has lines of its own.
+          expect([39, 40, 44, 45, 59, 60].map((tick) => tips.get(tick))).toEqual([
+            'Click two tiles straight under her from NE.',
+            OPENING_SWING,
+            UNDER,
+            SWING,
+            UNDER,
+            SWING,
           ]);
-          expect(tips.get(5)).toMatch(/Swing on 5, move on 6/);
-          expect(tips.get(11)).toMatch(/every 7 ticks.*under on 6.*on 7/);
-          expect(tips.get(12)).toContain('before you move');
-        }
-        if (lesson.id.startsWith('verzik-p2-boak-west')) {
-          expect(tips.get(13 + index * 4)).toMatch(/two ticks/i);
-          expect(tips.get(15 + index * 4)).toContain('one tick');
-          if (Number(lesson.situation.baseline.seeds.openingNylocas) >= 3) {
-            expect(tips.get(18 + index * 4)).toContain('two ticks southeast');
-            expect(tips.get(21 + index * 4)).toContain('two ticks south');
-          }
-        }
-        if (lesson.id === 'verzik-p3-pogwebs') {
-          expect(tips.get(35)).toContain('second north pass');
-          expect(tips.get(36)).toContain('one tick sooner');
-          expect(tips.get(38)).toContain('running east');
         }
         session.exit();
+      }
+    }
+    expect(['Scythe swing 1', 'Scythe swing 2'].map((check) => tipForCheck(pogwebs, check)?.text)).toEqual([
+      OPENING_SWING,
+      SWING,
+    ]);
+  },
+  REAL_CACHE_TEST_TIMEOUT_MS,
+);
+
+it(
+  'says every line of the example, each up long enough to read, with none pushed out by another',
+  async () => {
+    if (!itemStatsAvailable()) return;
+    const stats = await loadRoom();
+    for (const lesson of LESSONS) {
+      const builtOn = LESSONS.find(({ id }) => id === lesson.buildsOn) ?? null;
+      for (const world of variationsOf(lesson)) {
+        const performance = new PerformanceCache().get(plainEngineFor(world, stats), world);
+        const end = performance.frames.at(-1)!.tick;
+        const said = pointerCues(world, performance, builtOn).filter(({ say }) => say);
+        expect(said, world.id).not.toHaveLength(0);
+        for (const { say, spoken, tellTick } of said) {
+          expect(spoken, `${world.id}, tick ${tellTick}: "${say}"`).toBeTruthy();
+          expect(spoken!.tick + spoken!.ticks - 1, `${world.id}: "${say}" outlasts the example`).toBeLessThanOrEqual(
+            end,
+          );
+        }
+      }
+    }
+  },
+  REAL_CACHE_TEST_TIMEOUT_MS,
+);
+
+const PIETY: TakeInput = { kind: 'action', action: { type: 'offensivePrayer', prayer: PrayerType.Piety } };
+const DIVINE_SUPER_COMBAT = 23685;
+
+it(
+  'passes every example with Piety and a divine super combat from the first tick',
+  async () => {
+    if (!itemStatsAvailable()) return;
+    const stats = await loadRoom();
+    for (const world of LESSONS.flatMap(variationsOf)) {
+      const { inventory } = world.situation.baseline;
+      const inventoryIndex = inventory.findIndex((item) => item?.id === DIVINE_SUPER_COMBAT);
+      expect(inventoryIndex).toBeGreaterThanOrEqual(0);
+      const drink: TakeInput = {
+        kind: 'action',
+        action: { type: 'itemAction', inventoryIndex },
+      };
+      for (const boosts of [[PIETY], [PIETY, drink]]) {
+        const { situation } = world;
+        // A lesson that opens on the fight's first tick has no lead-in to boost in.
+        const leadIn = situation.throughTick > 0;
+        const boosted: Tech = leadIn
+          ? {
+              ...world,
+              situation: {
+                ...situation,
+                prefix: [...boosts.map((input) => beforeTick(1, input)), ...situation.prefix],
+              },
+            }
+          : world;
+        const example = scriptedPerformer(exampleTake(world), world);
+        const engine = plainEngineFor(boosted, stats);
+        const { verdict } = runAttempt(engine, boosted, (context) => [
+          ...(!leadIn && context.nextTick === 1 ? boosts : []),
+          ...example(context),
+        ]);
+        const label = `${world.id}, ${world.situation.baseline.combatSeed}, ${boosts.length} boosts`;
+        expect(verdict, label).toMatchObject({ passed: true });
+        const { prayerState, stats: levels } = engine.getState();
+        expect(prayerState.activePrayers, label).toContain(PrayerType.Piety);
+        expect(levels.strength.current > levels.strength.max, label).toBe(boosts.includes(drink));
       }
     }
   },

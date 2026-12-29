@@ -203,16 +203,26 @@ export function tech(definition: Tech): Tech {
   if (definition.purpose === 'method') {
     if (definition.topic === undefined) {
       fail('topic', "expected a method's name: the Techs of one method share it", 'topic');
-    } else if (!definition.situation.trainingMenu?.topics[definition.topic]?.trim()) {
-      fail(
-        'topic',
-        `expected the binding to give method '${definition.topic}' a line`,
-        `the binding's trainingMenu.topics: add '${definition.topic}' with one line saying what the method does`,
-      );
+    } else {
+      const info = definition.situation.trainingMenu?.topics[definition.topic];
+      const inspect = `the binding's trainingMenu.topics['${definition.topic}']`;
+      if (!isOneLine(info?.payoff)) {
+        fail(
+          'topic',
+          `expected the binding to say what method '${definition.topic}' gets the player`,
+          `${inspect}: give it a one-line payoff`,
+        );
+      }
+      if (info?.intro !== undefined && !isOneLine(info.intro)) {
+        fail('topic', 'expected an intro of one paragraph, or none', `${inspect}.intro`);
+      }
+      if (info?.listHeading !== undefined && !isOneLine(info.listHeading)) {
+        fail('topic', 'expected a one-line listHeading, or none', `${inspect}.listHeading`);
+      }
     }
   }
   if (definition.about !== undefined && (definition.about.trim() === '' || /\n/.test(definition.about))) {
-    fail('about', 'expected one line saying what the learner can do after it', 'about');
+    fail('about', 'expected one line saying what the exercise has the learner do', 'about');
   }
   if (definition.buildsOn !== undefined) {
     if (!ID_PATTERN.test(definition.buildsOn)) {
@@ -237,6 +247,10 @@ export function tech(definition: Tech): Tech {
     checkExample(entry.example, entry.corroborate.window[1], spawns, (offset, index, expected) =>
       fail(`entry, offset ${offset}`, expected, `entry.example[${index}]`),
     );
+  }
+
+  if (definition.count !== undefined && !isCount(definition.count.length)) {
+    fail('count', `expected a last number of 1 or more, got ${definition.count.length}`, 'count.length');
   }
 
   if (definition.placePack) {
@@ -409,6 +423,10 @@ export function tech(definition: Tech): Tech {
 }
 
 type Fail = (where: string, expected: string, inspect: string) => never;
+
+function isOneLine(text: string | undefined): boolean {
+  return text !== undefined && text.trim() !== '' && !text.includes('\n');
+}
 
 /** The seek: a tick to stop on, and prefix inputs in tick order inside it. `where` prefixes the location. */
 function checkSituation(situation: Situation, where: string, at: string, fail: Fail): void {

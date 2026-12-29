@@ -10,6 +10,7 @@ import {
   routeExample,
   routeGoal,
   SHADOW_COMPARABILITY,
+  SHADOW_DETOUR_TIP,
   SHADOW_GUIDANCE,
   SHADOW_RHYTHM_TIP,
   shadowSituation,
@@ -25,13 +26,13 @@ export default tech({
   goalVersion: 1,
   purpose: 'method',
   topic: 'Shadow 5:0',
-  about: 'Attack from all five tiles and return to tile 1.',
+  about: 'Attack from all five tiles, then from tile 1 again.',
   buildsOn: 'bandos-shadow-crossing',
   evidence: [...SHADOW_EVIDENCE],
   situation: shadowSituation({ sergeants: false, ...SHADOW_SEEDS, throughTick: APPEARS_ON - 4 }),
   places: ATTACK_TILES,
   placeLabels: ATTACK_TILE_LABELS,
-  tips: [SHADOW_RHYTHM_TIP],
+  tips: [SHADOW_RHYTHM_TIP, SHADOW_DETOUR_TIP],
   comparability: SHADOW_COMPARABILITY,
   guidance: SHADOW_GUIDANCE,
   sections: [
@@ -40,8 +41,6 @@ export default tech({
       name: 'Lap',
       start: bandos.lapStart({ within: 5 }),
       example: routeExample({ from: 1, to: LAP_TICKS, startsOn: 0, thenAttack: true }),
-      summary:
-        'Attack as Graardor appears, then every five ticks. Follow the marked route and click the anglerfish to run under him.',
       goal: routeGoal({
         from: 1,
         to: LAP_TICKS,

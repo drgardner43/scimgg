@@ -477,6 +477,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
   /** Development harness only: the chooser's presentation forced, for captures (`open=training:panel`). */
   const [trainingMenuForced, setTrainingMenuForced] = useState<'panel' | 'centred' | null>(null);
   const [tutorialPickerInitialCourseId, setTutorialPickerInitialCourseId] = useState<string | null>(null);
+  const [tutorialPickerInitialTechId, setTutorialPickerInitialTechId] = useState<string | null>(null);
   const [tutorialPickerSeen, setTutorialPickerSeen] = useState<boolean>(hasOpenedTutorialPicker);
   useEffect(() => {
     if (!tutorialPickerOpen || tutorialPickerSeen) return;
@@ -1942,6 +1943,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
     setTutorialPickerOpen(false);
     setTrainingMenuPlayingPreview(false);
     setTutorialPickerInitialCourseId(null);
+    setTutorialPickerInitialTechId(null);
     setTrainingMenuForced(null);
     // A preview lives only beside the chooser: closing it returns to a clean run. A start chosen
     // from it has already replaced the preview, and stays.
@@ -3161,6 +3163,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
         <TutorialPickerModal
           open={tutorialPickerOpen}
           initialCourseId={tutorialPickerInitialCourseId}
+          initialTechId={tutorialPickerInitialTechId}
           currentSceneKind={settledEncounterKind}
           dock={
             (
@@ -3561,7 +3564,8 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             sfxVolume,
                             showCoordinates: effectiveShowCoordinates,
                             tileGrid,
-                            showTickCounter,
+                            // Both of its forms: it runs on another cycle than a lesson's own count.
+                            showTickCounter: showTickCounter && !training.counting,
                             showTickCounterInfobox,
                             showTickCounterOverhead,
                             tickCounterAbovePrayerIcon,
@@ -3778,7 +3782,10 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                       destinations={trainingDestinations(runningEncounterKind, handleReturnToLobby)}
                       onLessons={handleOpenTutorialPicker}
                       offersFor={training.offersFor}
-                      onWatchLesson={(id) => training.startTech(id, 'watch')}
+                      onOpenLesson={(id) => {
+                        setTutorialPickerInitialTechId(id);
+                        handleOpenTutorialPicker();
+                      }}
                       authorTools={trainingAuthorTools}
                     />
                   </div>

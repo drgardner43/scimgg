@@ -52,6 +52,13 @@ questions.
 - **Use the words players use.** Name mechanics as the game and the OSRS Wiki name them (Shadow
   Crash, void flares, skipping a shadow wave, melee range), and name a method as the community does,
   not as the code does. A learner knows nothing about the implementation.
+- **Say why before how.** A method lesson first tells the learner what problem the method solves and
+  when to use it, before the example moves. Our first method lessons went straight to the steps, and
+  the feedback was that they never said why anyone would play that way.
+- **Do not explain the fight in a method lesson.** Its learner already raids: they know the monsters,
+  the attacks, which prayer blocks what and how fast their weapon is. Say only what the method gets
+  them, when to use it, and the timing or clicks they would not guess. Our first Verzik rewrite
+  explained what the Nylocas are, and players found it talking down to them.
 - **A title makes sense on its own to the learner the lesson is for.** Lists show titles without
   their descriptions. A lesson that introduces a fight is for someone who has never seen it, so its
   title cannot lean on the fight's own terms. An advanced lesson can assume the fight and should use
@@ -113,6 +120,8 @@ questions.
   somewhere to practice the one mechanic alone.
 - **Advanced lessons are for players who already know the fight.** A named method or an efficient
   cycle can assume the basics, use the community's vocabulary, and skip what a first lesson explains.
+  Our method lessons once explained the fight, prayers and weapon speeds to people who already raid,
+  and the feedback was that they said things that were too obvious. Say only what this method changes.
   Say who a lesson is for through where it sits and what it is called, not by locking it.
 
 ## On screen
@@ -121,6 +130,10 @@ questions.
   play area and do not sit over or under an open panel. Cues that belong in the world (a marked tile,
   a line over the character) go where the learner is looking, and must not hide what they need to
   see.
+- **Teach the how in the example, where the learner is looking.** The lesson page only introduces the
+  technique: what it is, why and when, and the goal. The example's lines, count and markers show how,
+  and Guided's prompts and tips say what to do now and how to fix it. Our pages once explained the
+  steps with text and diagrams, and learners had to remember them by the time the fight moved.
 - **Clicks in the game never dismiss or rearrange training.** That includes right-clicks.
 - **It is always obvious how to exit, change mode and change lesson.**
 - **Graphics in the world look as if they belong in OSRS.** Judge them in the real scene, at the

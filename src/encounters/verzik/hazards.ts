@@ -3,6 +3,7 @@ import { chebyshevDistanceToRect } from '../../core/combat/chebyshevDistance';
 import { chebyshevDistance } from '../../core/coordinates';
 import type { NpcMovementRequest } from '../../core/encounters/types';
 import { canNpcTakeStep } from '../../core/npcMovementCollision';
+import { sameTile, type Tile } from '../../core/partners/view';
 import { footprintDistance, stepToTile } from '../../npcs/verzik/actors';
 import type { Coordinate } from '../../types/simulation';
 import { VERZIK_PHASE_TWO_CENTER } from './constants';
@@ -121,4 +122,32 @@ export function moveTornado(
   return canNpcTakeStep(tornado.position, step, { width: 1, height: 1 })
     ? [{ npcId: tornado.id, path: [step] }]
     : stepToTile(tornado, target);
+}
+
+type TornadoStep = (from: Tile, to: Tile) => Tile;
+const tornadoStep: TornadoStep = ([x, y], to) =>
+  moveTornado({ id: 'tornado', position: [x, y], size: 1 }, [to[0], to[1]])[0]?.path[0] ?? [x, y];
+
+/**
+ * Whether a tornado seen on `tile` as of `now`, whose first step is on `stepsFrom`, is on `held` as `tick` begins,
+ * having followed its player there, who was on `target(after)` after each tick. `step` is where it goes next: a caller
+ * that asks very often can remember the answers.
+ */
+export function tornadoCatches(
+  { tile, stepsFrom }: { readonly tile: Tile; readonly stepsFrom: number },
+  now: number,
+  tick: number,
+  held: Tile,
+  target: (after: number) => Tile,
+  step: TornadoStep = tornadoStep,
+): boolean {
+  let on = tile;
+  for (let next = now + 1; next < tick; next++) {
+    // It takes one step a tick, so most paths are told apart without following it to the end.
+    if (Math.max(Math.abs(on[0] - held[0]), Math.abs(on[1] - held[1])) > tick - next) return false;
+    const to = target(next - 1);
+    if (sameTile(on, to)) return false;
+    if (next >= stepsFrom) on = step(on, to);
+  }
+  return sameTile(on, held);
 }

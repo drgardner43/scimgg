@@ -1,235 +1,141 @@
 import { isCoreEvent } from '../../../core/events/types';
 import { PLAYER_ACTOR_ID } from '../../../core/players/playerIds';
-import { VERZIK_PHASE_THREE_ID, VERZIK_WEB_ANCHOR } from '../../../encounters/verzik/constants';
-import { ENRAGE_INTERVAL, WEB_DURATION, WEB_SPIN } from '../../../encounters/verzik/hazards';
-import type { Hazard, OffsetInput, Outcome, TakeInput, Tile } from '../../model';
-import { beforeOffset, decision, tech } from '../../tech';
-import { scytheLoadout } from './binding';
-import {
-  attack,
-  boss,
-  click,
-  holdClick,
-  holdTip,
-  markedRoute,
-  meleeRisk,
-  prayer,
-  protection,
-  type Style,
-  sameTile,
-  stepUnder,
-  swing,
-  swingCheck,
-  tankMeasures,
-  tornado,
-} from './tanking';
-import {
-  spin,
-  start,
-  web,
-  webClicks,
-  webDirection,
-  webPath,
-  webPlaces,
-  webSituation,
-  webStart,
-  webSwings,
-  webTips,
-} from './webs';
+import { RAID_SCALE_KEY } from '../../../encounters/raidScale';
+import { VERZIK_PHASE_THREE_ID } from '../../../encounters/verzik/constants';
+import { ENRAGE_INTERVAL } from '../../../encounters/verzik/hazards';
+import type { Hazard, OffsetInput, Outcome, TakeInput } from '../../model';
+import { beforeOffset, decision, tech, walkTo } from '../../tech';
+import { attackApplies, scytheLoadout } from './binding';
+import { ATTACK, herAttack, meleeRisk, openers, prayer, swingCheck, tankMeasures, tornado, web } from './phase3';
+import { pogtankLoop, RHYTHM_LAP } from './pogtankLoop';
+import { HER, runPrefix, SECOND_WEST, WEB_TILES, webRunAim, webSituation } from './webs';
 
-const scratch = spin + WEB_SPIN + 1;
-const firstBasic = spin + WEB_DURATION;
-const basics = [firstBasic, firstBasic + 5, firstBasic + 10, firstBasic + 15];
-const swings = [...webSwings, scratch + 4, ...basics];
-const end = basics[3] + ENRAGE_INTERVAL - 1;
-const claws = 13652;
-const slot = scytheLoadout.inventory.findIndex((item) => item?.id === claws);
-const equipClaws = 'Click Dragon claws on the north tile.';
-const scratchPrompt = 'Attack Verzik without using your special.';
-const equipScythe = 'Switch back to your Scythe.';
+/** The learner arrives on the west side for the second time as the lesson starts. */
+const START = SECOND_WEST - 1;
+/** The next swing of the run, from the north, is the claws': they are a tick faster, so the Scythe follows in four. */
+const CLAW_HIT = SECOND_WEST + 5;
+const loop = pogtankLoop({
+  start: START,
+  first: CLAW_HIT + 4,
+  count: 5,
+  at: HER,
+  beforeHerAttack: { missed: 'You missed the first Scythe swing. Switch back on the run to NE.' },
+  says: [
+    { click: 'This swing comes before her first attack.' },
+    { click: 'From here, you swing as she attacks.' },
+    RHYTHM_LAP,
+  ],
+});
+const within = loop.swings.at(-1)! - START;
 
-// The first six legs follow the web run. The north claw hit gives four ticks to
-// the east Scythe swing. From there each leg ends under the next edge.
-const path: readonly [number, Tile, number][] = [
-  ...webPath,
-  [38, [36, 26], 2],
-  [40, [36, 24], 1],
-  [42, [36, 21], 2],
-  [44, [34, 20], 1],
-  [45, [32, 21], 1],
-  [47, [28, 21], 2],
-  [49, [28, 23], 1],
-  [50, [29, 25], 1],
-  [52, [28, 27], 1],
-  [53, [30, 28], 1],
-  [55, [32, 27], 1],
-  [57, [36, 27], 2],
-  [59, [36, 25], 1],
-  [60, [35, 23], 1],
-  [62, [36, 21], 1],
-  [64, [34, 20], 1],
-  [65, [32, 21], 1],
-];
-const turns = ['south', 'west', 'north', 'east'];
-function instruction(tick: number, index: number) {
-  if (index < webPath.length) return webDirection(index);
-  if (tick < scratch + 4) return 'Run east for your Scythe swing.';
-  if ((tick + 1 - firstBasic) % ENRAGE_INTERVAL === 0) return stepUnder;
-  const leg = Math.floor((tick - scratch - 4) / ENRAGE_INTERVAL);
-  return `Run ${turns[leg % turns.length]} around the corner.`;
-}
+const WEBS_LESSON = { practicedIn: 'verzik-p3-webs' };
+const LOOP_LESSON = { practicedIn: 'verzik-p3-pogtank' };
+const loopHazards: Hazard[] = [meleeRisk, tornado].map((hazard) => ({ ...hazard, ...LOOP_LESSON }));
 
-const route = markedRoute(
-  path.map(([tick, tile, travel], index) => ({
-    offset: tick - start,
-    tile,
-    travel,
-    say: null,
-    prompt: instruction(tick, index),
-  })),
-  'Pogwebs',
-  start,
-);
+const CLAWS = 13652;
+const slot = scytheLoadout.inventory.findIndex((item) => item?.id === CLAWS);
+const equip = (itemId: number): TakeInput => ({
+  kind: 'action',
+  action: { type: 'equipFromInventory', inventoryIndex: slot, itemId, slot: 'weapon' },
+});
 
-function equip(itemId: number): TakeInput {
-  return {
-    kind: 'action',
-    action: { type: 'equipFromInventory', inventoryIndex: slot, itemId, slot: 'weapon' },
-  };
-}
-
-const clawsInput = equip(claws);
-const scytheInput = equip(scytheLoadout.equipment.weapon!);
-
-function example(styles: readonly Style[]): OffsetInput[] {
-  const inputs = [
-    ...route.moves,
-    ...webClicks,
-    click(scratch + 4 - start, 'Click Verzik with your Scythe.', 'Swing, then run south.'),
-    ...basics.map((tick) => holdClick(tick - start)),
-    decision(equipClaws, beforeOffset(scratch - 1 - start, clawsInput), 'Claws, then a normal attack.'),
-    decision(scratchPrompt, beforeOffset(scratch - start, attack), 'Claws, then a normal attack.'),
-    decision(equipScythe, beforeOffset(scratch + 2 - start, scytheInput), 'Switch back while running east.'),
-  ];
-  for (const [index, tick] of basics.entries()) {
-    if (styles[index] !== styles[index - 1]) inputs.push(prayer(tick - start + (index === 1 ? 3 : 2), styles[index]));
-  }
-  return inputs.sort((a, b) => a.beforeOffset - b.beforeOffset);
-}
-
+const westSwing = {
+  ...swingCheck('West swing', 'You missed the second west swing with your Scythe.', SECOND_WEST),
+  ...WEBS_LESSON,
+};
 const clawHit: Outcome = {
-  name: 'North claw hit',
+  name: 'Claw hit',
   observe: (sample) => {
-    if (sample.tick !== scratch) return null;
-    const attacked = sample.events.some(
+    if (sample.tick !== CLAW_HIT) return null;
+    const clawed = sample.events.some(
       (event) =>
         isCoreEvent(event, 'attack_started') &&
         event.sourceId === PLAYER_ACTOR_ID &&
         event.targetId === VERZIK_PHASE_THREE_ID &&
-        event.weaponId === claws &&
-        !event.usingSpecialAttack,
+        event.weaponId === CLAWS,
     );
-    return attacked && sameTile(sample.state.playerPosition, [32, 28])
+    return clawed
       ? { passed: true }
-      : { passed: false, reason: 'Use a normal Dragon claws attack on the north tile.' };
+      : { passed: false, reason: 'You missed the north claw hit. Equip claws on the run from West to Turn.' };
   },
 };
 
-const hold: Hazard = {
-  name: 'Verzik moved',
-  observe: (sample) => {
-    const verzik = boss(sample);
-    return sample.tick >= spin && verzik && !sameTile(verzik.position, VERZIK_WEB_ANCHOR)
-      ? 'Verzik moved. Click her as soon as you step under.'
-      : null;
-  },
-};
+const at = (tick: number, input: TakeInput) => beforeOffset(tick - START, input);
+const intoPogtank: OffsetInput[] = [
+  decision('Click Verzik from the west.', at(SECOND_WEST, ATTACK), 'Swing west, then run to Turn.'),
+  decision('Run to the Turn tile.', at(SECOND_WEST + 1, walkTo(WEB_TILES.northwest)), null),
+  decision('Switch to your dragon claws.', at(SECOND_WEST + 2, equip(CLAWS)), 'Claws on: they save you a tick.'),
+  decision('Run to the Claw tile.', at(SECOND_WEST + 3, walkTo(WEB_TILES.north)), null),
+  // Guided takes the hit with or without it.
+  at(CLAW_HIT, { kind: 'action', action: { type: 'specialAttackToggle' } }),
+  decision('Click Verzik with your claws.', at(CLAW_HIT, ATTACK), 'A spec or normal hit works.'),
+  decision('Run to the NE tile.', at(CLAW_HIT + 1, walkTo(loop.corners[0])), null),
+  decision(
+    'Switch back to your Scythe.',
+    at(CLAW_HIT + 2, equip(scytheLoadout.equipment.weapon!)),
+    'Scythe back on, then under.',
+  ),
+];
+const worlds = openers({
+  sectionId: 'pogwebs',
+  route: [...intoPogtank, ...loop.example],
+  attacks: loop.swings.slice(1).map((tick) => tick - START),
+  situation: (seed) =>
+    webSituation({
+      seed,
+      hp: '21',
+      mechanics: { [RAID_SCALE_KEY]: '5' },
+      prefix: runPrefix(START - 1),
+      throughTick: START - 1,
+    }),
+  range: { seed: 5, shots: 'rmm' },
+  magic: { seed: 2, shots: 'mmm' },
+});
 
 export default tech({
   id: 'verzik-p3-pogwebs',
-  title: 'Phase 3 Pogwebs',
-  goalVersion: 2,
+  title: 'Pogwebs into Pogtank',
+  goalVersion: 1,
   purpose: 'method',
-  pauseAfterAttempt: true,
-  topic: 'Phase 3 tanking',
+  topic: 'Pogwebs',
   buildsOn: 'verzik-p3-pogtank',
-  about:
-    'Run webs clockwise. On the second north pass, use a normal claws hit. Switch back to your Scythe on the way east and start Pogtank.',
+  pauseAfterAttempt: true,
+  about: 'Start on your second west hit with the tornadoes already out. Claw north, then Pogtank one lap.',
   evidence: [
-    'docs/encounters/verzik-facts-spec.md#pogwebs',
-    'docs/encounters/verzik-facts-spec.md#webs-and-yellow-pools',
+    'docs/encounters/verzik-facts-spec.md#pogwebs-lesson',
     'docs/encounters/verzik-facts-spec.md#tornadoes',
-    'src/training/content/verzik/__tests__/pogwebs.test.ts',
+    'src/training/content/verzik/__tests__/pogtank.test.ts',
   ],
-  situation: webSituation(5, '21'),
-  variations: [
-    { name: 'Ranged opener' },
-    {
-      name: 'Magic opener',
-      situation: webSituation(2, '21'),
-      example: { webs: example(['magic', 'magic', 'magic', 'range']) },
-    },
-  ],
-  places: webPlaces,
-  placeLabels: ['Start', 'West', 'Claws', 'East'],
-  tips: [
-    ...webTips,
-    {
-      text: 'On your second north pass, switch to claws for a four-tick attack.',
-      decisions: [equipClaws],
-      checks: [],
-      follow: (sample) => (sample.tick === scratch - 2 ? [clawsInput] : []),
-    },
-    {
-      text: 'A normal claw hit lets you swing the Scythe one tick sooner.',
-      decisions: [scratchPrompt],
-      checks: [clawHit.name],
-      follow: (sample) => (sample.tick === scratch - 1 ? [attack] : []),
-    },
-    {
-      text: 'Switch while running east. Swing four ticks after your claw hit.',
-      decisions: [equipScythe],
-      checks: ['Scythe swing 7'],
-      follow: (sample) => (sample.tick === scratch + 1 ? [scytheInput] : []),
-    },
-    {
-      text: 'Swing one tick early. Run south to step under before she attacks.',
-      decisions: ['Click Verzik with your Scythe.'],
-      checks: [],
-      follow: (sample) => (sample.tick === scratch + 3 ? [attack] : []),
-    },
-    route.stepUnderTip,
-    holdTip(basics),
-  ],
-  guidance: route.guidance,
-  comparability: {
-    diverged: (sample) => {
-      if (swings.includes(sample.tick) && !swing(sample)) return 'You missed a Scythe swing.';
-      if (sample.walkHeld) return 'A web caught you.';
-      if (sample.tick >= spin && boss(sample) && !sameTile(boss(sample)!.position, VERZIK_WEB_ANCHOR))
-        return 'Verzik moved.';
-      return null;
+  situation: worlds[0].situation,
+  variations: worlds,
+  count: { starts: herAttack, length: ENRAGE_INTERVAL },
+  // The run turns a tile outside the corner the loop later uses, so the two have names of their own.
+  places: [WEB_TILES.west, WEB_TILES.northwest, WEB_TILES.north, ...loop.corners],
+  placeLabels: ['West', 'Turn', 'Claw', 'NE', 'SE', 'SW', 'NW'],
+  tips: loop.tips,
+  comparability: loop.comparability,
+  guidance: {
+    applies: attackApplies,
+    groundClickAim: (beat) => {
+      const { decision: prompt, input } = beat.input;
+      return input.kind === 'walk' && beat.offset < CLAW_HIT - START
+        ? webRunAim(beat.sample, prompt!, input.to, clawHit.name)
+        : loop.aim(beat);
     },
   },
   sections: [
     {
-      id: 'webs',
-      name: 'Webs into Pogtank',
-      start: webStart,
-      summary:
-        'Swing as webs start, wait one tick and run clockwise. On the second north pass, use a normal Dragon claws attack. Switch back while running east. Swing the Scythe four ticks after the claws hit. Step under one tick before each attack. Click Verzik as she attacks to step out and keep her still. Pray as usual.',
-      example: example(['range', 'magic', 'magic', 'magic']),
+      id: 'pogwebs',
+      name: 'Claw hit and one lap',
+      start: { name: 'the second west hit', within: 1, matches: ({ tick }) => tick === START },
+      example: worlds[0].example.pogwebs,
       goal: {
-        expect: [
-          ...swings.map(swingCheck),
-          clawHit,
-          ...basics.map((tick, index) => protection(index, tick + 1, tick + ENRAGE_INTERVAL - 1)),
-        ],
-        avoid: [web, tornado, hold, meleeRisk, ...route.hazards],
+        expect: [westSwing, clawHit, ...loop.checks.map((check) => ({ ...check, ...LOOP_LESSON })), prayer(within)],
+        avoid: [{ ...web, ...WEBS_LESSON }, ...loopHazards, loop.moved],
         checkpoints: [],
         measures: tankMeasures,
-        within: end - start,
-        timeout: 'Keep the Scythe rhythm through webs and step under before each attack.',
+        within,
+        timeout: 'Swing your Scythe every five ticks.',
       },
     },
   ],

@@ -68,6 +68,8 @@ describe('UiHarnessApp boot surfaces (?open=)', () => {
   const ENCOUNTER: Partial<Record<HarnessSurface, string>> = { modifiers: 'sol_heredit' };
 
   it.each([
+    ['centred:lesson', '[data-training-menu][data-page="lesson"] [data-lesson-id=yama-mage-prayers]'],
+    ['panel:lesson', '[data-presentation=panel] [data-lesson-id=yama-mage-prayers]'],
     ['centred:confirm', '[data-training-menu][aria-modal="true"] [data-confirm-leave]'],
     ['panel:confirm', '[data-presentation=panel] [data-confirm-leave]'],
     ['panel:preview', '[data-preview-tech-id=yama-mage-prayers]'],

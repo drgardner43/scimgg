@@ -214,11 +214,18 @@ describe("the no-attack promise's reach", () => {
     }
     // Every line a learner reads before or while playing that promises he cannot attack names the tile.
     const texts = [
-      ...Object.values(bandos.trainingMenu.topics),
+      // A payoff is read with its intro under it, which holds its condition.
+      ...Object.values(bandos.trainingMenu.topics).map(({ payoff, intro }) => `${payoff} ${intro}`),
       bandos.trainingMenu.summary,
-      ...lessons.flatMap((lesson) => [lesson.about ?? '', ...lesson.sections.map((section) => section.summary ?? '')]),
+      ...lessons.flatMap((lesson) => [
+        lesson.about ?? '',
+        ...(lesson.tips ?? []).map((tip) => tip.text),
+        ...lesson.sections.flatMap(({ example }) => example.map(({ say }) => say ?? '')),
+      ]),
     ];
-    const promises = texts.filter((text) => /can't attack|cannot attack|never attacks|no attack/i.test(text));
+    const promises = texts.filter((text) =>
+      /can't attack|cannot attack|never attacks|no attack|without (letting|giving) \w+ (an )?attack/i.test(text),
+    );
     expect(promises.length).toBeGreaterThan(0);
     for (const text of promises) expect(text).toMatch(/usual tile/);
   });

@@ -37,6 +37,23 @@
   margin-left: auto;
   margin-right: 4px;
 }
+.ts-session-nav .ts-about {
+  min-width: 28px;
+  margin-right: auto;
+  margin-left: 6px;
+}
+.training-strip[data-layout="mobile"] .ts-about {
+  min-width: 44px;
+}
+@container (max-width: 275px) {
+  .ts-about span,
+  .ts-session-nav .ts-exit__context {
+    display: none;
+  }
+  .ts-session-nav .ts-about {
+    margin-left: 0;
+  }
+}
 .ts-lessons__title,
 .ts-lessons__arrow {
   display: none;

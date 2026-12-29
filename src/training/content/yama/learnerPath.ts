@@ -87,7 +87,7 @@ function withFlares(
   return kept;
 }
 
-function plan(world: World, layers: PhaseLayers): WorldPlan {
+function plan(world: World, layers: PhaseLayers, openingLines: Readonly<Record<number, string>>): WorldPlan {
   const spans = {
     opening: { startTick: phase3.phaseStartTick, ticks: phase3.openingTicks, cycles: 1 },
     loop: { startTick: phase3.firstLoopTick, ticks: phase3.loopTicks, cycles: SAME_LINES_LOOPS },
@@ -114,7 +114,7 @@ function plan(world: World, layers: PhaseLayers): WorldPlan {
     inputs.push(...(layers.voidFlares === true ? withFlares(section, span, planned.inputs) : planned.inputs));
     route.push(...planned.steps);
     Object.assign(aims[section], planned.aims);
-    take[section] = byOffset(inputs);
+    take[section] = phase3.withLines(byOffset(inputs), span.startTick, section === 'opening' ? openingLines : {});
   }
   return { take, route, aims };
 }
@@ -128,7 +128,8 @@ export function learnerTech(definition: {
   readonly buildsOn?: string;
   readonly layers: PhaseLayers;
   readonly evidence: readonly string[];
-  readonly summaries: { readonly opening: string; readonly loop: string };
+  /** What the example's figure says once, in the opening, by the tick of the tell it is said on (`phase3.withLines`). */
+  readonly openingLines?: Readonly<Record<number, string>>;
   /**
    * The whole phase: Yama on the phase's own HP and the loop repeating until he dies, which the
    * example's kill relies on the game's item stats for. Otherwise practice is open-ended, with Yama
@@ -146,7 +147,7 @@ export function learnerTech(definition: {
     ...(layers.voidFlares === true ? [phase3.measures.perfectDodges] : []),
   ];
   const flareRule = { oneCastPerFlare: definition.oneCastPerFlare === true };
-  const plans = WORLDS.map((world) => plan(world, layers));
+  const plans = WORLDS.map((world) => plan(world, layers, definition.openingLines ?? {}));
   const situation = (world: World) =>
     phase3.situation({
       loadout: 'learner-mage',
@@ -209,7 +210,6 @@ export function learnerTech(definition: {
         name: 'Opening',
         start: phase3.phaseStart(),
         example: plans[0].take.opening,
-        summary: definition.summaries.opening,
         goal: phase3.goal(layers, phase3.openingTicks, measures, flareRule),
       },
       {
@@ -230,7 +230,6 @@ export function learnerTech(definition: {
           : { count: LOOPS, endsWhen: phase3.practiceEnds() }),
         start: phase3.loopStart(),
         example: plans[0].take.loop,
-        summary: definition.summaries.loop,
         goal: phase3.goal(layers, phase3.loopTicks, measures, flareRule),
       },
     ],

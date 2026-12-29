@@ -101,6 +101,38 @@ describe('an attack on every beat, for the melee drill', () => {
   });
 });
 
+/** "Tick N" over the player (`Tech.count`), which the example's lines and the tip name. */
+describe('the count the melee lesson is taught on', () => {
+  it('never breaks: every step out is clicked on 6, every step back in on 7 and every prayer on 1', () => {
+    for (const world of variationsOf(stepOut)) {
+      const { starts, length } = world.count!;
+      expect(length).toBe(7);
+      const { samples } = attacks(world, exampleTake(world), Number.POSITIVE_INFINITY);
+      const counted = samples.flatMap((sample) => (starts(sample) ? [sample.tick] : []));
+      expect(counted).toEqual(counted.map((_, index) => 5 + 7 * index));
+      const numberOn = (tick: number) => ((tick - 5) % 7) + 1;
+      const [opening] = world.sections;
+      // The opening starts on tick 1; its first click, on 4, comes before he has attacked.
+      const clicks = opening.example.filter((input) => input.beforeOffset > 4);
+      const on = (test: (input: (typeof clicks)[number]) => boolean) => [
+        ...new Set(clicks.filter(test).map((input) => numberOn(input.beforeOffset))),
+      ];
+      const action = (type: string) => (input: (typeof clicks)[number]) =>
+        input.input.kind === 'action' && input.input.action.type === type;
+      expect(on((input) => input.input.kind === 'walk')).toEqual([6]);
+      expect(on(action('attackTarget'))).toEqual([7]);
+      expect(on(action('protectionPrayer'))).toEqual([1]);
+    }
+  });
+
+  it('counts from his axe as from any other attack', () => {
+    const { samples } = attacks(shadow, staysIn);
+    expect(samples.filter(shadow.count!.starts).map(({ tick }) => tick)).toEqual([
+      5, 12, 19, 26, 33, 40, 47, 54, 61, 68, 75,
+    ]);
+  });
+});
+
 /**
  * The tip is a count: from the phase's first beat, the click on the tick before every seventh. He
  * picks his attack on the beat from where the learner stands once that tick has moved them; the

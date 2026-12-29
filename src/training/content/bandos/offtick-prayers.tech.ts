@@ -215,9 +215,6 @@ const OFFTICK_COMPARABILITY: Comparability = {
   },
 };
 
-const SUMMARY =
-  'They attack on different ticks. After Grimspike throws his axe, switch to Protect from Melee. After Strongstack swings, switch back to Protect from Missiles.';
-
 const variations: Variation[] = WORLDS.map((world, index) =>
   index === 0
     ? { name: world.name }
@@ -230,7 +227,7 @@ export default tech({
   goalVersion: 1,
   purpose: 'drill',
   topic: 'Sergeants',
-  about: "Protect against Grimspike's axe and Strongstack's melee attacks without taking either hit.",
+  about: "Have the right prayer up for each of Grimspike and Strongstack's attacks.",
   evidence: [
     'docs/encounters/bandos-facts-spec.md#sergeants',
     'docs/encounters/bandos-facts-spec.md#packet-observed-p',
@@ -252,7 +249,6 @@ export default tech({
         ending: 'A sergeant is dead. Restart to practice switching.',
       },
       example: example(WORLDS[0]),
-      summary: SUMMARY,
       goal: {
         expect: [strongstackSwing, grimspikeAxe],
         avoid: [firstAxe],

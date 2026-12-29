@@ -1007,6 +1007,17 @@ describe('UIOverlayRenderer', () => {
       expect(line.screenY).toBeLessThan(top!);
       expect(line.screenY).toBe(ghostSays(PrayerType.ProtectRange, 'Ranged tell.', top!).screenY);
     });
+
+    it('stands a lesson’s count one line above, in white, over the icon’s room or the overhead numbers', () => {
+      for (const ceilingY of [null, -200]) {
+        const [line] = say(createBaseState({ activePrayer: PrayerType.ProtectRange }), 'Ranged tell.', ceilingY);
+        const queue = createQueue();
+        renderer.buildPlayerTickCount(queue, createMockProjection(), [31, 25], 'Tick 4', ceilingY);
+        expect(queue.overheadTexts).toEqual([
+          { ...line, text: 'Tick 4', textColor: '#ffffff', key: 'player-tick-count', screenY: line.screenY - 16 },
+        ]);
+      }
+    });
   });
 
   describe('tick counter overhead', () => {

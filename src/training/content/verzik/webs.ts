@@ -1,112 +1,117 @@
 import { VERZIK_PLAYER_START, VERZIK_WEB_ANCHOR, VERZIK_WEB_NPC_ID } from '../../../encounters/verzik/constants';
+import { WEB_LIFETIME } from '../../../encounters/verzik/hazards';
+import { runTile } from '../../../encounters/verzik/partner/webRun';
 import { VERZIK_START_KEY, VERZIK_WEBS_HP_KEY } from '../../../encounters/verzik/VerzikEncounter';
-import type { Hazard, Opportunity, Situation, Tile, Tip } from '../../model';
-import { walkTo } from '../../tech';
-import { scytheLoadout, trainingMenu } from './binding';
-import { attack, boss, click, sameTile } from './tanking';
+import type { OffsetInput, ProjectedMove, Sample, Situation, TickInput, Tile } from '../../model';
+import { beforeOffset, beforeTick, decision, walkTo } from '../../tech';
+import { sameTile, tileAim } from './binding';
+import { ATTACK, CLICK_VERZIK, phaseThree } from './phase3';
 
-// Verzik walks five tiles south. Swing on the spin, hold the south tile
-// for one more tick, then run four ticks and swing on each side.
-export const start = 5;
-export const spin = start + 1;
-export const webSwings = [spin, spin + 6, spin + 11, spin + 16, spin + 21, spin + 26];
-export const webStart: Opportunity = {
-  name: 'Verzik reaching the center',
-  within: 2,
-  matches: (sample) => {
-    const verzik = boss(sample);
-    return sample.tick === start && !!verzik && sameTile(verzik.position, VERZIK_WEB_ANCHOR);
-  },
-};
+/** The tick she starts spinning on in the Webs start, and the learner's first swing. */
+export const SPIN = 6;
+/** Where she spins. */
+export const HER: Tile = [VERZIK_WEB_ANCHOR[0], VERZIK_WEB_ANCHOR[1]];
+export const WEB_TILES = {
+  south: [VERZIK_PLAYER_START[0], VERZIK_PLAYER_START[1]],
+  southwest: [28, 20],
+  west: [28, 24],
+  northwest: [28, 28],
+  north: [32, 28],
+  northeast: [36, 28],
+  east: [36, 24],
+  southeast: [36, 20],
+} as const satisfies Record<string, Tile>;
+export type WebTile = keyof typeof WEB_TILES;
 
-const directions = ['west', 'north', 'east', 'south'];
-const corners = ['southwest', 'northwest', 'northeast', 'southeast'];
-const cornerPrompt = (index: number) => `Run to the ${corners[index % 4]} corner.`;
-const sidePrompt = (index: number) => `Run to the middle of the ${directions[index % 4]} side.`;
-export const webDirection = (index: number) =>
-  index % 2 === 0 ? cornerPrompt(index / 2) : sidePrompt((index - 1) / 2);
+/** One side of the run: a corner, then the middle of the side, then the swing. */
+const LEGS = [
+  ['southwest', 'west'],
+  ['northwest', 'north'],
+  ['northeast', 'east'],
+  ['southeast', 'south'],
+] as const satisfies readonly (readonly [WebTile, WebTile])[];
+const LEG = 5;
+/** Ticks of running from one marked tile to the next. */
+const RUN = 2;
 
-export const webPlaces: readonly Tile[] = [VERZIK_PLAYER_START, [28, 24], [32, 28], [36, 24]];
-
-export const webPath: readonly [number, Tile, number][] = [
-  [8, [28, 20], 2],
-  [10, [28, 24], 2],
-  [13, [28, 28], 2],
-  [15, [32, 28], 2],
-  [18, [36, 28], 2],
-  [20, [36, 24], 2],
-  [23, [36, 20], 2],
-  [25, [32, 20], 2],
-  [28, [28, 20], 2],
-  [30, [28, 24], 2],
-  [33, [28, 28], 2],
-  [35, [32, 28], 2],
+const CORNER_MIDDLE_SWING = 'Corner, middle, swing.';
+/** What the example says on each side: on the run to the corner, and on the run to the middle. */
+const LINES: readonly { readonly corner?: string; readonly side?: string }[] = [
+  { corner: CORNER_MIDDLE_SWING, side: CORNER_MIDDLE_SWING },
+  { corner: 'Click the corner as you swing.' },
+  {},
+  { side: 'Click her as you reach the middle.' },
+  { corner: 'Back west for the last swing.' },
 ];
 
-export function webSituation(seed: number, hp: string): Situation {
-  return {
-    encounter: 'verzik',
-    trainingMenu,
-    baseline: {
-      ...scytheLoadout,
-      mechanics: { [VERZIK_START_KEY]: 'webs', [VERZIK_WEBS_HP_KEY]: hp, infiniteHealth: true, infinitePrayer: true },
-      start: VERZIK_PLAYER_START,
-      seeds: {},
-      combatSeed: seed,
-    },
-    prefix: [],
-    throughTick: start - 1,
-  };
+const legs = Array.from({ length: 5 }, (_, index) => {
+  const [corner, side] = LEGS[index % LEGS.length];
+  // She is still for the first swing: the run starts a tick later than after the others.
+  return { corner, side, swing: SPIN + 1 + LEG * (index + 1), says: LINES[index] };
+});
+export const swings = [SPIN, ...legs.map(({ swing }) => swing)];
+/** The second swing from the west, a lap after the first. */
+export const SECOND_WEST = legs[4].swing;
+
+const isCorner = (place: WebTile) => LEGS.some(([corner]) => corner === place);
+
+const runTo = (place: WebTile) => (isCorner(place) ? `Run to the ${place} corner.` : `Run to the ${place} side.`);
+
+/** The run's inputs, by the tick each lands on. */
+const run = [
+  { tick: SPIN, input: ATTACK, prompt: 'Click Verzik before she spins.', say: 'Swing, wait one tick, run.' },
+  ...legs.flatMap(({ corner, side, swing, says }) => [
+    { tick: swing - 4, input: walkTo(WEB_TILES[corner]), prompt: runTo(corner), say: says.corner ?? null },
+    { tick: swing - 2, input: walkTo(WEB_TILES[side]), prompt: runTo(side), say: says.side ?? null },
+    { tick: swing, input: ATTACK, prompt: CLICK_VERZIK, say: null },
+  ]),
+];
+
+/** The whole run, for a section that starts on tick `start`. */
+export const runExample = (start: number): OffsetInput[] =>
+  run.map(({ tick, input, prompt, say }) => decision(prompt, beforeOffset(tick - start, input), say));
+
+/** The run up to and including tick `through`, as inputs of a situation's prefix. */
+export const runPrefix = (through: number): TickInput[] =>
+  run.flatMap(({ tick, input }) => (tick <= through ? [beforeTick(tick, input)] : []));
+
+export function webSituation(setup: {
+  readonly seed: number;
+  readonly hp: string;
+  readonly mechanics?: Situation['baseline']['mechanics'];
+  readonly prefix?: readonly TickInput[];
+  readonly throughTick: number;
+}): Situation {
+  const { seed, hp, mechanics, prefix, throughTick } = setup;
+  return phaseThree({
+    mechanics: { [VERZIK_START_KEY]: 'webs', [VERZIK_WEBS_HP_KEY]: hp, ...mechanics },
+    seed,
+    start: WEB_TILES.south,
+    prefix,
+    throughTick,
+  });
 }
 
-export const web: Hazard = {
-  name: 'Web bind',
-  observe: (sample) =>
-    sample.walkHeld &&
-    sample.state.npcs.some(
-      (npc) => npc.npcTypeId === VERZIK_WEB_NPC_ID && sameTile(npc.position, sample.state.playerPosition),
-    )
-      ? 'A web caught you. Keep moving after each swing so the webs land behind you.'
-      : null,
-};
-
-const opening = 'Attack as Verzik starts spinning.';
-const sideAttack = 'Click Verzik from the middle of this side.';
-export const webTips: Tip[] = [
-  {
-    text: 'Wait one tick after the swing, then run west. Swing again on six.',
-    decisions: [opening],
-    checks: ['Scythe swing 1', 'Opening wait'],
-    follow: (sample) => (sample.tick === start ? [attack] : []),
-  },
-  {
-    text: 'Run two ticks to the corner, then two to the next attack tile.',
-    decisions: directions.map((_, index) => cornerPrompt(index)),
-    checks: [],
-    follow: (sample) => {
-      const leg = webPath.findIndex(([tick]) => tick === sample.tick + 1);
-      return leg >= 0 && leg % 2 === 0 ? [walkTo(webPath[leg][1])] : [];
-    },
-  },
-  {
-    text: 'Click the middle tile now. Attack as soon as you reach it.',
-    decisions: directions.map((_, index) => sidePrompt(index)),
-    checks: [],
-    follow: (sample) => {
-      const leg = webPath.findIndex(([tick]) => tick === sample.tick + 1);
-      return leg >= 0 && leg % 2 === 1 ? [walkTo(webPath[leg][1])] : [];
-    },
-  },
-  {
-    text: 'Swing on arrival. Run to the next corner on the following tick.',
-    decisions: [sideAttack],
-    checks: ['Scythe swing 2', 'Scythe swing 3', 'Scythe swing 4', 'Scythe swing 5', 'Scythe swing 6'],
-    follow: (sample) => (webSwings.slice(1).includes(sample.tick + 1) ? [attack] : []),
-  },
-];
-
-export const webClicks = webSwings.map((tick, index) =>
-  index === 0
-    ? click(1, opening, 'Swing, wait one tick, then run west.')
-    : click(tick - start, sideAttack, `Swing, then run ${directions[index % 4]}.`),
-);
+/**
+ * A step of the run: the next marked tile in two ticks. Asked only of a learner who is on the route, since
+ * the webs land behind it and the marked tiles can lead a learner who is off it into one.
+ */
+export function webRunAim(sample: Sample, instruction: string, tile: Tile, check: string) {
+  if (!sameTile(sample.state.playerPosition, runTile(SPIN, sample.tick)))
+    return { kind: 'not-applicable', reason: "You're off the marked route. Keep moving clear of the webs." } as const;
+  const lands = sample.tick + RUN;
+  const aim = tileAim(instruction, tile, lands, check);
+  const webs = sample.state.npcs.filter(({ npcTypeId }) => npcTypeId === VERZIK_WEB_NPC_ID);
+  /** Whether a web binds whoever is on `at` after `tick`: all on one tile go with the first, and it binds a tick later. */
+  const binds = (at: Tile, tick: number) => {
+    const landed = webs.flatMap(({ position, spawnTick }) => (sameTile(position, at) ? [spawnTick ?? tick] : []));
+    return landed.length > 0 && Math.min(...landed) + WEB_LIFETIME > tick + 1;
+  };
+  return {
+    ...aim,
+    answeredBy: (move: ProjectedMove) =>
+      binds(move.at(lands - 1), lands - 1) || binds(move.at(lands), lands)
+        ? ({ accepted: false, reason: 'That click runs you into a web.' } as const)
+        : aim.answeredBy(move),
+  };
+}

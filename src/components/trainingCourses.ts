@@ -13,7 +13,6 @@ export interface TrainingFight {
   summary?: string;
   intro?: string;
   keywords: string;
-  topicLines: Readonly<Record<string, string>>;
   topicOrder?: readonly string[];
   lessons: () => readonly TechListing[];
 }
@@ -59,7 +58,6 @@ export function trainingFights(): readonly TrainingFight[] {
           ...summaries,
           ...(contracts?.map((v) => `${v.name} ${v.subtitle}`) ?? []),
         ].join(' '),
-        topicLines: Object.fromEntries(copy.flatMap((c) => Object.entries(c?.topics ?? {}))),
         topicOrder: [...new Set(kinds.flatMap((kind) => topicOrder(techs, kind)))],
         lessons: () => kinds.flatMap((kind) => listTechs(techs, kind)),
       },
@@ -87,9 +85,15 @@ export function hasTrainingForEncounter(kind: string): boolean {
   return isEncounterListed(kind) && TECHS.some((tech) => tech.situation.encounter === kind);
 }
 
+/** Everything a search for a lesson reads: what it is, what it is for and its goal. */
+export function lessonSearchText(lesson: TechListing): string {
+  const { topicInfo } = lesson;
+  return [lesson.title, lesson.about, lesson.topic, topicInfo?.payoff, topicInfo?.intro].filter(Boolean).join(' ');
+}
+
 /**
- * One method of an exact encounter kind: its `method` Techs of one topic, built up step by step. A
- * sequence to show, never a prerequisite: every step can be chosen.
+ * One method of an exact encounter kind: its `method` Techs of one topic, built up step by step, or
+ * independent ways to do it (`alternatives`). Never a prerequisite: every lesson can be chosen.
  */
 export interface MethodPath {
   /** `${encounter}:${topic}`: stable and unique on a page. */
@@ -98,12 +102,28 @@ export interface MethodPath {
   readonly encounter: string;
   /** The method's name, its heading. */
   readonly topic: string;
-  /** The binding's line for the topic (`Situation.trainingMenu.topics`). */
-  readonly line?: string;
-  /** In `buildsOn` order; numbered only when there is more than one. */
+  /** What the binding says of it (`TrainingTopic`): what it gets the player, and when to use it. */
+  readonly payoff?: string;
+  readonly intro?: string;
+  /** Its lessons are independent ways to do it: list them without numbers or a "Next". */
+  readonly alternatives?: true;
+  /**
+   * In `buildsOn` order, and numbered when there is more than one. Alternatives are never numbered: any
+   * that another method builds on, then the rest as found.
+   */
   readonly steps: readonly TechListing[];
-  /** The first step with no attempts (attempts, not successes); undefined once every step has one. */
+  /**
+   * The lesson to suggest in it: the first step with no attempts (attempts, not successes), undefined
+   * once every step has one. Of alternatives, the first while none has an attempt, then undefined:
+   * practicing one way is no reason to go on to another.
+   */
   readonly next?: TechListing;
+}
+
+/** Methods listed under one heading. Presentation only: each stays a method of its own. */
+export interface MethodGroup {
+  readonly heading: string;
+  readonly methods: readonly MethodPath[];
 }
 
 export interface TrainingIndex {
@@ -112,6 +132,8 @@ export interface TrainingIndex {
   readonly fights: readonly TechListing[];
   /** In the binding's topic order, then as first seen. */
   readonly methods: readonly MethodPath[];
+  /** `methods` in the same order, those side by side with one heading (`TrainingTopic.listHeading`) together. */
+  readonly methodGroups: readonly MethodGroup[];
   /** Drills and Techs without a purpose, by topic in the binding's order; never a method. */
   readonly topics: ReadonlyMap<string, readonly TechListing[]>;
   /** The one lesson the page suggests, if any. */
@@ -147,12 +169,12 @@ function inBuildsOnOrder(group: readonly TechListing[]): TechListing[] {
 export function trainingIndex(techs: readonly TechListing[], order: readonly string[] = []): TrainingIndex {
   const path = inBuildsOnOrder(techs.filter((tech) => tech.purpose === 'learn'));
   const fights = techs.filter((t) => t.purpose === 'fight');
-  const methodGroups = new Map<string, TechListing[]>();
+  const byMethod = new Map<string, TechListing[]>();
   const topics = new Map<string, TechListing[]>();
   for (const t of techs) {
     if (t.purpose === 'learn' || t.purpose === 'fight') continue;
     // A method is grouped by its exact kind; a drill that shares its topic is not one of its steps.
-    const groups = t.purpose === 'method' ? methodGroups : topics;
+    const groups = t.purpose === 'method' ? byMethod : topics;
     const label = t.purpose === 'method' ? `${t.encounter}:${t.topic ?? ''}` : (t.topic ?? '');
     if (!groups.has(label)) groups.set(label, []);
     groups.get(label)!.push(t);
@@ -161,22 +183,38 @@ export function trainingIndex(techs: readonly TechListing[], order: readonly str
     const at = order.indexOf(topic);
     return at < 0 ? order.length : at;
   };
-  const methods = [...methodGroups]
+  const leadsOn = new Set(techs.map((t) => (t.purpose === 'method' ? t.buildsOn : null)));
+  const methods = [...byMethod]
     .map(([key, group]): MethodPath => {
-      const steps = inBuildsOnOrder(group);
-      const line = group.find((t) => t.topicLine)?.topicLine;
-      const next = steps.find((t) => !attempted(t));
+      const info = group.find((t) => t.topicInfo)?.topicInfo;
+      // Of alternatives, one another method builds on comes first: it is the way that leads on.
+      const steps = info?.alternatives
+        ? [...group].sort((a, b) => Number(leadsOn.has(b.id)) - Number(leadsOn.has(a.id)))
+        : inBuildsOnOrder(group);
+      const next = info?.alternatives && steps.some(attempted) ? undefined : steps.find((t) => !attempted(t));
       return {
         key,
         encounter: group[0].encounter,
         topic: group[0].topic ?? '',
-        ...(line ? { line } : {}),
+        ...(info ? { payoff: info.payoff } : {}),
+        ...(info?.intro ? { intro: info.intro } : {}),
+        ...(info?.alternatives ? { alternatives: true as const } : {}),
         steps,
         ...(next ? { next } : {}),
       };
     })
     // Stable: methods of one rank (one topic on two kinds, or topics no binding orders) keep first-seen order.
     .sort((a, b) => rank(a.topic) - rank(b.topic));
+  const headings = new Map(
+    techs.flatMap((t) => (t.topicInfo?.listHeading ? [[`${t.encounter}:${t.topic}`, t.topicInfo.listHeading]] : [])),
+  );
+  const methodGroups: { heading: string; methods: MethodPath[] }[] = [];
+  for (const method of methods) {
+    const heading = headings.get(method.key) ?? method.topic;
+    const last = methodGroups.at(-1);
+    if (last?.heading === heading) last.methods.push(method);
+    else methodGroups.push({ heading, methods: [method] });
+  }
   const orderedTopics = new Map(
     [...new Set([...order, ...topics.keys()])]
       .filter((label) => topics.has(label))
@@ -190,6 +228,7 @@ export function trainingIndex(techs: readonly TechListing[], order: readonly str
     path,
     fights,
     methods,
+    methodGroups,
     topics: orderedTopics,
     suggested: intro ?? started?.next ?? methods.find((m) => m.next)?.next,
   };

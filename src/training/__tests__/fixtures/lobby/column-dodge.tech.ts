@@ -52,7 +52,6 @@ function beat(id: 'first' | 'second', tick: number): Section {
     id,
     start: { name: `tick ${tick}`, within: 5, matches: (sample) => sample.tick === tick },
     example: [decision('Step east off the column.', beforeOffset(1, { kind: 'walk', to }))],
-    summary: 'A line along a column: get off it.',
     goal: { expect: [clearOf(column)], avoid: [], checkpoints: [], within: HITS_AFTER + 1, timeout: '' },
   };
 }

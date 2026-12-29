@@ -100,6 +100,7 @@ const FISH_CHECK = 'keep the anglerfish on the floor';
 
 const ATTACK_PROMPT = 'Attack Graardor.';
 const TAKE_PROMPT = 'Take the anglerfish.';
+const DETOUR_PROMPTS = ['Step southeast.', 'Step southwest.'] as const;
 /** Take on the anglerfish: the click that runs the player under him. */
 export const TAKE: TakeInput = { kind: 'action', action: { type: 'pickupGroundItem', groundItemId: PILE } };
 
@@ -145,11 +146,11 @@ export const ROUTE: readonly RouteStep[] = [
   { kind: 'attack', t: 11, stop: 2, say: 'Attack, then step southeast and southwest.' },
   // Or a click that carries the player onto the column by T13 by itself: straight to (55,41) lands
   // (54,42) on T12 and (55,41) on T13 (fiveZeroProof.test.ts).
-  walk(12, SOUTHEAST, 12, 'Step southeast.', DETOUR_CHECK, {
+  walk(12, SOUTHEAST, 12, DETOUR_PROMPTS[0], DETOUR_CHECK, {
     silent: true,
     orOnBy: { t: 13, tiles: DETOUR_COLUMN },
   }),
-  walk(13, DETOUR, 13, 'Step southwest.', DETOUR_CHECK, { silent: true, answers: DETOUR_COLUMN }),
+  walk(13, DETOUR, 13, DETOUR_PROMPTS[1], DETOUR_CHECK, { silent: true, answers: DETOUR_COLUMN }),
   walk(14, FOURTH, 15, 'Click tile 4.', STOPS[3].arrival),
   { kind: 'attack', t: 16, stop: 3, say: 'Attack, then take the anglerfish.' },
   { kind: 'take', t: 17, silent: true },
@@ -219,18 +220,22 @@ function promptOf(step: RouteStep): string {
  * The example of the route from tick `from` to tick `to` of a lap, with offsets counted from tick
  * `startsOn` (the section's start), then the next lap's first attack if `thenAttack`. Every input is a
  * decision. An attack and the click after it are a tick apart, too close for two lines over the
- * figure's head: the attack's line names both, and the steps that follow it say nothing.
+ * figure's head: the attack's line names both, and the steps that follow it say nothing. `lines` gives
+ * the attack on a tick of the lap a line of its own instead.
  */
 export function routeExample(part: {
   readonly from: number;
   readonly to: number;
   readonly startsOn: number;
   readonly thenAttack?: boolean;
+  readonly lines?: Readonly<Record<number, string>>;
 }): OffsetInput[] {
   const steps = ROUTE.filter((step) => step.t >= part.from && step.t <= part.to);
   const inputs = steps.map((step, index) => {
     const at = beforeOffset(step.t - part.startsOn, inputOf(step));
     if (step.kind === 'attack') {
+      const line = part.lines?.[step.t];
+      if (line !== undefined) return decision(ATTACK_PROMPT, at, line);
       // Its own line names the clicks after it only where they are in this example too.
       const names = steps[index + 1]?.t === step.t + 1 && step.say !== undefined;
       return names ? decision(ATTACK_PROMPT, at, step.say) : decision(ATTACK_PROMPT, at);
@@ -490,6 +495,23 @@ export const SHADOW_RHYTHM_TIP: Tip = {
   follow: (sample) => {
     const phase = shadowPhase(sample);
     return phase !== null && graardorAlive(sample) && phase.since % ATTACK_TICKS === 0 ? [SHOOT] : [];
+  },
+};
+
+/**
+ * The way round to tile 4 as a rule: the two steps on the two ticks after the third attack. Straight
+ * there, he attacks in six of the seven worlds `fiveZeroProof.test.ts` plays (facts spec, Shadow 5:0).
+ */
+export const SHADOW_DETOUR_TIP: Tip = {
+  text: 'Straight to tile 4 usually gives him an attack. Step southeast, then southwest.',
+  checks: [DETOUR_CHECK],
+  decisions: DETOUR_PROMPTS,
+  follow: (sample) => {
+    const phase = shadowPhase(sample);
+    if (phase === null || !graardorAlive(sample)) return [];
+    // A click made on this sample lands on the next tick.
+    const lands = phase.t + 1;
+    return lands === DETOUR_ON - 1 ? [walkTo(SOUTHEAST)] : lands === DETOUR_ON ? [walkTo(DETOUR)] : [];
   },
 };
 

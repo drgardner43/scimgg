@@ -32,16 +32,10 @@ const PROMPTS: Readonly<Record<Sergeant, { readonly prayer: string; readonly say
   strongstack: { prayer: 'Switch to Protect from Melee.', say: 'Protect from Melee, then attack Strongstack.' },
 };
 
-const SUMMARIES: Readonly<Record<Sergeant, string>> = {
-  steelwill: 'Kill Steelwill first. Keep Protect from Magic on until he dies.',
-  grimspike: "Switch to Protect from Missiles to block Grimspike's axes. Kill him next.",
-  strongstack: 'Switch to Protect from Melee and kill Strongstack last.',
-};
-
 /**
  * A part is the next kill, by its place: after a kill out of order it judges the sergeant then first
  * (`partTarget` in the binding), not the one its example kills, so its name and its timeouts name the
- * place, never a sergeant. Its prompts and summary teach the order's own sergeant.
+ * place, never a sergeant. Its prompts teach the order's own sergeant.
  */
 const PART_NAMES = ['First kill', 'Second kill', 'Last kill'] as const;
 
@@ -63,7 +57,6 @@ function part(sergeant: Sergeant, index: number): Section {
       decision(PROMPTS[sergeant].prayer, beforeOffset(1, protectAgainst(sergeant)), PROMPTS[sergeant].say),
       decision(`Attack ${name}.`, beforeOffset(1, attackSergeant(sergeant)), null),
     ],
-    summary: SUMMARIES[sergeant],
     goal: {
       expect: [bandos.killOrder, bandos.protectedFrom],
       avoid: [],

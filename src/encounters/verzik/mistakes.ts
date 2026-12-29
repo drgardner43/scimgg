@@ -1,5 +1,6 @@
 import type { ActorId } from '../../core/actors/types';
 import type { EmittableGameEvent, TickEvents } from '../../core/events/TickEvents';
+import { type GameEvent, isCoreEvent } from '../../core/events/types';
 
 // The overhead lines are the ToB Mistake Tracker plugin's, verbatim: QuestingPet/TobMistakeTracker
 // (BSD-2-Clause, Copyright (c) 2021, Questing Pet), TobMistake.java lines 25–32 at 8db1f59e.
@@ -23,6 +24,20 @@ export function emitVerzikMistake(events: TickEvents, playerId: ActorId, mistake
     durationCycles: 90,
   });
 }
+
+/**
+ * Whether `events` hold the line of `playerId` being in her melee reach on one of her basics, whichever style she then
+ * rolled: the encounter says it exactly where a melee was possible.
+ */
+export const saysMeleeRisk = (events: readonly GameEvent[], playerId: ActorId): boolean =>
+  events.some(
+    (event) =>
+      isCoreEvent(event, 'overhead_text') &&
+      event.overheadTextPlugin === 'tobMistakes' &&
+      event.anchor.kind === 'actor' &&
+      event.anchor.actorId === playerId &&
+      (event.overheadText === MISTAKE_MESSAGES.meleeTanked || event.overheadText === MISTAKE_MESSAGES.meleeChanced),
+  );
 
 /**
  * Clears `playerId`'s overhead: a practice jump replaces the fight a line was about. An empty text

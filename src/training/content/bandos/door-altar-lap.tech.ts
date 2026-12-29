@@ -26,7 +26,7 @@ export default tech({
   goalVersion: 1,
   purpose: 'method',
   topic: 'Door-altar',
-  about: 'Shoot every four ticks. Use the A tiles on the way to the altar and the D tiles on the way back.',
+  about: 'Run one lap, shooting every four ticks, then get the first shot of the next.',
   buildsOn: 'bandos-run-under',
   evidence: [...DOOR_ALTAR_EVIDENCE],
   situation: bandos.situation({ sergeants: false, ...LAP_SEEDS, throughTick: APPEARS_ON - 4 }),
@@ -41,8 +41,6 @@ export default tech({
       name: 'Lap',
       start: bandos.lapStart({ within: 5 }),
       example: lapExample({ steps: STEPS, thenShot: true }),
-      summary:
-        'Shoot every four ticks. At each end, shoot first, then click the altar or door. Use the A tiles on the way out and the D tiles on the way back.',
       goal: lapGoal({ steps: STEPS, thenShot: true, within: LAP_TICKS + 1, practice: { opening: 'bandos-run-under' } }),
     },
   ],

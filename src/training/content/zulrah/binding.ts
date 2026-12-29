@@ -801,15 +801,16 @@ const FIRST_STARE_TICKS = ZULRAH_TAIL.stareTicks.tailLeft + ZULRAH_TAIL.recovery
 const SECOND_STARE_TICKS = ZULRAH_TAIL.stareTicks.tailLeft;
 /** The opening runs from Zulrah's rise to red Zulrah's first stare, thirty ticks later, which it hands over. */
 const OPENING_TICKS = 30;
-/** Both stares' summary: a section without one would show the opening's. */
-const TAIL_SUMMARY = "Red Zulrah stares at your spot. Prayer won't stop its tail.";
-
 export const zulrah = {
   trainingMenu: {
     summary: "Watch Zulrah's color, move away from danger, and choose your prayer.",
     intro:
-      "Zulrah has four rotations. You don't need to memorize them. Watch where Zulrah comes up and what color it is.",
-    topics: { 'Venom clouds': 'Change sides before venom clouds block your path.' },
+      "Zulrah has four rotations, but you don't need to memorize them. Its color and where it comes up tell you when to move and which prayer to use.",
+    topics: {
+      'Venom clouds': {
+        payoff: 'Change sides before venom clouds block your path.',
+      },
+    },
   },
 
   attackZulrah: ATTACK_ZULRAH,
@@ -915,7 +916,7 @@ export const zulrah = {
   },
 
   /**
-   * The sections the lessons share, each with its example, summary and goal, so a lesson that puts
+   * The sections the lessons share, each with its example and goal, so a lesson that puts
    * them together plays the same rules as the lessons that teach them one at a time.
    */
   sections: {
@@ -926,10 +927,9 @@ export const zulrah = {
         name: 'Opening',
         start: zulrah.surfaces('Zulrah', (snapshot) => snapshot.state.phaseIndex === 0),
         example: [
-          decision(RUN_PROMPT, beforeOffset(1, walkTo(NE_TIP))),
+          decision(RUN_PROMPT, beforeOffset(1, walkTo(NE_TIP)), 'Run northeast for room to dodge.'),
           decision(ATTACK_PROMPT, beforeOffset(8, ATTACK_ZULRAH)),
         ],
-        summary: 'The first clouds leave room to move at the northeast tip.',
         goal: zulrah.openingGoal(OPENING_TICKS),
       };
     },
@@ -942,7 +942,6 @@ export const zulrah = {
           name: 'First stare',
           start: zulrah.stare("red Zulrah's stare"),
           example: [decision(TAIL_PROMPTS[0], beforeOffset(1, walkTo(TAIL_DODGE)))],
-          summary: TAIL_SUMMARY,
           goal: zulrah.stareGoal(FIRST_STARE_TICKS),
         },
         {
@@ -950,7 +949,6 @@ export const zulrah = {
           name: 'Second stare',
           start: zulrah.stare("red Zulrah's next stare"),
           example: [decision(TAIL_PROMPTS[1], beforeOffset(1, walkTo(NE_TIP)))],
-          summary: TAIL_SUMMARY,
           goal: zulrah.stareGoal(SECOND_STARE_TICKS),
         },
       ];
@@ -983,7 +981,6 @@ export const zulrah = {
         ...(options.name === undefined ? {} : { name: options.name }),
         start: next === undefined ? own : { ...own, matches: (sample) => own.matches(sample) || next.matches(sample) },
         example: [zulrah.prayerDecision(options.color, options.say)],
-        summary: 'Green usually attacks with Ranged. Blue mostly attacks with Magic.',
         goal: zulrah.prayerGoal(options.within),
       };
     },
@@ -1000,7 +997,6 @@ export const zulrah = {
     crossing(options: {
       readonly position: ZulrahPosition;
       readonly surfaces: number;
-      readonly summary: string;
       readonly name?: string;
       readonly attackAgain?: number;
       readonly after?: ZulrahPosition;
@@ -1019,7 +1015,6 @@ export const zulrah = {
           options.attackAgain === undefined
             ? [run]
             : [run, decision(ATTACK_AGAIN_PROMPT, beforeOffset(options.attackAgain, ATTACK_ZULRAH))],
-        summary: options.summary,
         goal: zulrah.crossingGoal(within, options.attackAgain !== undefined),
       };
     },
@@ -1034,7 +1029,6 @@ export const zulrah = {
         name: 'Jad phase',
         start: zulrah.surfaces('the Jad phase', (snapshot) => phaseOf(snapshot).mode === 'jad'),
         example: zulrah.jadExample(position),
-        summary: 'Watch where blue Zulrah dives and where green Zulrah comes up.',
         goal: zulrah.jadGoal(zulrah.attacksLandWithin(position)),
       };
     },
@@ -1054,7 +1048,9 @@ export const zulrah = {
     const inputs = [decision(JAD_OPENING_PROMPTS[opening], beforeOffset(1, protect(opening)))];
     for (let shot = 1; shot < phase.attacks; shot++) {
       const next = zulrahJadStyle(opening, shot);
-      inputs.push(decision(JAD_SWITCH_PROMPTS[next], beforeOffset(jadSwitchOffset(shot), protect(next))));
+      // The first says when, too: each switch after it is the same.
+      const say = shot === 1 ? `As Zulrah fires, switch to ${PRAYER_NAME[PROTECTION[next]]}.` : undefined;
+      inputs.push(decision(JAD_SWITCH_PROMPTS[next], beforeOffset(jadSwitchOffset(shot), protect(next)), say));
     }
     return inputs;
   },

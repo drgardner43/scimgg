@@ -170,6 +170,21 @@ export interface Baseline {
   readonly reliesOnItemStats?: true;
 }
 
+/** What a chooser says about one topic of a fight, from the encounter binding. */
+export interface TrainingTopic {
+  /** What the method or mechanic gets the player, in one line: the first thing they read. */
+  readonly payoff: string;
+  /** When to use it, or a caveat, in one paragraph. Never the payoff again. */
+  readonly intro?: string;
+  /** Its lessons are independent ways to do it, not successive steps. */
+  readonly alternatives?: true;
+  /**
+   * Presentation only: the heading its methods are listed under, shared with the topics beside it that
+   * have the same one ("Phase 3"). Absent, the topic itself.
+   */
+  readonly listHeading?: string;
+}
+
 export interface Situation {
   /** The engine's encounter kind. */
   readonly encounter: string;
@@ -177,13 +192,13 @@ export interface Situation {
   readonly trainingMenu?: {
     readonly subtitle?: string;
     readonly summary: string;
-    /** Shown above the lessons, not in the list of fights. */
+    /** Orients the learner to the whole fight. Shown above the lessons, not in the list of fights. */
     readonly intro?: string;
     /**
-     * One line per topic its Techs use, listed in the fight's teaching order (the order its path
+     * The topics its Techs use, listed in the fight's teaching order (the order its path
      * introduces the mechanics): a chooser lists topics in this order (`topicOrder`).
      */
-    readonly topics: Readonly<Record<string, string>>;
+    readonly topics: Readonly<Record<string, TrainingTopic>>;
   };
   /** The encounter constructor config (a contract's invocations); the engine must have been built with it. */
   readonly options?: Readonly<Record<string, unknown>>;
@@ -382,8 +397,6 @@ export interface Section {
   readonly endsWhen?: EndsWhen;
   /** The example take for one cycle. */
   readonly example: readonly OffsetInput[];
-  /** The section in one line. Decision beats carry their own prompts on the example's inputs. */
-  readonly summary?: string;
   readonly goal: Goal;
 }
 
@@ -701,10 +714,23 @@ export interface Variation {
  * introductory path that builds the real fight one mechanic at a time; `fight`, the real thing to its
  * end; `drill`, one mechanic, short and repeatable; `method`, a named way of playing the fight (a
  * melee method, a cycle). The `method` Techs of one encounter kind and one `topic` are one method,
- * built up step by step in `buildsOn` order (`trainingIndex`).
+ * built up step by step in `buildsOn` order, or independent ways to do it where its topic declares
+ * `alternatives` (`trainingIndex`).
  */
 export const TECH_PURPOSES = ['learn', 'fight', 'drill', 'method'] as const;
 export type TechPurpose = (typeof TECH_PURPOSES)[number];
+
+/**
+ * The count a lesson is taught on: it restarts at 1 on each tick `starts` matches. "Tick N" stands over
+ * the player in Watch and Guided, read from the fight on screen, so it names the tick a click is made
+ * during, not the one it lands on.
+ */
+export interface TickCount {
+  /** Whether `sample` shows a new count's first tick (the attack start it is counted from). */
+  readonly starts: (sample: Sample) => boolean;
+  /** The last number it can show: past it with no new start, nothing shows. */
+  readonly length: number;
+}
 
 /** A validated Tech, as `tech()` returns it. */
 export interface Tech {
@@ -741,6 +767,8 @@ export interface Tech {
    * mechanic and every lesson with that mechanic lists the same one.
    */
   readonly tips?: readonly Tip[];
+  /** The count it is taught on, shown over the player in Watch and Guided; absent, none is. */
+  readonly count?: TickCount;
   /** When the example stops matching the learner's world; absent, it always does. */
   readonly comparability?: Comparability;
   /** Which decision beats Guided holds for; absent, the framework's defaults. */
@@ -757,10 +785,10 @@ export interface Tech {
   /**
    * One short label for the mechanic or style it is about ("Shadow Crash", "Void flares", "Melee"),
    * shown with it. Techs of one topic are kept together within their group. On a `method` it is
-   * required and is the method's name: its binding gives it a line (`Situation.trainingMenu.topics`).
+   * required and is the method's name: its binding introduces it (`Situation.trainingMenu.topics`).
    */
   readonly topic?: string;
-  /** One line: what the learner can do after it. */
+  /** One line: what this exercise has the learner do. What it gets them is the topic's `payoff`. */
   readonly about?: string;
   /**
    * The id of a Tech of the same encounter this one adds to. Within a group it orders a path (the

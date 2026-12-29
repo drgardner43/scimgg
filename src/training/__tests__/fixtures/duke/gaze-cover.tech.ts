@@ -27,7 +27,6 @@ export default tech({
       id: 'take-cover',
       start: duke.gazeTell(),
       example: [decision('Freezing Gaze: step behind the west pillar.', beforeOffset(1, walkTo(duke.westPillarCover)))],
-      summary: 'Duke opens his eyes: step behind the west pillar before he looks.',
       goal: duke.gazeAvoided(),
     },
   ],

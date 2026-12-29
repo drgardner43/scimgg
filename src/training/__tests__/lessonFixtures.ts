@@ -56,7 +56,6 @@ export const holdTheSpot = lobbyTech({
       count: 2,
       start: everySixth,
       example: [decision('Stay on the spot.', beforeOffset(1, walkTo(SPOT)))],
-      summary: 'Be on the spot after every beat.',
       goal: {
         expect: [],
         avoid: [],
@@ -82,7 +81,6 @@ export const twoWays = lobbyTech({
       id: 'go',
       start: { name: 'tick three', within: 5, matches: ({ tick }) => tick === 3 },
       example: [decision('Step north.', beforeOffset(1, walkTo(AWAY)))],
-      summary: 'Step off the tile you start on.',
       goal: { expect: [offTheStart], avoid: [], checkpoints: [], within: 4, timeout: 'You did not step off.' },
     },
   ],
@@ -151,7 +149,6 @@ export const clickMarkers = lobbyTech({
         decision('Click the first marker.', beforeOffset(1, clickSpawned('marker', 0))),
         decision('Click the second marker.', beforeOffset(1, clickSpawned('marker', 1))),
       ],
-      summary: 'Click both markers.',
       goal: { expect: [], avoid: [nothing], checkpoints: [], within: 5, timeout: '' },
     },
   ],

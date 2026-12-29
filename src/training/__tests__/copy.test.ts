@@ -51,10 +51,10 @@ const NOT_IN_GAME_FONTS = /[\u2019\u2039\u203a\u2192\u2190\u25b8\u2715\u2026]/;
 const MISS_REASON_WORDS = 30;
 
 /**
- * Where a lesson teaches at length, and so may run past {@link MISS_REASON_WORDS}: its description, a
- * section's opening summary and the chooser's lines.
+ * Where a lesson teaches at length, and so may run past {@link MISS_REASON_WORDS}: its goal and the
+ * chooser's lines.
  */
-const TEACHING = /\/ (about|menu summary|menu intro|menu topic .*|.* summary)$/;
+const TEACHING = /\/ (about|menu summary|menu intro|menu topic .*)$/;
 
 /** Every authored string of `tech` a learner can be shown, with where it is. */
 function copyOf(tech: Tech): { where: string; text: string }[] {
@@ -65,23 +65,32 @@ function copyOf(tech: Tech): { where: string; text: string }[] {
   add('title', tech.title);
   add('about', tech.about);
   add('topic', tech.topic);
+  for (const tip of tech.tips ?? []) add('tip', tip.text);
   const menu = tech.situation.trainingMenu;
   add('menu subtitle', menu?.subtitle);
   add('menu summary', menu?.summary);
   add('menu intro', menu?.intro);
-  for (const [topic, line] of Object.entries(menu?.topics ?? {})) add(`menu topic ${topic}`, `${topic}: ${line}`);
+  // Each string by itself, so the scan of the sources below knows a long one as teaching text.
+  for (const [topic, { payoff, intro, listHeading }] of Object.entries(menu?.topics ?? {})) {
+    add(`menu topic ${topic} name`, topic);
+    add(`menu topic ${topic} payoff`, payoff);
+    add(`menu topic ${topic} intro`, intro);
+    add(`menu topic ${topic} heading`, listHeading);
+  }
   for (const world of variationsOf(tech)) {
     const name = variationName(world);
     add('variation', name);
     for (const section of world.sections) {
       const at = `${name ?? 'world'} / ${section.id}`;
       add(`${at} name`, section.name);
-      add(`${at} summary`, section.summary);
       add(`${at} start`, section.start.name);
       add(`${at} timeout`, section.goal.timeout);
       const unended = section.until?.onTimeout;
       if (unended?.passed === false) add(`${at} end timeout`, unended.reason);
-      for (const input of section.example) add(`${at} prompt`, input.decision);
+      for (const input of section.example) {
+        add(`${at} prompt`, input.decision);
+        add(`${at} line`, input.say);
+      }
       for (const check of [...section.goal.avoid, ...section.goal.expect, ...section.goal.checkpoints]) {
         add(`${at} check`, check.name);
         add(`${at} advice`, check.reminder?.advice);

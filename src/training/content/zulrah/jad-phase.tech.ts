@@ -46,7 +46,7 @@ export default tech({
   goalVersion: 1,
   purpose: 'learn',
   buildsOn: 'zulrah-steps-together',
-  about: 'In the Jad phase, green Zulrah alternates Ranged and Magic. Watch where blue dives.',
+  about: 'In the Jad phase, green Zulrah alternates Ranged and Magic. Pray against every attack.',
   evidence: [
     'docs/encounters/zulrah-facts-spec.md#fight-structure',
     'docs/encounters/zulrah-facts-spec.md#mechanics',

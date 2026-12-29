@@ -68,13 +68,26 @@ const loop = phase3.stepOuts({
   outside: OUTSIDE,
 });
 
+/**
+ * Said once each: why the step out cannot wait, then, on the first attack on a beat that is Shadow Crash
+ * in the real fight (the beat on 25), why he attacks on every one here.
+ */
+const OPENING_LINES = {
+  24: 'Out on 7 is too late.',
+  26: 'No Shadow Crash here, so he attacks every 7 ticks.',
+};
+
 function example(opener: 'range' | 'magic'): Take {
   return {
-    opening: openingPair(
-      byOffset([
-        ...opening.inputs,
-        ...phase3.prayerSwitches({ startTick: OPENING_START, ticks: phase3.openingTicks, opener, everyBeat: true }),
-      ]),
+    opening: phase3.withLines(
+      openingPair(
+        byOffset([
+          ...opening.inputs,
+          ...phase3.prayerSwitches({ startTick: OPENING_START, ticks: phase3.openingTicks, opener, everyBeat: true }),
+        ]),
+      ),
+      OPENING_START,
+      OPENING_LINES,
     ),
     loop: byOffset([
       ...loop.inputs,
@@ -109,7 +122,7 @@ export default tech({
   goalVersion: 4,
   purpose: 'method',
   topic: 'Melee',
-  about: 'Melee Yama without taking his axe: step out of melee range before he attacks, then step back in to hit.',
+  about: 'Hit Yama in melee each cycle, never draw his axe, and pray against every other attack.',
   evidence: [
     'src/npcs/yama/yama.ts',
     'src/npcs/yama/timing.ts',
@@ -119,6 +132,7 @@ export default tech({
   ],
   situation: situation('range'),
   places: [INSIDE, OUTSIDE],
+  count: phase3.beatCount(),
   tips: [phase3.tips.melee, phase3.tips.prayers],
   guidance: phase3.guidance(WORLDS.map(() => [...opening.steps, ...loop.steps])),
   comparability: phase3.castOrder(
@@ -131,8 +145,6 @@ export default tech({
       name: 'Opening',
       start: phase3.phaseStart(LEAD),
       example: shadowFirst.opening,
-      summary:
-        'Next to Yama, he swings his axe every seven ticks, and it hits through prayer. He picks the axe a tick before you see it, so stepping out as he swings is too late. Step out two ticks before each swing, then click him to step back in and hit.',
       goal: phase3.meleeGoal(phase3.openingTicks),
     },
     {
@@ -142,8 +154,6 @@ export default tech({
       endsWhen: phase3.practiceEnds(),
       start: phase3.loopStart(LEAD),
       example: shadowFirst.loop,
-      summary:
-        'Out of range he uses magic or ranged instead, and the right prayer blocks nearly all of it: switch prayer each time. Here he attacks on every turn. In the real fight some of those turns are Shadow Crash.',
       goal: phase3.meleeGoal(phase3.loopTicks),
     },
   ],

@@ -843,19 +843,21 @@ describe('Practice console', () => {
     rerender(<TrainingStrip onLessons={vi.fn()} controls={c} view={v} />);
     expect(screen.queryByText(tip)).toBeNull();
   });
-  it('starts a separate lesson in Watch only on its named button', () => {
-    const watch = vi.fn();
+  it('opens the offered lesson for reading without discarding the selected result', () => {
+    const open = vi.fn();
     const v = run([miss]);
     const offersFor = vi.fn(() => [{ techId: 'one', title: 'Dodge the fireballs', checks: ['hit'] }]);
     render(
-      <TrainingStrip onLessons={vi.fn()} controls={controls()} view={v} offersFor={offersFor} onWatchLesson={watch} />,
+      <TrainingStrip onLessons={vi.fn()} controls={controls()} view={v} offersFor={offersFor} onOpenLesson={open} />,
     );
     click(/Results, miss/);
     expect(offersFor).toHaveBeenCalledWith(miss);
-    expect(watch).not.toHaveBeenCalled();
-    click('Watch: Dodge the fireballs');
-    expect(watch.mock.calls).toEqual([['one']]);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+    click('View lesson: Dodge the fireballs');
+    expect(open.mock.calls).toEqual([['one']]);
+    expect(screen.getByRole('dialog', { name: 'Results' })).toBeVisible();
+    click('About this lesson');
+    expect(open).toHaveBeenLastCalledWith(v.techId);
   });
   it('keeps the selected receipt and scroll through re-arm, replacement and eviction, then navigates only on demand', () => {
     const first = run([miss]);

@@ -2,7 +2,7 @@ import { OSRS_TICK_MS } from '../types/simulation';
 import type { HelpToggles } from './help';
 import { DEFAULT_HELP } from './help';
 import { type CycleReport, type EntryState, practicesOpenEnded } from './judge';
-import type { OffsetInput, Tech, TechPurpose, Tile } from './model';
+import type { OffsetInput, Tech, TechPurpose, Tile, TrainingTopic } from './model';
 import { loadAllTechProgress, type TechProgress } from './progress';
 import { sectionCycles } from './tech';
 
@@ -19,8 +19,6 @@ import { sectionCycles } from './tech';
 export interface TrainingSessionView {
   readonly techId: string;
   readonly title: string;
-  /** The current section's one-line summary (the first section's before an attempt runs). */
-  readonly summary: string | null;
   readonly mode: TrainingMode;
   readonly phase: TrainingPhase;
   /** What the learner can do right now. */
@@ -131,6 +129,13 @@ export interface TrainingSessionView {
   readonly error: ErrorView | null;
   /** The committed tick the view reflects, or the tick of the frame shown in Watch and Review; null before any. */
   readonly tick: number | null;
+  /**
+   * The count (`Tech.count`) running on `tick`, for "Tick N" over the player: in Watch the displayed
+   * frame's, in Guided the learner's own fight's. Null in every other mode, before the first start, past
+   * its last number, once the attempt is over, and for a lesson without one. The same object while one
+   * count runs.
+   */
+  readonly count: CountView | null;
   /** Guided's state; null in every other mode. */
   readonly guided: GuidedView | null;
   /**
@@ -346,6 +351,12 @@ export interface PromptView {
   readonly offset: number;
   /** True on the sample that shows the tell, the last before the input must land. */
   readonly now: boolean;
+}
+
+/** One running count: `startTick` is its 1, and it shows through `startTick + length - 1`. */
+export interface CountView {
+  readonly startTick: number;
+  readonly length: number;
 }
 
 export interface VerdictView {
@@ -710,7 +721,6 @@ export function fakeTrainingView(overrides: Partial<TrainingSessionView> = {}): 
   const view: TrainingSessionView = {
     techId: 'example-drill',
     title: 'Example drill',
-    summary: 'When the tell shows, answer before the hit lands.',
     mode: 'solo',
     phase: 'ready',
     actions: { start: true, restart: true, solo: true, guided: true, watch: true, review: false, exit: true },
@@ -732,6 +742,7 @@ export function fakeTrainingView(overrides: Partial<TrainingSessionView> = {}): 
     cycle: null,
     waitingFor: null,
     entry: null,
+    count: null,
     review: null,
     transport: null,
     help: DEFAULT_HELP,
@@ -758,8 +769,6 @@ export interface TechListing {
    */
   readonly encounter: string;
   readonly title: string;
-  /** The first section's one-line summary. */
-  readonly summary: string | null;
   readonly unit: JudgedUnit;
   /** Stored facts for the Tech's current goal version; null when it has none. */
   readonly progress: TechProgress | null;
@@ -768,9 +777,12 @@ export interface TechListing {
   readonly pauseAfterAttempt?: true;
   /** The mechanic or style it is about, one short label; null when it names none. */
   readonly topic: string | null;
-  /** Its encounter binding's line for `topic` (`Situation.trainingMenu.topics`); null when there is none. */
-  readonly topicLine: string | null;
-  /** One line: what the learner can do after it. */
+  /**
+   * What its own encounter binding says of `topic` (`Situation.trainingMenu.topics`): what it gets the
+   * player, when to use it, and whether its lessons are alternatives. Null when the binding does not list it.
+   */
+  readonly topicInfo: TrainingTopic | null;
+  /** One line: what this exercise has the learner do. */
   readonly about: string | null;
   /** The id of the Tech it adds to: a path to show, never a lock. */
   readonly buildsOn: string | null;
@@ -785,13 +797,12 @@ export function listTechs(techs: readonly Tech[], encounterKind: string): readon
       id: tech.id,
       encounter: tech.situation.encounter,
       title: tech.title,
-      summary: tech.sections[0].summary ?? null,
       unit: judgedUnit(tech),
       progress: progress.get(tech.id) ?? null,
       purpose: tech.purpose ?? null,
       ...(tech.pauseAfterAttempt && { pauseAfterAttempt: true as const }),
       topic: tech.topic ?? null,
-      topicLine: (tech.topic && tech.situation.trainingMenu?.topics[tech.topic]) || null,
+      topicInfo: (tech.topic && tech.situation.trainingMenu?.topics[tech.topic]) || null,
       about: tech.about ?? null,
       buildsOn: tech.buildsOn ?? null,
     })),

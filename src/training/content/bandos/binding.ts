@@ -288,9 +288,21 @@ export const bandos = {
   trainingMenu: {
     summary: 'Practice the door-altar and Shadow 5:0 methods and learn to kill the three sergeants.',
     topics: {
-      'Door-altar': "When Graardor spawns on his usual tile, run under him at each end so he can't attack.",
-      'Shadow 5:0': "Attack five times with Tumeken's shadow without letting Graardor attack.",
-      Sergeants: 'Switch prayers as you fight the sergeants after Graardor dies.',
+      'Door-altar': {
+        payoff: 'Keep shooting without letting Graardor attack.',
+        intro:
+          'When he spawns on his usual tile, run back and forth between the door and the altar. Clicking the door or altar at each end takes you under him.',
+      },
+      'Shadow 5:0': {
+        payoff: 'Get five Shadow casts a lap without giving Graardor an attack.',
+        intro:
+          'When he spawns on his usual tile, run a loop of five tiles around him. Drop food on the fifth tile before he spawns. Clicking it takes you under him, and you attack before you pick it up.',
+      },
+      Sergeants: {
+        payoff: 'Clear the sergeants after Graardor dies.',
+        intro:
+          "Focus one at a time, usually Steelwill first, and pray against the one you're killing. Or switch prayers between hits to block two at once.",
+      },
     },
   },
 

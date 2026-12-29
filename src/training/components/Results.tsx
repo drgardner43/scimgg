@@ -20,7 +20,7 @@ export function Results({
   select,
   close,
   offers,
-  onWatchLesson,
+  onOpenLesson,
   destinations,
 }: {
   receipt: ResultReceipt;
@@ -29,7 +29,7 @@ export function Results({
   select: (receipt: ResultReceipt) => void;
   close: () => void;
   offers?: readonly PracticeOffer[];
-  onWatchLesson?: (id: string) => void;
+  onOpenLesson?: TrainingStripProps['onOpenLesson'];
   destinations?: TrainingStripProps['destinations'];
 }) {
   const [detail, setDetail] = useState(false);
@@ -80,7 +80,7 @@ export function Results({
             Review miss
           </button>
         )}
-        {onWatchLesson && !!offers?.length && (
+        {onOpenLesson && !!offers?.length && (
           <section className="ts-receipt-facts ts-practice-offers">
             <h4>Practice separately</h4>
             {offers.map((offer) => (
@@ -89,12 +89,9 @@ export function Results({
                 type="button"
                 tabIndex={-1}
                 className="ts-action-key"
-                onClick={() => {
-                  close();
-                  onWatchLesson(offer.techId);
-                }}
+                onClick={() => onOpenLesson(offer.techId)}
               >
-                Watch: {offer.title}
+                View lesson: {offer.title}
               </button>
             ))}
           </section>

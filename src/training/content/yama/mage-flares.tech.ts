@@ -18,9 +18,4 @@ export default learnerTech({
     'src/core/combat/player/ordinaryAttackModifiers.ts',
     'src/core/timers.ts',
   ],
-  summaries: {
-    opening:
-      'Cast Mark of Darkness first, then attack Yama. Two void flares appear just over half a minute in. Kill each in one cast, then attack Yama again.',
-    loop: 'Each cycle has three Shadow Crashes, three shadow waves and two void flares. One cast per flare, then back to Yama.',
-  },
 });

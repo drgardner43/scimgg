@@ -101,8 +101,10 @@ function verdictMessage(
   return { tone: 'miss', lead: where === null ? 'Missed.' : `${where} missed.`, text: reason, flashKey };
 }
 
+/** Nothing to say. */
+const QUIET: StripMessage = { tone: 'neutral', lead: null, text: '', flashKey: null };
+
 export function stripMessage(view: TrainingSessionView): StripMessage {
-  const summary = view.summary ?? view.title;
   if (view.phase === 'error') {
     return {
       tone: 'error',
@@ -115,7 +117,7 @@ export function stripMessage(view: TrainingSessionView): StripMessage {
     const text = view.mode === 'watch' ? 'Setting up the example.' : 'Setting up the fight.';
     return { tone: 'muted', lead: null, text, flashKey: null };
   }
-  // The ready face is a choice, not the first tell. The lesson summary stays in Options.
+  // The ready face is a choice, not the first tell, so it shows no prompt.
   if (view.phase === 'ready') {
     // Set up again after a Guided run: its result stays until the learner picks what comes next.
     if (view.mode === 'guided' && view.guided?.playedThrough) {
@@ -130,7 +132,7 @@ export function stripMessage(view: TrainingSessionView): StripMessage {
   }
   if (view.mode === 'review') {
     const anchor = view.review;
-    if (anchor === null) return { tone: 'neutral', lead: null, text: summary, flashKey: null };
+    if (anchor === null) return QUIET;
     const where =
       view.stats.unit === 'cycle' ? `${cycleLabel(view.sectionNames, anchor.sectionId, anchor.cycle)}: ` : '';
     return {
@@ -147,10 +149,10 @@ export function stripMessage(view: TrainingSessionView): StripMessage {
     if (fight === 'ended')
       return { tone: 'neutral', lead: 'Fight ended.', text: 'The lesson is complete.', flashKey: null };
     return passed
-      ? { tone: 'pass', lead: 'Clean run.', text: 'All required steps and attacks were on time.', flashKey: null }
+      ? { tone: 'pass', lead: 'Clean run.', text: 'You passed every check in this lesson.', flashKey: null }
       : { tone: 'miss', lead: 'Missed.', text: reason ?? 'You missed a step.', flashKey: null };
   }
-  if (view.mode === 'guided') return guidedMessage(view, summary);
+  if (view.mode === 'guided') return guidedMessage(view);
   if (view.mode === 'watch') {
     if (view.transport?.ended) {
       return { tone: 'neutral', lead: 'Example finished.', text: '', flashKey: null };
@@ -158,15 +160,13 @@ export function stripMessage(view: TrainingSessionView): StripMessage {
     const prompt = view.prompt;
     if (prompt?.now) return { tone: 'live', lead: 'Now:', text: prompt.text, flashKey: null };
     if (prompt) return { tone: 'neutral', lead: 'Next:', text: prompt.text, flashKey: null };
-    return { tone: 'neutral', lead: null, text: summary, flashKey: null };
+    return QUIET;
   }
   // Solo.
   if (view.phase === 'live') {
     // A slip is an observation, not another judgment. Its own cue can coexist with a new
     // decision; the unit's older verdict must not narrate this moment in its place.
-    return view.prompt?.now
-      ? { tone: 'live', lead: 'Now:', text: view.prompt.text, flashKey: null }
-      : { tone: 'neutral', lead: null, text: '', flashKey: null };
+    return view.prompt?.now ? { tone: 'live', lead: 'Now:', text: view.prompt.text, flashKey: null } : QUIET;
   }
   const ending = view.phase === 'verdict' ? view.ending : null;
   if (view.lastVerdict !== null) {
@@ -174,11 +174,11 @@ export function stripMessage(view: TrainingSessionView): StripMessage {
   }
   // Ended before any cycle was decided: the ending alone.
   if (ending !== null) return { tone: 'neutral', lead: null, text: ending, flashKey: null };
-  return { tone: 'neutral', lead: null, text: summary, flashKey: null };
+  return QUIET;
 }
 
 /** Guided's line. Never a verdict: Guided is not judged, and a Drill verdict from before stays out of it. */
-function guidedMessage(view: TrainingSessionView, summary: string): StripMessage {
+function guidedMessage(view: TrainingSessionView): StripMessage {
   const guided = view.guided;
   const hold = guided?.hold ?? null;
   if (view.phase === 'holding' && hold !== null) {
@@ -196,11 +196,9 @@ function guidedMessage(view: TrainingSessionView, summary: string): StripMessage
   }
   if (view.phase === 'live') {
     const prompt = view.prompt;
-    return prompt?.now
-      ? { tone: 'live', lead: 'Now:', text: prompt.text, flashKey: null }
-      : { tone: 'neutral', lead: null, text: '', flashKey: null };
+    return prompt?.now ? { tone: 'live', lead: 'Now:', text: prompt.text, flashKey: null } : QUIET;
   }
-  return { tone: 'neutral', lead: null, text: summary, flashKey: null };
+  return QUIET;
 }
 
 /**

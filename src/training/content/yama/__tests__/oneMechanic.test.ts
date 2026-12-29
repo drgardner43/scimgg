@@ -115,7 +115,9 @@ describe('a one-mechanic lesson has only its mechanic live', () => {
       const prompts = world.sections.flatMap((section) => section.example.map((input) => input.decision ?? ''));
       expect(prompts.filter((prompt) => /Protect from/.test(prompt))).toEqual([]);
       expect((world.tips ?? []).filter((tip) => /Protect from/.test(tip.text))).toEqual([]);
-      const copy = [world.about, ...world.sections.map((section) => section.summary)].join(' ');
+      const copy = [world.about, ...world.sections.flatMap(({ example }) => example.map(({ say }) => say ?? ''))].join(
+        ' ',
+      );
       expect(copy).not.toMatch(/pray|Protect from|his attack/i);
     }
   });

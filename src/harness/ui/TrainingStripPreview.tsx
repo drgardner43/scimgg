@@ -192,8 +192,8 @@ export function TrainingStripPreview({ fixture, ticks }: { fixture: TrainingStri
           window.__trainingStripCalls = [...(window.__trainingStripCalls ?? []), 'returnToLobby()'];
         })}
         offersFor={(receipt) => practiceOffers(receipt, TECHS)}
-        onWatchLesson={(id) => {
-          window.__trainingStripCalls = [...(window.__trainingStripCalls ?? []), `watchLesson(${JSON.stringify(id)})`];
+        onOpenLesson={(id) => {
+          window.__trainingStripCalls = [...(window.__trainingStripCalls ?? []), `openLesson(${JSON.stringify(id)})`];
         }}
         authorTools={new URLSearchParams(window.location.search).get('trainingAuthoring') === '1'}
         onLessons={() => window.uiHarness?.open('training')}

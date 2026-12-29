@@ -55,7 +55,7 @@ export default tech({
   goalVersion: 2,
   purpose: 'drill',
   topic: 'Shadow waves',
-  about: 'Skip each shadow wave by stepping into it.',
+  about: 'Skip each shadow wave without getting hit.',
   evidence: [
     'docs/encounters/yama-facts-spec.md#wave-timing',
     'src/encounters/yamaP3/waves.ts',
@@ -85,8 +85,6 @@ export default tech({
         onTimeout: { passed: true },
       },
       example: plans[0].inputs,
-      summary:
-        "Stand on the middle tile, where the wave's two arms cross. Click toward the wave when it is four tiles away: the two marked tiles show where. With two waves close together, step back to your tile between them.",
       goal: phase3.wavesGoal(HOME, LEAD),
     },
   ],

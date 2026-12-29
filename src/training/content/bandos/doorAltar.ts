@@ -4,6 +4,7 @@ import {
   BANDOS_DOOR_KEY,
   BANDOS_MIDDLE_ROW,
 } from '../../../encounters/bandos/constants';
+import { PrayerType } from '../../../types/simulation';
 import { protectionAlreadyActive } from '../../guided';
 import type {
   Comparability,
@@ -177,13 +178,14 @@ function closingShot(part: LapPart): { readonly stop: Stop; readonly offset: num
 /**
  * The example of `part`: each step's shot and its move, then the closing shot. Every input is a
  * decision. A shot and the click after it are a tick apart, too close for two lines over the
- * figure's head: the shot's line names both.
+ * figure's head: the shot's line names both. `firstLine` says more in place of the first shot's.
  */
-export function lapExample(part: LapPart): OffsetInput[] {
-  const inputs = part.steps.flatMap((index) => {
+export function lapExample(part: LapPart & { readonly firstLine?: string }): OffsetInput[] {
+  const inputs = part.steps.flatMap((index, order) => {
     const step = LAP[index];
+    const line = (order === 0 ? part.firstLine : undefined) ?? `Shoot, then click ${CLICK_ON[index]}.`;
     return [
-      decision(SHOOT_PROMPT, beforeOffset(step.shotOffset, SHOOT), `Shoot, then click ${CLICK_ON[index]}.`),
+      decision(SHOOT_PROMPT, beforeOffset(step.shotOffset, SHOOT), line),
       decision(step.prompt, beforeOffset(step.moveOffset, step.input), null),
     ];
   });
@@ -203,6 +205,16 @@ function lapInputs(lap: number): TickInput[] {
 
 /** Protect from Missiles, on before Graardor appears, as the Wiki's middle row says (facts spec, The altar-door route). */
 export const MISSILES: TakeInput = protect('range');
+/** What the figure says as it turns that on: what it does not do. The pointer shows the prayer. */
+export const MISSILES_LINE = 'Protect from Missiles blocks Grimspike, not the others.';
+export const MISSILES_PROMPT = 'Turn on Protect from Missiles.';
+/** The same for a learner who goes straight to Guided, which does not show the figure's lines. */
+export const MISSILES_TIP: Tip = {
+  text: 'It blocks Grimspike. The other two sergeants can still hurt you.',
+  checks: [],
+  decisions: [MISSILES_PROMPT],
+  follow: ({ state }) => (state.activePrayer === PrayerType.ProtectRange ? [] : [MISSILES]),
+};
 /** Ticks before he appears that the preparation for him starts. */
 export const PREPARE_LEAD = 4;
 

@@ -22,7 +22,7 @@ export default tech({
   purpose: 'drill',
   topic: 'Venom clouds',
   // "Ghost" and "Visual aids" are the strip's own labels (`HELP_LABELS`, `TrainingStrip`).
-  about: 'Practice crossing before the clouds land. Try the Ghost under Visual aids.',
+  about: 'Get to the west side without touching a cloud. Try the Ghost under Visual aids.',
   evidence: [
     'docs/encounters/zulrah-facts-spec.md#mechanics',
     'docs/encounters/zulrah-facts-spec.md#measured-in-the-captures',
@@ -44,7 +44,6 @@ export default tech({
     zulrah.sections.crossing({
       position: { rotation: 2, index: 3 },
       surfaces: SURFACES,
-      summary: 'This time the east side fills with clouds.',
     }),
   ],
 });

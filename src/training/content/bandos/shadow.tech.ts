@@ -1,7 +1,7 @@
 import { PrayerType } from '../../../types/simulation';
 import { beforeOffset, decision, prayerActive, tech } from '../../tech';
 import { bandos } from './binding';
-import { MISSILES, PREPARE_LEAD } from './doorAltar';
+import { MISSILES, MISSILES_LINE, MISSILES_PROMPT, MISSILES_TIP, PREPARE_LEAD } from './doorAltar';
 import { SHADOW_EVIDENCE } from './evidence';
 import { SHADOW_SERGEANT_SEEDS } from './seeds';
 import {
@@ -12,6 +12,7 @@ import {
   routeExample,
   routeGoal,
   SHADOW_COMPARABILITY,
+  SHADOW_DETOUR_TIP,
   SHADOW_GUIDANCE,
   SHADOW_RHYTHM_TIP,
   shadowSituation,
@@ -40,7 +41,7 @@ export default tech({
   situation: shadowSituation({ sergeants: true, ...SHADOW_SERGEANT_SEEDS, throughTick: APPEARS_ON - PREPARE_LEAD - 1 }),
   places: ATTACK_TILES,
   placeLabels: ATTACK_TILE_LABELS,
-  tips: [SHADOW_RHYTHM_TIP],
+  tips: [MISSILES_TIP, SHADOW_RHYTHM_TIP, SHADOW_DETOUR_TIP],
   comparability: SHADOW_COMPARABILITY,
   guidance: SHADOW_GUIDANCE,
   sections: [
@@ -48,8 +49,7 @@ export default tech({
       id: 'prepare',
       name: 'Prayer',
       start: bandos.beforeAppearing(PREPARE_LEAD),
-      example: [decision('Turn on Protect from Missiles.', beforeOffset(1, MISSILES))],
-      summary: 'Turn on Protect from Missiles before Graardor appears.',
+      example: [decision(MISSILES_PROMPT, beforeOffset(1, MISSILES), MISSILES_LINE)],
       goal: {
         expect: [],
         avoid: [],
@@ -81,8 +81,6 @@ export default tech({
       start: bandos.lapStart({ every: LAP_TICKS, within: LAP_TICKS }),
       // Through the walk back to tile 1: the attack from it is the next lap's first.
       example: routeExample({ from: 1, to: LAP_TICKS, startsOn: 0 }),
-      summary:
-        'Attack every five ticks. Keep Protect from Missiles on for Grimspike. The other sergeants can still hurt you.',
       goal: routeGoal({
         from: 1,
         to: LAP_TICKS,

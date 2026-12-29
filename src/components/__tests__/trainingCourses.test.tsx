@@ -9,6 +9,7 @@ import type { TechListing } from '../../training/sessionView';
 import { TutorialPickerModal } from '../TutorialPickerModal';
 import {
   hasTrainingForEncounter,
+  lessonSearchText,
   trainingCourseForEncounterKind,
   trainingFights,
   trainingIndex,
@@ -88,7 +89,7 @@ describe('the Training picker’s courses', () => {
     );
     for (const id of built) expect(doorAltar).toContain(id);
     expect(steps('Sergeants')).toContain('bandos-sergeants');
-    expect(index.methods.find((m) => m.topic === 'Door-altar')!.line).toMatch(/\S/);
+    expect(index.methods.find((m) => m.topic === 'Door-altar')!.payoff).toMatch(/\S/);
     expect(index.suggested?.id).toBe('bandos-run-under');
   });
   it('offers no course or Train action for an unlisted encounter', () => {
@@ -106,23 +107,30 @@ describe('a fight page’s index', () => {
   function listing(
     id: string,
     purpose: TechListing['purpose'],
-    { topic = null, buildsOn = null, encounter = 'fight', attempts = 0 } = {} as {
+    { topic = null, buildsOn = null, encounter = 'fight', attempts = 0, alternatives = false, listHeading } = {} as {
       topic?: string | null;
       buildsOn?: string | null;
       encounter?: string;
       attempts?: number;
+      alternatives?: boolean;
+      listHeading?: string;
     },
   ): TechListing {
     return {
       id,
       encounter,
       title: id,
-      summary: null,
       unit: 'attempt',
       progress: attempts ? { goalVersion: 1, attempts, successes: 0 } : null,
       purpose,
       topic,
-      topicLine: topic ? `The ${topic} line.` : null,
+      topicInfo: topic
+        ? {
+            payoff: `Why ${topic}.`,
+            ...(alternatives && { alternatives: true as const }),
+            ...(listHeading && { listHeading }),
+          }
+        : null,
       about: null,
       buildsOn,
     };
@@ -160,7 +168,7 @@ describe('a fight page’s index', () => {
         key: 'fight:Lap',
         encounter: 'fight',
         topic: 'Lap',
-        line: 'The Lap line.',
+        payoff: 'Why Lap.',
         steps: ['lap-1', 'lap-2', 'lap-3'],
         next: 'lap-1',
       },
@@ -168,12 +176,12 @@ describe('a fight page’s index', () => {
         key: 'fight:Cycle',
         encounter: 'fight',
         topic: 'Cycle',
-        line: 'The Cycle line.',
+        payoff: 'Why Cycle.',
         steps: ['cycle-1', 'cycle-2'],
         next: 'cycle-1',
       },
       // A one-lesson method, and one no binding orders, after the ordered ones.
-      { key: 'fight:Solo', encounter: 'fight', topic: 'Solo', line: 'The Solo line.', steps: ['solo'], next: 'solo' },
+      { key: 'fight:Solo', encounter: 'fight', topic: 'Solo', payoff: 'Why Solo.', steps: ['solo'], next: 'solo' },
     ]);
     expect([...index.topics].map(([topic, rows]) => [topic, ids(rows)])).toEqual([
       ['Lap', ['lap-drill']],
@@ -227,6 +235,89 @@ describe('a fight page’s index', () => {
     ).toBe('whole');
   });
 
+  it('lists and suggests first the alternative another method builds on', () => {
+    const ways = ['away', 'under'].map((id) => listing(id, 'method', { topic: 'Tank', alternatives: true }));
+    const index = trainingIndex(
+      [...ways, listing('circle', 'method', { topic: 'Circle', buildsOn: 'under' })],
+      ['Tank'],
+    );
+    expect(ids(index.methods[0].steps)).toEqual(['under', 'away']);
+    expect(index.suggested?.id).toBe('under');
+  });
+
+  it('never continues alternatives: one way tried, it suggests another method, not another way', () => {
+    const sides = (attempts: number[], encounter = 'fight') =>
+      attempts.map((n, i) =>
+        listing(`${encounter}-side-${i + 1}`, 'method', { topic: 'Side', encounter, attempts: n, alternatives: true }),
+      );
+    const lap = listing('lap-1', 'method', { topic: 'Lap' });
+    const order = ['Side', 'Lap'];
+    // Untouched, it is suggested as any method is.
+    const fresh = trainingIndex([...sides([0, 0]), lap], order);
+    expect(fresh.methods[0]).toMatchObject({ payoff: 'Why Side.', alternatives: true });
+    expect(fresh.methods[1]).not.toHaveProperty('alternatives');
+    expect(fresh.suggested?.id).toBe('fight-side-1');
+    // Whichever way was tried, the rest are not next.
+    for (const attempts of [
+      [1, 0],
+      [0, 1],
+    ]) {
+      const tried = trainingIndex([...sides(attempts), lap], order);
+      expect(ids(tried.methods[0].steps)).toEqual(['fight-side-1', 'fight-side-2']);
+      expect(tried.methods[0].next).toBeUndefined();
+      expect(tried.suggested?.id).toBe('lap-1');
+      expect(trainingIndex(sides(attempts)).suggested).toBeUndefined();
+    }
+    // Another kind's alternatives are its own: trying a way of one says nothing of the other.
+    const contract = trainingIndex([...sides([1, 0]), ...sides([0, 0], 'fight_contract')], order);
+    expect(contract.methods.map((m) => [m.key, m.next?.id])).toEqual([
+      ['fight:Side', undefined],
+      ['fight_contract:Side', 'fight_contract-side-1'],
+    ]);
+  });
+
+  it('lists neighboring methods with one heading together, changing nothing else of them', () => {
+    const lessons = (listHeading?: string) => [
+      listing('cycle-1', 'method', { topic: 'Cycle', listHeading }),
+      listing('lap-2', 'method', { topic: 'Lap', buildsOn: 'lap-1', listHeading }),
+      listing('lap-1', 'method', { topic: 'Lap', listHeading }),
+      listing('west', 'method', { topic: 'Side', alternatives: true, listHeading: 'Start' }),
+      listing('east', 'method', { topic: 'Side', alternatives: true, listHeading: 'Start' }),
+      listing('late', 'method', { topic: 'Late', listHeading }),
+    ];
+    const order = ['Lap', 'Cycle', 'Side', 'Late'];
+    const groups = (index: ReturnType<typeof trainingIndex>) =>
+      index.methodGroups.map(({ heading, methods }) => [heading, methods.map((m) => m.topic)]);
+    const plain = trainingIndex(lessons(), order);
+    const headed = trainingIndex(lessons('End'), order);
+    // By itself each is under its topic; topics apart in the fight's order stay apart under one heading.
+    expect(groups(plain)).toEqual([
+      ['Lap', ['Lap']],
+      ['Cycle', ['Cycle']],
+      ['Start', ['Side']],
+      ['Late', ['Late']],
+    ]);
+    expect(groups(headed)).toEqual([
+      ['End', ['Lap', 'Cycle']],
+      ['Start', ['Side']],
+      ['End', ['Late']],
+    ]);
+    const shape = (index: ReturnType<typeof trainingIndex>) =>
+      index.methods.map(({ steps, next, ...method }) => ({ ...method, steps: ids(steps), next: next?.id }));
+    expect(shape(headed)).toEqual(shape(plain));
+    expect(headed.methodGroups.flatMap(({ methods }) => methods)).toEqual(headed.methods);
+    expect(headed.suggested?.id).toBe(plain.suggested?.id);
+  });
+
+  it('finds a lesson by its title, goal, topic, payoff and intro, but not its heading', () => {
+    const lesson: TechListing = {
+      ...listing('west', 'method', { topic: 'Side' }),
+      about: 'Reach the pillar.',
+      topicInfo: { payoff: 'Get a clear shot.', intro: 'When the middle is blocked.', listHeading: 'Opening' },
+    };
+    expect(lessonSearchText(lesson)).toBe('west Reach the pillar. Side Get a clear shot. When the middle is blocked.');
+  });
+
   it('lists a page without methods as before', () => {
     const index = trainingIndex([
       listing('intro-2', 'learn', { buildsOn: 'intro-1' }),
@@ -257,7 +348,7 @@ describe('a fight page’s index', () => {
 });
 
 describe('every discovered Tech in the picker', () => {
-  it('puts every Tech on the encounter page and starts the selected lesson in Watch', () => {
+  it('opens every listed lesson for reading before Watch starts it', () => {
     const onStartTech = vi.fn();
     for (const course of trainingFights()) {
       for (const tech of course.lessons()) {
@@ -265,7 +356,6 @@ describe('every discovered Tech in the picker', () => {
           <TutorialPickerModal
             open
             initialCourseId={course.id}
-            // A centered row starts Watch; a docked row previews instead.
             dock={null}
             onClose={vi.fn()}
             onStart={vi.fn()}
@@ -281,14 +371,26 @@ describe('every discovered Tech in the picker', () => {
         );
         onStartTech.mockClear();
         fireEvent.click(rows.find((r) => r.dataset.techId === tech.id)!);
+        expect(onStartTech).not.toHaveBeenCalled();
+        // With a topic the payoff leads and `about` is the goal by the actions; without one `about`
+        // leads, and there is no goal to say it again.
+        const text = (selector: string) => document.querySelector(selector)?.textContent ?? null;
+        const { topicInfo } = tech;
+        expect(text('.tp-reading'), tech.id).toContain(topicInfo ? topicInfo.payoff : tech.about);
+        if (topicInfo) {
+          if (topicInfo.intro) expect(text('.tp-reading'), tech.id).toContain(topicInfo.intro);
+          expect(text('.tp-reading'), tech.id).not.toContain(tech.about);
+          expect(text('.tp-foot .tp-goal'), tech.id).toContain(tech.about);
+        } else expect(text('.tp-goal'), tech.id).toBeNull();
+        fireEvent.click(view.getByRole('button', { name: 'Watch' }));
         expect(onStartTech.mock.calls).toEqual([[tech.id, 'watch']]);
         view.unmount();
       }
     }
   });
-  it('gives each authored topic a plain-language line in its encounter binding', () => {
+  it('gives each authored topic a plain-language payoff in its encounter binding', () => {
     for (const tech of TECHS)
       if (tech.topic)
-        expect(tech.situation.trainingMenu?.topics[tech.topic], `${tech.id}: ${tech.topic}`).toMatch(/\S/);
+        expect(tech.situation.trainingMenu?.topics[tech.topic]?.payoff, `${tech.id}: ${tech.topic}`).toMatch(/\S/);
   });
 });

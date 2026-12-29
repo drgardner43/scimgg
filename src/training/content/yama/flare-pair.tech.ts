@@ -26,9 +26,17 @@ const SPAWN = 61;
 /** The learner has the six ticks before the pair in the fight. */
 const THROUGH_TICK = SPAWN - 6;
 const OPENER = 'range';
+const [firstFlare, otherFlare, backOnYama] = phase3.flareClicks(0);
 const example: OffsetInput[] = [
-  decision('Flares: Mark of Darkness.', beforeOffset(1, phase3.markOfDarkness)),
-  ...phase3.flareClicks(0),
+  decision(
+    'Flares: Mark of Darkness.',
+    beforeOffset(1, phase3.markOfDarkness),
+    'Mark of Darkness for one-shot flares.',
+  ),
+  firstFlare,
+  // Clicked on the tick the cast at the first flare leaves.
+  { ...otherFlare, say: 'As you cast, click the other flare.' },
+  backOnYama,
 ];
 
 export default tech({
@@ -37,7 +45,7 @@ export default tech({
   goalVersion: 4,
   purpose: 'drill',
   topic: 'Void flares',
-  about: 'Kill both void flares with one cast each, using Mark of Darkness.',
+  about: 'Kill both void flares with one cast each.',
   evidence: [
     'docs/encounters/yama-facts-spec.md#1-shared-sigil-baseline',
     'src/npcs/yama/voidFlare.ts',
@@ -67,8 +75,6 @@ export default tech({
       id: 'pair',
       start: phase3.flaresAppear(),
       example,
-      summary:
-        'Cast Mark of Darkness as the void flares appear. Attack one as soon as you can click it, the other as your cast leaves, then Yama again. One cast each.',
       goal: phase3.flarePairGoal(),
     },
   ],

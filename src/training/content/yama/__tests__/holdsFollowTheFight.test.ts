@@ -127,7 +127,7 @@ describe('the step out before he attacks, held while it still works', () => {
       [10, 17, 24].map((tick) => ({
         tick,
         prompt: 'Before he swings: step out of melee range.',
-        tip: 'Next to him, Yama swings every 7 ticks: step out 2 ticks before.',
+        tip: 'His attack is 1. Click out on 6, Yama on 7.',
         marker: OUTSIDE,
       })),
     );

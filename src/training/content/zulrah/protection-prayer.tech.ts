@@ -24,11 +24,12 @@ const PRAYER_TICKS = Math.max(
 );
 
 /**
- * What Watch's figure says for each prayer: the prompt, then the snakeling advice, where the learner
- * meets the snakelings. Guided's hold keeps the short prompt.
+ * What Watch's figure says for each prayer: the prompt, then what the example alone would not explain.
+ * For green the snakeling advice, where the learner meets them; for blue, which mixes in Ranged
+ * attacks, that the prayer stays. Guided's hold keeps the short prompt.
  */
 const SAY_GREEN = 'Green: Protect from Missiles. Let your ring handle the little snakes.';
-const SAY_BLUE = 'Blue: Protect from Magic. Let your ring handle the little snakes.';
+const SAY_BLUE = 'Blue: Protect from Magic, even when it uses Ranged.';
 
 const situation = (rotation: 3 | 4) =>
   zulrah.situation({ rotation, snakelings: true, prefix: zulrah.openingRoute(), throughTick: THROUGH_TICK });
@@ -49,7 +50,7 @@ export default tech({
   purpose: 'learn',
   buildsOn: 'zulrah-start-and-tail',
   // `about` is the one line of this lesson every learner reads (the chooser's row and preview), so it
-  // carries the snakeling advice: a section summary is not drawn in play.
+  // carries the snakeling advice.
   about: 'Pray by color. A ring of recoil kills little snakes when they hurt you.',
   evidence: [
     'docs/encounters/zulrah-facts-spec.md#fight-structure',

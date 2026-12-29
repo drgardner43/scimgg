@@ -28,7 +28,6 @@ const ATTACK_AGAIN = 10;
 const crossing = zulrah.sections.crossing({
   position: GREEN_WEST,
   surfaces: GREEN_WEST_SURFACES,
-  summary: 'After red and blue, look where green Zulrah comes up.',
   name: 'Crossing',
   attackAgain: ATTACK_AGAIN,
   after: BLUE,
