@@ -1,7 +1,7 @@
 import { controls } from '../../controls';
 import { exampleTake } from '../../driver';
 import type { Tech } from '../../model';
-import { beforeOffset, variationName, variationsOf } from '../../tech';
+import { beforeOffset, variationName, variationsOf, walkTo } from '../../tech';
 import { ATTACK } from './binding';
 
 export function boakControls(lesson: Tech) {
@@ -11,8 +11,8 @@ export function boakControls(lesson: Tech) {
       const { walk, boak } = exampleTake(world);
       const variation = variationName(world)!;
       const throwTick = 2 + walk.at(-1)!.beforeOffset;
-      // Walk onto the same melee tile on the throw so this control misses only the swing.
-      const approach = walk.find(({ beforeOffset }) => beforeOffset === 5)!;
+      // Reach the same melee tile without attacking so only the swing check fails.
+      const approach = walkTo(world.situation.baseline.start[0] === 36 ? [34, 25] : [30, 27]);
       const secondClick = boak.find(({ input }) => input.kind === 'action')!.beforeOffset;
       const firstStep = boak.find(({ input }) => input.kind === 'walk')!.beforeOffset;
       const earlyClick =
@@ -39,7 +39,7 @@ export function boakControls(lesson: Tech) {
         {
           name: `misses the swing on the purple throw at tick ${throwTick}`,
           variation,
-          take: { walk: [...walk.slice(0, -1), beforeOffset(walk.at(-1)!.beforeOffset, approach.input)], boak },
+          take: { walk: [...walk.slice(0, -1), beforeOffset(walk.at(-1)!.beforeOffset, approach)], boak },
           failsOn: { sectionId: 'boak', evidence: 'Scythe swing 1', kind: 'outcome' as const, tick: throwTick + 1 },
         },
         {

@@ -48,7 +48,6 @@ const routes = {
   west: {
     pack: westRoute.pack,
     start: [28, 29],
-    inside: [30, 27],
     step: [29, 28],
     direction: 'northwest',
     tiles: {
@@ -68,7 +67,6 @@ const routes = {
   east: {
     pack: eastRoute.pack,
     start: [36, 23],
-    inside: [34, 25],
     step: [35, 24],
     direction: 'southeast',
     tiles: {
@@ -111,17 +109,22 @@ function routeNotes(side: keyof typeof routes, count: number) {
 // Practice starts with two full cycles, then picks one of three turns for the first purple.
 const openings = [2, 3, 4];
 
-function walkIn({ start, inside, step, direction }: (typeof routes)[keyof typeof routes], turns: number) {
+function walkIn({ start, step, direction }: (typeof routes)[keyof typeof routes], turns: number) {
   const beats: OffsetInput[] = [];
   for (let turn = 0; turn < turns; turn++) {
     const offset = turn * PHASE_TWO_INTERVAL + 1;
-    beats.push(
-      turn === 0
-        ? decision(firstAttack, beforeOffset(offset, ATTACK), `Swing, then step ${direction}.`)
-        : decision('Step in on her throw.', beforeOffset(offset, walkTo(inside)), null),
-      decision(`Step ${direction}.`, beforeOffset(offset + 1, walkTo(step)), null),
-      decision('Keep going to the starting tile.', beforeOffset(offset + 2, walkTo(start)), null),
-    );
+    // The five-tick Scythe falls one tick further behind each four-tick throw.
+    // Leave early on the last cabbage so the Scythe is ready for purple.
+    const leaveEarly = turn === turns - 1;
+    const cue = leaveEarly ? 'Step back while your Scythe is on cooldown.' : `Swing, then move ${direction}.`;
+    beats.push(decision(firstAttack, beforeOffset(offset, ATTACK), cue));
+    const stepBack = turn === 0 || leaveEarly;
+    if (stepBack) {
+      // Running straight back would put us on the cabbage's target when it lands.
+      beats.push(decision(`Step ${direction}.`, beforeOffset(offset + 1, walkTo(step)), null));
+    }
+    const returnOffset = stepBack ? offset + 2 : offset + turn + 1;
+    beats.push(decision('Return to the starting tile.', beforeOffset(returnOffset, walkTo(start)), null));
   }
   beats.push(decision(firstAttack, beforeOffset(turns * PHASE_TWO_INTERVAL + 1, ATTACK), null));
   return beats;
@@ -382,7 +385,7 @@ export function boak(side: keyof typeof routes, count = 1): Omit<Tech, 'goalVers
         id: 'walk',
         name: 'P2 walk',
         start: opening,
-        summary: `Step in on her throw, then move ${direction} twice. Repeat until she throws purple. Solo lightning can still hit you.`,
+        summary: `Click Verzik on each throw. Move ${direction} after your swing or step back on cooldown. Aim to swing on purple. Solo lightning can still hit you.`,
         example: plans[0].example.walk,
         until: {
           signal: purpleThrow,

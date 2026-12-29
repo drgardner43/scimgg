@@ -117,7 +117,13 @@ describe('P2 Boak on the Verzik room floor', () => {
               throwTick = sample.tick;
               throws.push(throwTick);
               expect(cabbages).toHaveLength((throwTick - 3) / 4);
-              const expectedWalk = cabbages.flatMap(() => [inside, step, home, home]);
+              const approaches = take.walk.filter(({ input }) => input.kind === 'action');
+              expect(approaches.map(({ beforeOffset }) => beforeOffset + 2)).toEqual([...cabbages, throwTick]);
+              for (const { input } of approaches) expect(input).toEqual(ATTACK);
+              const expectedWalk = cabbages.flatMap((_, index) => {
+                if (index === 0 || index === cabbages.length - 1) return [inside, step, home, home];
+                return index === 1 ? [inside, inside, home, home] : [inside, inside, inside, home];
+              });
               expect(walking, lesson.id).toEqual([...expectedWalk, inside]);
             }
             if (!east && throwTick) {
@@ -177,7 +183,8 @@ describe('P2 Boak on the Verzik room floor', () => {
             }
           }
           expect(engine.getState().playerPosition, lesson.id).toEqual(finish);
-          expect(swings).toEqual([3, throwTick, throwTick + 5, throwTick + 10]);
+          const openingSwings = [3, 8, 13].slice(0, (throwTick - 3) / 4 - 1);
+          expect(swings).toEqual([...openingSwings, throwTick, throwTick + 5, throwTick + 10]);
           expect(pops, lesson.id).toHaveLength(expected);
         }
         expect(throws, lesson.id).toEqual([11, 15, 19]);

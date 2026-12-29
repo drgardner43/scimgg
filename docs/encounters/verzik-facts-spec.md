@@ -352,9 +352,13 @@ throw, with the raid scale set to the selected count. The solo player draws ever
 These are practice setups. They use the same pursuit, fuse and blast rules as the fight.
 
 The lesson starts with a live Phase 2 walk using the start tiles in the supplied Boak packs
-(region 12611). West steps southeast from (28,29) to (30,27) on the throw, then northwest
-through (29,28) back to (28,29). East steps northwest from (36,23) to (34,25), then southeast
-through (35,24) back to (36,23). The two outward steps clear the cabbage's target tile.
+(region 12611). The example clicks Verzik on every throw. West paths southeast from (28,29)
+to (30,27) and East paths northwest from (36,23) to (34,25). On the first and last cabbage
+the player steps back via (29,28) or (35,24) before returning to the start. This keeps the
+player off the target tile while the cabbage lands. On the last cabbage the Scythe is still
+on cooldown. The attack click paths into melee range and the player moves away before swinging.
+With three or four cabbages the example also swings on tick 8, and with four it swings again
+on tick 13. After these later swings a single run back reaches the start before the next throw.
 In Guided and Drill, each attempt draws one of three openings. The practice seed
 `openingPurpleTurn` picks the third, fourth or fifth turn after two, three or four cabbages.
 The first two cycles take 4.8 seconds. A bounce still takes priority. The lesson changes
