@@ -526,6 +526,125 @@ function rlTiles(aarrggbb: string, tiles: readonly (readonly [x: number, y: numb
   return tiles.map(([x, y]) => rl(x, y, aarrggbb));
 }
 
+// User-supplied Verzik Boak RuneLite exports (region 12611). The numbered routes and
+// rainbow markers use the colors in the exports. Jukkii's guide shows the standard turns.
+// https://www.youtube.com/watch?v=JuaAT1E3QrY
+const BOAK_REFERENCES = [
+  ...rlTiles('#47E1E4E3', [
+    [46, 26],
+    [26, 29],
+    [38, 29],
+  ]),
+  rl(32, 20, '#FF838383'),
+];
+const BOAK_MELEE = rlTiles('#FF838383', [
+  [30, 25],
+  [30, 27],
+  [34, 27],
+  [34, 25],
+]);
+const BOAK_WEST = [
+  rl(28, 29, '#FF838383'),
+  rl(31, 29, '#FF838383', '1'),
+  rl(29, 26, '#FF838383', '2'),
+  rl(28, 27, '#FF838383', '3'),
+  rl(30, 29, '#FF838383', '4'),
+  rl(29, 30, '#FF838383', '5'),
+];
+const BOAK_EAST = [
+  rl(36, 23, '#FF838383'),
+  rl(35, 26, '#FF838383', '1'),
+  rl(36, 25, '#FF838383', '2'),
+  rl(34, 23, '#FF838383', '3'),
+  rl(32, 22, '#FF838383', '4'),
+];
+const BOAK_RAINBOW = [
+  rl(32, 18, '#FF0043FF'),
+  ...rlTiles('#FFFF0000', [
+    [36, 26],
+    [31, 30],
+  ]),
+  ...rlTiles('#FFFF9A00', [
+    [36, 24],
+    [28, 27],
+  ]),
+  ...rlTiles('#FFFFE700', [
+    [34, 23],
+    [32, 30],
+  ]),
+  ...rlTiles('#FF43FF00', [
+    [35, 22],
+    [29, 30],
+  ]),
+  rl(32, 22, '#FF00FFDD'),
+];
+const BOAK_STANDARD = [...BOAK_WEST, ...BOAK_EAST];
+const VERZIK_BOAK_PRESETS: TilePackPreset[] = [
+  {
+    id: 'verzik_boak_p2_p3',
+    name: 'P2 + P3 Boak',
+    description: 'Both numbered P2 routes and the P3 rainbow tiles',
+    encounterKind: 'verzik',
+    markers: [
+      ...BOAK_REFERENCES,
+      ...BOAK_MELEE,
+      // On shared tiles, keep the P3 color and the P2 step number.
+      ...BOAK_RAINBOW.map((marker) => {
+        const step = BOAK_STANDARD.find(({ x, y }) => x === marker.x && y === marker.y);
+        return step?.label ? { ...marker, label: step.label } : marker;
+      }),
+      ...BOAK_STANDARD.filter(({ x, y }) => !BOAK_RAINBOW.some((tile) => tile.x === x && tile.y === y)),
+    ],
+  },
+  {
+    id: 'verzik_boak_p2',
+    name: 'P2 Boak',
+    description: 'Standard east and west routes with their starting tiles',
+    encounterKind: 'verzik',
+    link: 'https://www.youtube.com/watch?v=JuaAT1E3QrY',
+    markers: [...BOAK_REFERENCES, ...BOAK_MELEE, ...BOAK_STANDARD],
+  },
+  {
+    id: 'verzik_boak_p2_east',
+    name: 'P2 East Boak',
+    description: 'The standard southeast route, numbered 1 to 4',
+    encounterKind: 'verzik',
+    link: 'https://www.youtube.com/watch?v=JuaAT1E3QrY&t=144s',
+    markers: [...BOAK_REFERENCES, ...BOAK_MELEE, ...BOAK_EAST],
+  },
+  {
+    id: 'verzik_boak_p2_west',
+    name: 'P2 West Boak',
+    description: 'The northwest route, numbered 1 to 5',
+    encounterKind: 'verzik',
+    link: 'https://www.youtube.com/watch?v=JuaAT1E3QrY&t=80s',
+    markers: [...BOAK_REFERENCES, ...BOAK_MELEE, ...BOAK_WEST],
+  },
+  {
+    id: 'verzik_boak_p2_ne',
+    name: 'P2 Northeast Boak',
+    description: 'The northeast variant with five numbered tiles',
+    encounterKind: 'verzik',
+    markers: [
+      ...BOAK_REFERENCES,
+      ...BOAK_MELEE,
+      rl(36, 29, '#FF838383'),
+      rl(36, 25, '#FF838383', '1'),
+      rl(35, 23, '#FF838383', '2'),
+      rl(31, 23, '#FF838383', '3'),
+      rl(35, 26, '#FF838383', '4'),
+      rl(36, 28, '#FF838383', '5'),
+    ],
+  },
+  {
+    id: 'verzik_boak_p3',
+    name: 'P3 Boak',
+    description: 'Color-coded rainbow tiles for Phase 3',
+    encounterKind: 'verzik',
+    markers: [...BOAK_REFERENCES, ...BOAK_RAINBOW],
+  },
+];
+
 // User-supplied ToB Xarpus export (region 12612, his origin square), with the exact alpha byte of its #83686868.
 const XARPUS_TILES: TilePackPreset = {
   id: 'xarpus_tiles',
@@ -1537,7 +1656,7 @@ registerPresets(COLOSSEUM_PRESETS);
 registerPresets(OLM_PRESETS);
 registerPresets([WHISPERER_RUNELITE_AWAKENED, WHISPERER_RUNELITE_SHADOW_REALM]);
 registerPresets([BANDOS_ALTAR_DOOR_MIDDLE_ROW, BANDOS_ALTAR_DOOR]);
-registerPresets([VERZIK_TILES]);
+registerPresets([...VERZIK_BOAK_PRESETS, VERZIK_TILES]);
 registerPresets([DOOM_DEEP_DELVE, DOOM_DOUBLE_PARK]);
 registerPresets([XARPUS_TILES]);
 

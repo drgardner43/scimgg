@@ -97,6 +97,7 @@ import {
   greenBallDamage,
   meleeHits,
   moveTornado,
+  PHASE_TWO_INTERVAL,
   PHASE_TWO_OPENING_DELAY,
   SPECIALS,
   TANK_PATIENCE,
@@ -434,6 +435,9 @@ export class VerzikEncounter implements Encounter {
   private readonly nylocasTargets = new Map<ActorId, ActorId>();
   /** A practice take can pin a recorded team layout for the first solo throw. */
   private openingWave: { tiles: readonly Coordinate[]; index: number } | undefined;
+  /** A lesson can choose the first eligible purple turn independently of the player's combat rolls. */
+  private openingPurpleTurn: number | undefined;
+  private openingWaveUsed = false;
   /** The last practice jump's tick; the renderer drops the replaced fight's earlier cues. */
   private cueCutBeforeTick: number | null = null;
   private outcome: EncounterOutcome = ACTIVE_ENCOUNTER_OUTCOME;
@@ -520,7 +524,11 @@ export class VerzikEncounter implements Encounter {
   }
 
   reset(seeds?: Record<string, unknown>): void {
-    const { openingNylocas: count, openingLayout: index } = seeds ?? {};
+    const { openingNylocas: count, openingLayout: index, openingPurpleTurn } = seeds ?? {};
+    this.openingPurpleTurn =
+      typeof openingPurpleTurn === 'number' && Number.isSafeInteger(openingPurpleTurn) && openingPurpleTurn > 0
+        ? openingPurpleTurn
+        : undefined;
     const wave =
       typeof count === 'number' && typeof index === 'number' && Number.isInteger(index)
         ? VERZIK_NYLO_WAVES.get(count)?.[index]
@@ -535,6 +543,7 @@ export class VerzikEncounter implements Encounter {
     this.enraged = this.start === 'enrage';
     this.players.clearHazards();
     this.phaseTwo.reset(this.raidScale);
+    this.openingWaveUsed = false;
     this.phaseTwoEndedAt = null;
     this.tank = null;
     this.tankMissedTicks = 0;
@@ -562,8 +571,10 @@ export class VerzikEncounter implements Encounter {
   }
 
   getSeeds(): Record<string, unknown> {
-    if (!this.openingWave) return {};
-    return { openingNylocas: this.openingWave.tiles.length, openingLayout: this.openingWave.index };
+    return {
+      ...(this.openingWave && { openingNylocas: this.openingWave.tiles.length, openingLayout: this.openingWave.index }),
+      ...(this.openingPurpleTurn !== undefined && { openingPurpleTurn: this.openingPurpleTurn }),
+    };
   }
 
   getDefaultMechanicsConfig() {
@@ -952,7 +963,13 @@ export class VerzikEncounter implements Encounter {
   processNpcTick(npc: NpcActor, ctx: EncounterContext, mechanics: Partial<MechanicsConfig>): EncounterTickResult {
     if (npc.id === VERZIK_ACTOR_ID) {
       if (this.phaseTwoEndedAt !== null) return NO_DAMAGE;
+      const practiceTurn =
+        this.start === 'phase-two-combat' && this.partnerSlots.length === 0 && !this.openingWaveUsed
+          ? this.openingPurpleTurn
+          : undefined;
       this.phaseTwo.processNpcTick(npc, ctx, {
+        practicePurpleTick:
+          practiceTurn === undefined ? undefined : PHASE_TWO_OPENING_DELAY + (practiceTurn - 1) * PHASE_TWO_INTERVAL,
         castsPurple: mechanics[VERZIK_PURPLE_NYLOCAS_KEY] !== false,
         summonCombatNylo: () => this.summonNylocas(ctx),
       });
@@ -1642,9 +1659,8 @@ export class VerzikEncounter implements Encounter {
     const roll = ctx.rollCombat ?? (() => 0);
     const living = livingPlayers(ctx).length;
     const practice =
-      living === 1 && this.start === 'phase-two-combat' && ctx.tick === PHASE_TWO_OPENING_DELAY
-        ? this.openingWave
-        : undefined;
+      living === 1 && this.start === 'phase-two-combat' && !this.openingWaveUsed ? this.openingWave : undefined;
+    this.openingWaveUsed = true;
     const count = living === 1 ? 1 : 1 + Math.floor(roll() * living);
     const tiles = practice?.tiles ?? this.nylocasTiles(count, ctx, roll);
     for (const [index, position] of tiles.entries()) {

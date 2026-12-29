@@ -153,6 +153,7 @@ import type { RenderStatus } from './render/core/renderer';
 import type { StepMarksInput } from './render/ghost/stepMarksInput';
 import { getLobbyEffectDefaults } from './render/scene/lobbyEffectConfig';
 import { capturePanelLayout } from './replay/capturePanelLayout';
+import { saveLessonReplay } from './replay/lessonReplay';
 import { projectReplayOverlays, projectReplayPresentation } from './replay/replayCapture';
 import { normalizeReplayPluginSettings } from './replay/replayPluginSettings';
 import { preloadUiAssets } from './services/AssetPreloader';
@@ -3769,6 +3770,11 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                     <TrainingStrip
                       view={training.view}
                       controls={training.controls}
+                      onSaveReplay={
+                        training.view.attemptEnd && replay.displayHistory.length > 1
+                          ? () => saveLessonReplay(training.view!.title, replay.displayHistory, training.placeMarkers)
+                          : undefined
+                      }
                       destinations={trainingDestinations(runningEncounterKind, handleReturnToLobby)}
                       onLessons={handleOpenTutorialPicker}
                       offersFor={training.offersFor}

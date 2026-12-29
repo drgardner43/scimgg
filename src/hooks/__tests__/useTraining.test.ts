@@ -7,6 +7,7 @@ import { AudioEngine, EventAudioPlayer, FrameSoundTracker } from '../../audio';
 import { prayerFlickTimeline } from '../../components/prayerFlickTimeline';
 import type { SimulationEngine } from '../../core/SimulationEngine';
 import { TickProgressStore } from '../../core/tickProgressStore';
+import { getPresetById } from '../../data/tilePackPresets';
 import gazeCover from '../../training/__tests__/fixtures/duke/gaze-cover.tech';
 import lineDodge from '../../training/__tests__/fixtures/lobby/line-dodge.tech';
 import prayerSwitch from '../../training/__tests__/fixtures/yama/prayer-switch.tech';
@@ -626,6 +627,17 @@ describe('useTraining over the live wiring', () => {
     ]);
     act(() => result.current.training.controls!.setHelp('markedTiles', false));
     expect(result.current.training.placeMarkers).toEqual([]);
+  });
+
+  it('draws the exact side preset for each P2 Boak lesson', () => {
+    for (const side of ['east', 'west']) {
+      const pack = getPresetById(`verzik_boak_p2_${side}`)!;
+      const lessons = TECHS.filter(({ id }) => id.startsWith(`verzik-p2-boak-${side}`));
+      expect(lessons).toHaveLength(5);
+      for (const lesson of lessons) {
+        expect(lessonPlaceMarkers(lesson), lesson.id).toEqual(pack.markers);
+      }
+    }
   });
 
   it("draws each place with the Tech's label for it", () => {

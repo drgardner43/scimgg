@@ -41,7 +41,8 @@ the evidence behind each fight, known limitations, and mechanics that still need
   inventory anti-drag, and more.
 
 Settings and loadouts are saved in your browser's local storage. Replay recording and playback
-are local; this release does not include cloud sync or replay sharing.
+are local. For lessons that pause for results, **Save replay** downloads a standalone HTML
+file that shows the route tick by tick. Players can share that file directly.
 
 ## Getting started
 

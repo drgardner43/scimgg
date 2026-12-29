@@ -184,6 +184,24 @@ describe('Awakened Whisperer tile pack', () => {
 });
 
 describe('Verzik tile-marker preset', () => {
+  it('keeps P2 numbers on shared rainbow tiles and the northeast route separate', () => {
+    const combined = getPresetById('verzik_boak_p2_p3')!;
+    const east = getPresetById('verzik_boak_p2_east')!;
+    const west = getPresetById('verzik_boak_p2_west')!;
+    const northeast = getPresetById('verzik_boak_p2_ne')!;
+    const rainbow = getPresetById('verzik_boak_p3')!;
+    for (const marker of [...east.markers, ...west.markers]) {
+      if (!marker.label) continue;
+      const shared = rainbow.markers.find(({ x, y }) => x === marker.x && y === marker.y);
+      expect(combined.markers).toContainEqual({ ...marker, color: shared?.color ?? marker.color });
+    }
+    expect(rainbow.markers).toContainEqual({ x: 32, y: 18, color: '#0043FF', opacity: 1 });
+    expect(northeast.markers).toContainEqual({ x: 31, y: 23, color: '#838383', opacity: 1, label: '3' });
+    expect(east.markers).toContainEqual({ x: 34, y: 23, color: '#838383', opacity: 1, label: '3' });
+    expect(west.markers).toContainEqual({ x: 31, y: 29, color: '#838383', opacity: 1, label: '1' });
+    expect(west.markers).toContainEqual({ x: 28, y: 27, color: '#838383', opacity: 1, label: '3' });
+  });
+
   it('preserves the original region and alpha byte when exporting the supplied pack', () => {
     const preset = getPresetsForEncounter('verzik').find(({ id }) => id === 'verzik_tiles');
     expect(preset).toBeDefined();

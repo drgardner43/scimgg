@@ -28,9 +28,11 @@ it(
       expect(start.matches(opening)).toBe(true);
       const hits: number[] = [];
       const swings: number[] = [];
+      const exits: number[][] = [];
       for (let offset = 1; offset <= goal.within; offset++) {
-        for (const beat of example) {
-          if (beat.beforeOffset === offset && beat.input.kind !== 'spawned') driver.apply(beat.input);
+        const inputs = example.filter((beat) => beat.beforeOffset === offset);
+        for (const beat of inputs) {
+          if (beat.input.kind !== 'spawned') driver.apply(beat.input);
         }
         const tick = driver.advance()!;
         const boss = tick.state.npcs.find(({ id }) => id === VERZIK_PHASE_THREE_ID)!;
@@ -43,6 +45,12 @@ it(
             expect(event.weaponId).toBe(tick.tick === 37 ? 13652 : 22325);
             expect(event.usingSpecialAttack).not.toBe(true);
             swings.push(tick.tick);
+            if (tick.tick >= 46) {
+              expect(inputs.map(({ input }) => input)).toEqual([
+                { kind: 'action', action: { type: 'attackTarget', targetId: VERZIK_PHASE_THREE_ID } },
+              ]);
+              exits.push([...tick.state.playerPosition]);
+            }
           }
           if (isCoreEvent(event, 'hit_applied') && event.targetId === PLAYER_ACTOR_ID) {
             expect(event.prayedCorrectly).toBe(true);
@@ -52,6 +60,12 @@ it(
         }
       }
       expect(swings).toEqual([6, 12, 17, 22, 27, 32, 37, 41, 46, 51, 56, 61]);
+      expect(exits).toEqual([
+        [32, 20],
+        [28, 25],
+        [32, 28],
+        [36, 23],
+      ]);
       expect(hits).toEqual([50, 55, 60, 65]);
     }
   },

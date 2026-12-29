@@ -1,10 +1,11 @@
 import { isEncounterVisualEvent } from '../../../core/events/encounterVisual';
 import { isCoreEvent } from '../../../core/events/types';
 import { PLAYER_ACTOR_ID } from '../../../core/players/playerIds';
+import { RAID_SCALE_KEY } from '../../../encounters/raidScale';
 import { VERZIK_PHASE_THREE_ID, VERZIK_PLAYER_START } from '../../../encounters/verzik/constants';
 import { BASIC_INTERVAL, canMeleeTank, ENRAGE_INTERVAL } from '../../../encounters/verzik/hazards';
 import { phaseThreeOpeningDelay } from '../../../encounters/verzik/phaseThree';
-import { VERZIK_START_KEY } from '../../../encounters/verzik/VerzikEncounter';
+import { VERZIK_P3_SPECIALS_KEY, VERZIK_START_KEY } from '../../../encounters/verzik/VerzikEncounter';
 import { footprintDistance } from '../../../npcs/verzik/actors';
 import type {
   Guidance,
@@ -41,10 +42,10 @@ export const click = (offset: number, prompt = 'Attack Verzik.', say?: string) =
 const firstAttack = 'Click Verzik to start the cycle.';
 const returnAttack = 'Click Verzik to step back out.';
 export const stepUnder = 'Step under Verzik.';
-const holdAttack = 'Click Verzik to hold her still.';
+const holdAttack = 'Attack Verzik from underneath.';
 export function holdTip(swings: readonly number[]): Tip {
   return {
-    text: 'Click as she attacks. Staying under lets Verzik walk away.',
+    text: 'Click Verzik. Your attack paths you out and keeps her still.',
     decisions: [holdAttack],
     checks: ['Verzik moved'],
     follow: (sample) => (swings.includes(sample.tick + 1) ? [attack] : []),
@@ -52,9 +53,36 @@ export function holdTip(swings: readonly number[]): Tip {
 }
 
 export function holdClick(offset: number) {
-  return click(offset, holdAttack, 'Step under, then click her.');
+  return click(offset, holdAttack, 'Attack to step out.');
 }
 const stepAway = 'Step out of melee range.';
+
+export const tankShots = 20;
+const approachAttack = 'Click Verzik to step back in.';
+// Turn west at the south wall, then lead Verzik north along the west side.
+const awayTiles: readonly Tile[] = [
+  [32, 21],
+  [32, 20],
+  [32, 19],
+  [32, 18],
+  [32, 17],
+  [32, 16],
+  [32, 15],
+  [30, 15],
+  [28, 16],
+  [27, 17],
+  [26, 18],
+  [25, 19],
+  [25, 20],
+  [24, 21],
+  [23, 22],
+  [22, 23],
+  [21, 24],
+  [20, 25],
+  [19, 26],
+];
+const stepTile = (under: boolean, index: number): Tile => (under ? [32, 23] : awayTiles[index]);
+const stepOffsets = Array.from({ length: tankShots - 1 }, (_, index) => (index + 1) * BASIC_INTERVAL);
 
 function tankTips(under: boolean, opening: number): Tip[] {
   const step = under ? stepUnder : stepAway;
@@ -70,25 +98,39 @@ function tankTips(under: boolean, opening: number): Tip[] {
         ? 'Verzik attacks every 7 ticks. Step under on 6, click her on 7.'
         : 'Verzik attacks every 7 ticks. Step out on 6, click her on 7.',
       decisions: [step],
-      checks: ['Tank step 7', 'Tank step 14', meleeRisk.name],
+      checks: [...stepOffsets.map((offset) => `Tank step ${offset}`), meleeRisk.name],
       follow: (sample) => {
-        const verzik = boss(sample);
-        if (!verzik || ![opening + 5, opening + 12].includes(sample.tick)) return [];
-        const [x, y] = sample.state.playerPosition;
-        return [walkTo([x, under ? verzik.position[1] : y - 1])];
+        const index = stepOffsets.indexOf(sample.tick + 2 - opening);
+        return index < 0 ? [] : [walkTo(stepTile(under, index))];
       },
     },
     {
       text: 'She picks her attack before you move. Click back on her attack tick.',
-      decisions: [returnAttack],
+      decisions: [under ? returnAttack : approachAttack],
       checks: [],
-      follow: (sample) => ([opening + 6, opening + 13].includes(sample.tick) ? [attack] : []),
+      follow: (sample) => (stepOffsets.includes(sample.tick - (opening - 1)) ? [attack] : []),
     },
   ];
 }
 
 // The first two tiles lead the tornado east. Each turn after that leaves Verzik
 // a step to close on the windup. The longer clicks leave time to change prayer.
+const finalLap: readonly [number, Tile][] = [
+  [61, [35, 32]],
+  [63, [33, 33]],
+  [64, [31, 32]],
+  [66, [27, 33]],
+  [68, [26, 31]],
+  [69, [26, 29]],
+  [71, [26, 25]],
+  [73, [26, 24]],
+  [76, [30, 24]],
+  [78, [34, 24]],
+  [81, [37, 27]],
+  [83, [37, 29]],
+  [84, [36, 31]],
+];
+
 const circuit: readonly [number, Tile][] = [
   [4, [38, 25]],
   [6, [38, 29]],
@@ -101,7 +143,53 @@ const circuit: readonly [number, Tile][] = [
   [16, [28, 29]],
   [18, [28, 27]],
   [19, [28, 25]],
+  [21, [28, 21]],
+  [23, [29, 19]],
+  [24, [31, 19]],
+  [26, [35, 19]],
+  [28, [37, 20]],
+  [29, [39, 22]],
+  [31, [38, 26]],
+  [33, [38, 28]],
+  [34, [38, 30]],
+  [36, [35, 32]],
+  [38, [33, 32]],
+  [39, [31, 32]],
+  [41, [28, 32]],
+  [43, [26, 30]],
+  [44, [26, 28]],
+  [46, [26, 24]],
+  [48, [27, 22]],
+  [49, [27, 21]],
+  [51, [31, 23]],
+  [53, [35, 23]],
+  [56, [37, 27]],
+  [58, [37, 29]],
+  [59, [36, 31]],
+  ...finalLap,
+  ...finalLap.map(([tick, tile]): [number, Tile] => [tick + 25, tile]).filter(([tick]) => tick <= 103),
 ];
+// The twentieth projectile lands on the next windup.
+const enrageTurns = Array.from({ length: tankShots + 1 }, (_, index) => (index + 1) * ENRAGE_INTERVAL);
+const runs = new Set([6, 16, 21, 26, 31, 36, 41, 46, 51, 53, 56, 66, 71, 76, 78, 81, 91, 96, 101, 103]);
+const circuitPrompts = [
+  'Run north before her first attack.',
+  'Run north around the corner.',
+  'Run west along the north side.',
+  'Run south along the west side.',
+  'Turn east along the south side.',
+  'Run north along the east side.',
+];
+
+function circuitPrompt(tick: number) {
+  if (tick === 4) return circuitPrompts[0];
+  if (tick < 10) return circuitPrompts[1];
+  if (tick < 60) return circuitPrompts[2 + ((Math.floor(tick / 10) - 1) % 4)];
+  const leg = (tick - 61) % 25;
+  if (leg < 10) return circuitPrompts[2];
+  if (leg < 15) return circuitPrompts[3];
+  return leg < 20 ? circuitPrompts[4] : circuitPrompts[5];
+}
 
 export function setup(route: Route, seed: number, approach: Tile = [38, 23]): Situation {
   const enrage = route === 'enrage';
@@ -110,7 +198,14 @@ export function setup(route: Route, seed: number, approach: Tile = [38, 23]): Si
     trainingMenu,
     baseline: {
       ...scytheLoadout,
-      mechanics: { [VERZIK_START_KEY]: enrage ? 'enrage' : 'phase-three', infiniteHealth: true, infinitePrayer: true },
+      mechanics: {
+        [VERZIK_START_KEY]: enrage ? 'enrage' : 'phase-three',
+        [VERZIK_P3_SPECIALS_KEY]: false,
+        // At enrage use the five-player HP scale so the Scythe can swing for twenty shots.
+        ...(enrage && { [RAID_SCALE_KEY]: '5' }),
+        infiniteHealth: true,
+        infinitePrayer: true,
+      },
       start: enrage ? VERZIK_PLAYER_START : [32, 22],
       seeds: {},
       combatSeed: seed,
@@ -121,42 +216,66 @@ export function setup(route: Route, seed: number, approach: Tile = [38, 23]): Si
 }
 
 function example(route: Route, first: Style): OffsetInput[] {
-  const other = first === 'range' ? 'magic' : 'range';
   if (route === 'enrage') {
-    const path = circuit.map(([tick, tile]) => {
-      const prompt =
-        tick === 4
-          ? 'Run north before her first attack.'
-          : tick < 10
-            ? 'Run north around the corner.'
-            : tick < 15
-              ? 'Run west along the north side.'
-              : 'Run south along the west side.';
-      const say = tick === 4 ? 'Move first, then swing.' : null;
-      return decision(prompt, beforeOffset(tick - 3, walkTo(tile)), say);
-    });
-    const attacks = [2, 7, 12, 17].map((offset) =>
-      click(
-        offset,
-        'Click Verzik on her attack.',
-        offset === 2 ? 'Move first, then swing.' : 'Swing, then keep moving.',
+    const path = circuit.map(([tick, tile]) =>
+      decision(
+        circuitPrompt(tick),
+        beforeOffset(tick - 3, walkTo(tile)),
+        tick === 4 ? 'Move first, then swing.' : null,
       ),
     );
-    return [...path, ...attacks, prayer(4, first), prayer(14, other)].sort((a, b) => a.beforeOffset - b.beforeOffset);
+    const attacks = enrageTurns.map((tick) =>
+      click(
+        tick - 3,
+        'Click Verzik on her attack.',
+        tick === 5 ? 'Move first, then swing.' : 'Swing, then keep moving.',
+      ),
+    );
+    const prayers =
+      first === 'range'
+        ? [
+            prayer(4, 'range'),
+            prayer(14, 'magic'),
+            prayer(24, 'range'),
+            prayer(49, 'magic'),
+            prayer(54, 'range'),
+            prayer(69, 'magic'),
+            prayer(99, 'range'),
+          ]
+        : [
+            prayer(4, 'magic'),
+            prayer(14, 'range'),
+            prayer(19, 'magic'),
+            prayer(24, 'range'),
+            prayer(34, 'magic'),
+            prayer(44, 'range'),
+            prayer(49, 'magic'),
+            prayer(99, 'range'),
+          ];
+    return [...path, ...attacks, ...prayers].sort((a, b) => a.beforeOffset - b.beforeOffset);
   }
   const under = route === 'under';
   const prompt = under ? stepUnder : stepAway;
   const say = under ? 'Under on 6, click her on 7.' : 'Out on 6, click her on 7.';
-  return [
-    click(1, firstAttack, 'Swing again on 5. Pray as usual.'),
-    prayer(2, first),
-    decision(prompt, beforeOffset(7, walkTo([32, under ? 23 : 21])), say),
-    click(8, returnAttack, say),
-    ...(first === 'range' ? [prayer(9, other)] : []),
-    decision(prompt, beforeOffset(14, walkTo([32, under ? 23 : 20])), say),
-    click(15, returnAttack, say),
-    ...(first === 'magic' ? [prayer(16, other)] : []),
-  ];
+  const inputs = [click(1, firstAttack, 'Swing again on 5. Pray as usual.'), prayer(2, first)];
+  for (const [index, offset] of stepOffsets.entries()) {
+    inputs.push(
+      decision(prompt, beforeOffset(offset, walkTo(stepTile(under, index))), say),
+      click(offset + 1, under ? returnAttack : approachAttack, say),
+    );
+  }
+  if (first === 'range') {
+    inputs.push(
+      prayer(9, 'magic'),
+      prayer(79, 'range'),
+      prayer(107, 'magic'),
+      prayer(114, 'range'),
+      prayer(135, 'magic'),
+    );
+  } else {
+    inputs.push(prayer(16, 'range'), prayer(30, 'magic'), prayer(58, 'range'), prayer(93, 'magic'));
+  }
+  return inputs.sort((a, b) => a.beforeOffset - b.beforeOffset);
 }
 
 export const meleeRisk: Hazard = {
@@ -289,7 +408,7 @@ export function markedRoute(
     hazards,
     guidance,
     stepUnderTip: {
-      text: 'Step under a tick early to avoid melee. Click her on the attack.',
+      text: 'Step under a tick early. Attack Verzik to step out.',
       decisions: [stepUnder],
       checks: [meleeRisk.name],
       follow: (sample: Sample) => {
@@ -305,26 +424,50 @@ export function tanking(route: Route): Omit<Tech, 'goalVersion'> {
   const enrage = route === 'enrage';
   const under = route === 'under';
   const opening = phaseThreeOpeningDelay(enrage ? 'enrage' : 'phase-three');
-  const interval = enrage ? ENRAGE_INTERVAL : BASIC_INTERVAL;
   const start = enrage ? 3 : opening - 1;
-  const end = enrage ? 20 : 25;
-  // At enrage the first ranged hit can arrive on tick 11, after the second
-  // windup. The next two shots land by the following windup on this circuit.
-  const impactWindows = enrage
-    ? [
-        [6, 11],
-        [12, 15],
-        [16, 20],
-      ]
+  const end = enrage ? enrageTurns.at(-1)! : opening + tankShots * BASIC_INTERVAL - 1;
+  const turns = enrage ? enrageTurns : [opening, ...stepOffsets.map((offset) => opening + offset)];
+  // A ranged hit can arrive a tick after the next windup on the longer runs.
+  const impactDeadline = (tick: number) => tick + ENRAGE_INTERVAL + ([5, 25, 45, 50].includes(tick) ? 1 : 0);
+  const impactWindows = turns.slice(0, tankShots).map((tick, index) => {
+    if (!enrage) return [tick + 1, tick + BASIC_INTERVAL];
+    const from = index === 0 ? tick + 1 : impactDeadline(turns[index - 1]) + 1;
+    return [from, impactDeadline(tick)];
+  });
+  // Each attack click on the seven-tick cycle can only swing once the Scythe is ready.
+  const swings = enrage
+    ? turns
     : [
-        [opening + 1, opening + interval],
-        [opening + interval + 1, opening + interval * 2],
-        [opening + interval * 2 + 1, end],
+        opening,
+        11,
+        16,
+        21,
+        27,
+        32,
+        37,
+        42,
+        48,
+        53,
+        58,
+        63,
+        69,
+        74,
+        79,
+        84,
+        90,
+        95,
+        100,
+        105,
+        111,
+        116,
+        121,
+        126,
+        132,
+        137,
+        142,
       ];
-  const swings = [opening, opening + 5, opening + 10, opening + 15];
   const moves = example(route, 'range').filter(({ input }) => input.kind === 'walk');
-  // Two longer runs have a prayer click on the second tick.
-  const travel = (offset: number) => (enrage && (offset === 3 || offset === 13) ? 2 : 1);
+  const travel = (offset: number) => (enrage && runs.has(start + offset) ? 2 : 1);
   const stepName = (offset: number) => `Tank step ${offset}`;
   const steps = moves.map(
     ({ beforeOffset: due, input }): Hazard => ({
@@ -352,10 +495,10 @@ export function tanking(route: Route): Omit<Tech, 'goalVersion'> {
     topic: 'Phase 3 tanking',
     ...(route === 'under' ? {} : { buildsOn: enrage ? 'verzik-p3-tank-away' : 'verzik-p3-tank-under' }),
     about: enrage
-      ? 'Run north, then west around Verzik. At enrage, attack every five ticks and keep moving between swings to dodge the tornado.'
+      ? 'Circle Verzik at enrage. Swing every five ticks and dodge the tornado for twenty shots. P3 Specials are off.'
       : under
-        ? 'Before enrage, Verzik attacks every seven ticks. Count from her attack. Swing on five, step under on six and click her on seven. Pray as usual.'
-        : 'Before enrage, count seven ticks between attacks. Swing on five, step out of melee range on six and click Verzik on seven.',
+        ? 'Before enrage, Verzik attacks every seven ticks. Count from her attack. Swing on five, step under on six and click her on seven. Practice twenty attacks with P3 Specials off.'
+        : 'Count seven ticks between attacks. Step away on six and click Verzik on seven. Turn northwest before the wall. Practice twenty attacks with P3 Specials off.',
     evidence: [
       'docs/encounters/verzik-facts-spec.md#basic-attacks-and-rotation',
       'docs/encounters/verzik-facts-spec.md#tornadoes',
@@ -371,12 +514,7 @@ export function tanking(route: Route): Omit<Tech, 'goalVersion'> {
       ? [
           {
             text: 'Verzik attacks every 5 ticks. Keep moving between swings to dodge the tornado.',
-            decisions: [
-              'Run north before her first attack.',
-              'Run north around the corner.',
-              'Run west along the north side.',
-              'Run south along the west side.',
-            ],
+            decisions: circuitPrompts,
             checks: [tornado.name],
             follow: (sample) => {
               const next = circuit.find(([tick]) => tick === sample.tick + 1);
@@ -391,7 +529,11 @@ export function tanking(route: Route): Omit<Tech, 'goalVersion'> {
           },
         ]
       : tankTips(under, opening),
-    places: enrage ? circuit.filter(([tick]) => [4, 9, 14, 19].includes(tick)).map(([, tile]) => tile) : undefined,
+    places: enrage
+      ? circuit
+          .filter(([tick]) => [4, 9, 14, 19, 24, 29, 34, 39, 44, 49, 53, 59, 64, 69, 73, 78, 84].includes(tick))
+          .map(([, tile]) => tile)
+      : undefined,
     guidance: {
       applies: tankGuidance,
       groundClickAim: ({ sample, input, offset }) => {
@@ -432,10 +574,10 @@ export function tanking(route: Route): Omit<Tech, 'goalVersion'> {
         start: { name: 'the first tanking step', within: 2, matches: (sample) => sample.tick === start },
         name: enrage ? 'Five-tick cycle' : 'Seven-tick cycle',
         summary: enrage
-          ? 'At enrage, Verzik attacks every five ticks. Run outside melee range before each attack. Click her as she attacks to step in and swing, then run again next tick. Follow the marks north, west and south to stay ahead of the tornado. Keep praying as usual.'
+          ? 'At enrage, Verzik attacks every five ticks. Run outside melee range before each attack. Click her as she attacks to step in and swing, then run again next tick. Circle counterclockwise to stay ahead of the tornado. Keep praying as usual.'
           : under
             ? 'Before enrage, Verzik attacks every seven ticks. Count from her attack. Your Scythe swings again on five. Step under on six so she cannot melee you. Click her on seven to step back out. She picks her attack before you move, so stepping under on seven is too late. Keep praying as usual.'
-            : 'Count seven ticks from her attack. Your Scythe swings again on five. Step one tile out of melee range on six. On seven, click her to step back in. She chooses her attack before you move, so you can safely return on that tick. Keep praying as usual.',
+            : 'Count seven ticks from her attack. Step out of melee range on six, then click her on seven. At the south wall, step west, then northwest. Keep praying as usual.',
         example: example(route, 'range'),
         goal: {
           expect: [

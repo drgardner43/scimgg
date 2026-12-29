@@ -2397,6 +2397,36 @@ describe('Verzik Phase 3', () => {
     expect(engine.getState().npcs).toHaveLength(2);
   });
 
+  it('keeps the practice layout for the first purple turn after ordinary turns and rebuilds it from the run seed', () => {
+    const engine = new SimulationEngine({
+      encounter: new VerzikEncounter(),
+      enableIntro: false,
+      mechanics: { [VERZIK_START_KEY]: 'phase-two-combat', infiniteHealth: true },
+      startPos: [36, 25],
+      combatSeed: 7,
+    });
+    const run = engine.getRunConfig();
+    const seeds = { openingNylocas: 3, openingLayout: 1, openingPurpleTurn: 3 };
+    engine.reset([36, 25], { ...run, encounter: { ...run.encounter, seeds } });
+    expect(engine.getRunConfig().encounter.seeds).toEqual(seeds);
+    const rebuilt = createSimulationEngineFromRunConfig(engine.getRunConfig(), null)!;
+    for (const attempt of [engine, rebuilt]) {
+      advance(attempt, 10, [36, 25]);
+      expect(attempt.getState().npcs).toHaveLength(1);
+      advance(attempt, 11, [36, 25]);
+      expect(attempt.getState().npcs.map((npc) => npc.position)).toEqual(
+        expect.arrayContaining([
+          [21, 27],
+          [40, 27],
+          [31, 32],
+        ]),
+      );
+      advance(attempt, 15);
+      expect(attempt.getState().npcs.filter((npc) => npc.spawnTick === 15)).toHaveLength(0);
+    }
+    expect(engine.getState().npcs).toEqual(rebuilt.getState().npcs);
+  });
+
   it.each(NYLO_NORTH_SPAWN.npcTypeIds)('spawns solo Nylocas %s on the north tile', (npcTypeId) => {
     const engine = setup({
       tile: [32, 29],

@@ -34,7 +34,7 @@ practices is the fight the app plays.
   locking anything ([What training is for](../design/training-guidelines.md#what-training-is-for)).
 - **It is not a tour or a replay.** The spotlight tours of the app live in `src/tutorial/` and are
   a separate system; starting training ends a tour or Tutorial Mode, and the reverse. A training
-  run produces no exportable recording ([What is stored](#what-is-stored-and-when-results-reset)).
+  run produces no take-over recording ([What is stored](#what-is-stored-and-when-results-reset)).
 - **A Tech is code, not data.** Its signals, checks and guidance are TypeScript functions over the
   encounter's own facts, and its demonstration is always its scripted example: a Tech cannot supply
   a player of its own.
@@ -600,7 +600,13 @@ Nothing the framework says while the fight runs changes faster than it can be re
 | Progress: attempts and clean passes per Tech, under its `goalVersion` | `progress.ts`, key `TRAINING_PROGRESS_KEY` | Persisted. Written once per unassisted judged unit in a Drill. An entry saved under another goal version reads as absent, so bumping `goalVersion` starts the lesson from zero. |
 | Help toggles (`HelpToggles`) | `help.ts`, key `TRAINING_HELP_KEY` | Persisted. Changed only by the learner. |
 | Receipts, recent results, the reviewable miss, the last verdict | The session object | Gone when the session ends: on exit, or when another lesson starts. |
-| The fight's recording | Not kept | A training run is recorded under the `training` run purpose (`RunPurpose` in `src/hooks/useReplay.ts`): no exportable replay, and only a bounded display history (`TRAINING_DISPLAY_FRAMES`). |
+| The fight's recording | Not kept | A training run is recorded under the `training` run purpose (`RunPurpose` in `src/hooks/useReplay.ts`): only a bounded display history (`TRAINING_DISPLAY_FRAMES`). |
+
+A lesson that pauses for results offers **Save replay** before retrying or continuing the fight.
+[The download](../../src/replay/lessonReplay.ts) uses the attempt's display frames for a
+standalone HTML tile viewer. It includes positions, steps, attacks, damage and visible lesson
+markers. It opens locally and sends no data to a server. It carries no input stream or run
+bootstrap and cannot be used for takeover.
 
 Progress counts are facts shown to the learner. No streak, best or record is kept. Watch, its
 preview, Guided and Review count nothing and write no progress.
@@ -667,7 +673,7 @@ input, picking, audio, the camera or a recording.
 |---|---|---|---|
 | **Rail** | The lesson's title, mode switch, prompt, rhythm of the current cycle, notes and misses | `TrainingSessionView` through `stripModel.ts` | `components/TrainingStrip.tsx`, `CycleBar.tsx`, `Transport.tsx` |
 | **Results** | One settled receipt: reason, tip, report, practice offers | `ResultReceipt` | `components/Results.tsx` |
-| **Marked tiles** | The Tech's static `places`, labeled by `placeLabels`; cue places in another color | `lessonPlaceMarkers` in `useTraining.ts` | The player's tile-marker renderer |
+| **Marked tiles** | The Tech's static `places`, labeled by `placeLabels`, or its chosen `placePack` with the preset's own colors and labels | `lessonPlaceMarkers` in `useTraining.ts` | The player's tile-marker renderer |
 | **Step markers** | One marked tile with an arrow over it, at a ground-click decision; at a click on a scenery object, the arrow alone over the object | `TrainingSessionView.stepMarks` and `objectMarks` through `src/hooks/trainingStepMarks.ts` | `src/render/ghost/stepMarks.ts`, `stepArrow.ts` |
 | **Pointer** | The demonstration's visible mouse, in Watch and the preview | `pointerCues` in `pointer.ts`, resolved on screen by `src/hooks/trainingPointer.ts` | `components/TrainingPointer.tsx`, `pointerModel.ts` |
 | **Ghost** | The example as a translucent second player beside the learner | `ExampleTrack` through `src/hooks/trainingGhost.ts` | `src/render/ghost/GhostActor.ts` |
@@ -675,7 +681,7 @@ input, picking, audio, the camera or a recording.
 
 - **Marked tiles** stand in for the encounter's tile packs while training runs: from a preview or
   any mode until training ends, `App.tsx` draws the player's own markers and the lesson's places,
-  never the active packs (whose choices are left untouched, so they return when training ends). The
+  using the lesson's own preset when specified. The player's active packs return when training ends. The
   chooser with no example running shows the ordinary markers, and a replay its recorded ones. With
   Marked tiles off, neither the places nor the packs are drawn.
 - **The rail** is placed in a free slot at an edge of the scene, measured from the interface's own

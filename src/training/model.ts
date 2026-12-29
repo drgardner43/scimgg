@@ -8,6 +8,7 @@ import type { CombatSupplies } from '../types/encounterLoadout';
 import type { Inventory } from '../types/inventory';
 import type { PlayerStats } from '../types/playerState';
 import type { MechanicsConfig, PrayerType, SimulationState } from '../types/simulation';
+import type { TilePackPreset } from '../types/tileMarkers';
 import type { ActorFrame } from './performance';
 
 /**
@@ -721,6 +722,8 @@ export interface Tech {
    * the learner's marked-tiles help is on. Never a timed hint such as the next tile to step on.
    */
   readonly places?: readonly Tile[];
+  /** Use an encounter preset's own positions, labels and colors in place of individually authored places. */
+  readonly placePack?: TilePackPreset;
   /**
    * A short name for each of `places`, in the same order and of the same length, drawn as the
    * tile's marker label ("Shoot-Altar", "1 · Start"). Absent: the places are drawn unlabeled.

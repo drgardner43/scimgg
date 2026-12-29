@@ -181,6 +181,13 @@ export function TrainingStripPreview({ fixture, ticks }: { fixture: TrainingStri
       <TrainingStrip
         view={view}
         controls={controls}
+        onSaveReplay={
+          view.attemptEnd
+            ? () => {
+                window.__trainingStripCalls = [...(window.__trainingStripCalls ?? []), 'saveReplay()'];
+              }
+            : undefined
+        }
         destinations={trainingDestinations(window.uiHarness?.getEncounterKind(), () => {
           window.__trainingStripCalls = [...(window.__trainingStripCalls ?? []), 'returnToLobby()'];
         })}

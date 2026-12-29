@@ -1,4 +1,4 @@
 import { tech } from '../../tech';
 import { tanking } from './tanking';
 
-export default tech({ ...tanking('under'), goalVersion: 2 });
+export default tech({ ...tanking('under'), goalVersion: 3 });

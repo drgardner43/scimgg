@@ -217,7 +217,7 @@ export default tech({
       name: 'Webs into Pogtank',
       start: webStart,
       summary:
-        'Swing as webs start, wait one tick and run clockwise. On the second north pass, use a normal Dragon claws attack. Switch back while running east. Swing the Scythe four ticks after the claws hit. Now step under one tick before each attack and click Verzik on the attack to hold her still. Pray as usual.',
+        'Swing as webs start, wait one tick and run clockwise. On the second north pass, use a normal Dragon claws attack. Switch back while running east. Swing the Scythe four ticks after the claws hit. Step under one tick before each attack. Click Verzik as she attacks to step out and keep her still. Pray as usual.',
       example: example(['range', 'magic', 'magic', 'magic']),
       goal: {
         expect: [

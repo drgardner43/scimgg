@@ -209,13 +209,15 @@ export const ENCOUNTER_CATALOG: readonly EncounterCatalogEntry[] = [
   // have the hitpoints of the raid's scale, 18 and 7 for up to three players, not 25 and 10. The recorded
   // settings gained whether she always targets the user (`verzikTargetsUser`), which changes nothing alone.
   // 6: a Phase 2 practice run can record an opening Nylocas wave and layout in its encounter seeds.
-  // Versions 1 to 5 play back only.
+  // 7: a solo Phase 2 practice seed can set the first purple turn. The opening layout
+  // applies to that first cast even after ordinary attacks.
+  // Versions 1 to 6 play back only.
   {
     kind: 'verzik',
     variantKinds: [],
     slug: 'verzik',
     registered: true,
-    replayVersion: 6,
+    replayVersion: 7,
     partnerReplayVersion: 1,
   },
   // 2: the recorded settings gained four switches (Zebak, Ba-Ba, lightning, falling floor), which a version 1

@@ -116,7 +116,10 @@ let sessionSerial = 0;
 
 const NO_VIEW = (): TrainingSessionView | null => null;
 const NO_SUBSCRIPTION = (): (() => void) => () => {};
-export function lessonPlaceMarkers(lesson?: Pick<Tech, 'places' | 'cuePlaces' | 'placeLabels'>): TileMarker[] {
+export function lessonPlaceMarkers(
+  lesson?: Pick<Tech, 'places' | 'cuePlaces' | 'placeLabels' | 'placePack'>,
+): TileMarker[] {
+  if (lesson?.placePack) return lesson.placePack.markers.map((marker) => ({ ...marker }));
   return (lesson?.places ?? []).map(([x, y], index) => {
     const cue = lesson?.cuePlaces?.some(([cx, cy]) => x === cx && y === cy);
     const label = lesson?.placeLabels?.[index];

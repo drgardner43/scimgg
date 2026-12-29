@@ -150,13 +150,17 @@ describe('Lobby exploration', () => {
     expect(button('Verzik Vitur').querySelector('.lobby-explore__caption')).toBe(caption);
     expect(button('Webs')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Theatre of Blood · Phase 3')).toBeInTheDocument();
-    expect(screen.queryByText('Lessons')).toBeNull();
+    expect(button('Lessons')).toBeEnabled();
     expect(props.onConfigure).not.toHaveBeenCalled();
     expect(props.onEnter).not.toHaveBeenCalled();
     resize({ width: 390, height: 844, mobile: true });
     expect(view()?.kinds).toEqual(['verzik']);
     expect(view()?.selectedKind).toBe('verzik');
     expect(button('Webs')).toHaveAttribute('aria-pressed', 'true');
+    click('Lessons');
+    expect(props.onTutorialMode).toHaveBeenCalledExactlyOnceWith('verzik');
+    expect(props.onEnter).not.toHaveBeenCalled();
+    expect(props.onConfigure).not.toHaveBeenCalled();
     click('Configure');
     expect(props.onConfigure).toHaveBeenCalledExactlyOnceWith('verzik', 'Verzik Vitur', expect.any(String), {
       verzikStart: 'webs',

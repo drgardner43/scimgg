@@ -4,8 +4,8 @@ import { isCoreEvent } from '../../../core/events/types';
 import { PLAYER_ACTOR_ID } from '../../../core/players/playerIds';
 import { EQUIPMENT_PRESETS } from '../../../data/playerPresets';
 import { RAID_SCALE_KEY } from '../../../encounters/raidScale';
-import { VERZIK_ACTOR_ID, VERZIK_PHASE_TWO_SPOTS } from '../../../encounters/verzik/constants';
-import { PHASE_TWO_OPENING_DELAY } from '../../../encounters/verzik/hazards';
+import { VERZIK_ACTOR_ID, VERZIK_NYLOCAS, VERZIK_PHASE_TWO_SPOTS } from '../../../encounters/verzik/constants';
+import { PHASE_TWO_INTERVAL, PHASE_TWO_OPENING_DELAY } from '../../../encounters/verzik/hazards';
 import { VERZIK_START_KEY } from '../../../encounters/verzik/VerzikEncounter';
 import { cloneCombatSupplies, createEmptyCombatSupplies } from '../../../types/encounterLoadout';
 import { createDefaultStats } from '../../../types/playerState';
@@ -13,7 +13,7 @@ import type { Goal, Guidance, Opportunity, Outcome, Sample, Situation, TakeInput
 import { beforeTick, protect } from '../../tech';
 
 export const ATTACK: TakeInput = { kind: 'action', action: { type: 'attackTarget', targetId: VERZIK_ACTOR_ID } };
-export const FIRST_SWING = PHASE_TWO_OPENING_DELAY;
+
 const scythe = EQUIPMENT_PRESETS.verzik.max_scythe;
 export const trainingMenu = {
   summary: 'Pop Nylocas in Phase 2 or run webs and tank Verzik in Phase 3.',
@@ -36,7 +36,7 @@ export const scytheLoadout = {
   reliesOnItemStats: true,
 } as const;
 
-export function situation(start: Tile, count: number, layout: number): Situation {
+export function situation(start: Tile, count: number, layout: number, openingPurpleTurn: number): Situation {
   return {
     encounter: 'verzik',
     trainingMenu,
@@ -47,8 +47,7 @@ export function situation(start: Tile, count: number, layout: number): Situation
         infiniteHealth: true,
         infinitePrayer: true,
       },
-      seeds: count === 1 ? {} : { openingNylocas: count, openingLayout: layout },
-      // The first turn brings the purple throw. The larger waves use a fixed team layout.
+      seeds: { openingPurpleTurn, ...(count === 1 ? {} : { openingNylocas: count, openingLayout: layout }) },
       combatSeed: 7,
       start,
       ...scytheLoadout,
@@ -60,8 +59,19 @@ export function situation(start: Tile, count: number, layout: number): Situation
 
 export const opening: Opportunity = {
   name: "Verzik's first throw",
-  within: FIRST_SWING,
-  matches: (sample) => sample.tick === FIRST_SWING - 1,
+  within: PHASE_TWO_OPENING_DELAY,
+  matches: (sample) => sample.tick === PHASE_TWO_OPENING_DELAY - 1,
+};
+
+export function waveTick(sample: Sample) {
+  return sample.state.npcs.find((npc) => VERZIK_NYLOCAS.some(({ npcTypeId }) => npcTypeId === npc.npcTypeId))
+    ?.spawnTick;
+}
+
+export const purpleThrow: Opportunity = {
+  name: 'the purple throw',
+  within: PHASE_TWO_INTERVAL,
+  matches: (sample) => waveTick(sample) === sample.tick,
 };
 
 export function swung(sample: Sample, targetId: string = VERZIK_ACTOR_ID): boolean {
@@ -92,18 +102,19 @@ export function landedOnPlayer(sample: Sample): boolean {
   return sample.events.some((event) => isCoreEvent(event, 'hit_applied') && event.targetId === PLAYER_ACTOR_ID);
 }
 
-export const swingOffsets = [1, 6, 11];
+export const swingOffsets = [0, 5, 10];
 export const swingChecks = swingOffsets.map(
   (due, index): Outcome => ({
     name: `Scythe swing ${index + 1}`,
-    observe: (sample, { offset }) => {
-      if (offset !== due) return null;
-      if (swung(sample)) return { passed: true };
+    observe: (sample, { start, offset }) => {
+      // The throw and the first swing share a tick. The first check runs on the next sample.
+      if (offset !== Math.max(1, due)) return null;
+      if (swung(due === 0 ? start : sample)) return { passed: true };
       return {
         passed: false,
         reason:
           index === 0
-            ? 'Click Verzik on the opening tick with your Scythe.'
+            ? 'Swing your Scythe as Verzik throws the purple projectile.'
             : 'Return in time to swing your Scythe five ticks after the last hit.',
       };
     },
@@ -112,9 +123,9 @@ export const swingChecks = swingOffsets.map(
 
 export function popChecks(pops: readonly number[]): Outcome[] {
   return [...new Set(pops)].map((tick) => ({
-    name: `Nylocas pop on tick ${tick}`,
-    observe: (sample) => {
-      if (sample.tick !== tick) return null;
+    name: `Nylocas pop ${tick} ticks after the throw`,
+    observe: (sample, { offset }) => {
+      if (offset !== tick) return null;
       const expected = pops.filter((t) => t === tick).length;
       return popsOn(sample) === expected
         ? { passed: true }
@@ -134,7 +145,12 @@ export const avoid: Goal['avoid'] = [
       if (bouncing(sample)) {
         return 'Verzik bounced you. Step away before her next attack.';
       }
-      if (!landedOnPlayer(sample) || knockedBack(sample)) return null;
+      if (knockedBack(sample)) return null;
+      // The solo lightning follows four cabbages and cannot be dodged by stepping away.
+      const caught = sample.state.damageHistory.some(
+        (hit) => hit.tick === sample.tick && hit.targetId === PLAYER_ACTOR_ID && hit.source !== 'Verzik lightning',
+      );
+      if (!caught) return null;
       if (popsOn(sample)) return 'The Nylocas caught you. Keep running as soon as it stops.';
       const purple = sample.events.some(
         (event) =>

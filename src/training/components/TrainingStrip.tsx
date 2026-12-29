@@ -47,6 +47,7 @@ export interface TrainingStripProps {
   view: TrainingSessionView;
   controls: TrainingControls;
   onLessons: () => void;
+  onSaveReplay?: () => void;
   authorTools?: boolean;
   offersFor?: (receipt: ResultReceipt) => readonly PracticeOffer[];
   onWatchLesson?: (id: string) => void;
@@ -129,6 +130,7 @@ function Console({
   view,
   controls,
   onLessons,
+  onSaveReplay,
   authorTools,
   offersFor,
   onWatchLesson,
@@ -435,6 +437,7 @@ function Console({
                         {command('Try again', controls.restart, actions.restart, true)}
                         {controls.keepFighting &&
                           command('Keep fighting', controls.keepFighting, end.fight === 'paused')}
+                        {onSaveReplay && end.fight !== 'playing' && command('Save replay', onSaveReplay, true)}
                         {command('Other lessons', onLessons, true)}
                       </>
                     ) : view.awaitsRestart ? (

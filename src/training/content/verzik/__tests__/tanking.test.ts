@@ -47,8 +47,15 @@ it(
             }
           }
         }
-        expect(swings, lesson.id).toEqual(route === enrage ? [5, 10, 15, 20] : [6, 11, 16, 21]);
-        expect(shots, lesson.id).toHaveLength(3);
+        expect(swings, lesson.id).toEqual(
+          route === enrage
+            ? Array.from({ length: 21 }, (_, index) => 5 + 5 * index)
+            : [
+                6, 11, 16, 21, 27, 32, 37, 42, 48, 53, 58, 63, 69, 74, 79, 84, 90, 95, 100, 105, 111, 116, 121, 126,
+                132, 137, 142,
+              ],
+        );
+        expect(shots, lesson.id).toHaveLength(20);
       }
     }
   },

@@ -192,7 +192,8 @@ export function tech(definition: Tech): Tech {
   }
   if (
     definition.pauseAfterAttempt &&
-    definition.sections.some((section) => section.endsWhen || section.until || (section.count ?? 1) > 1)
+    (definition.sections.some((section) => section.endsWhen || (section.count ?? 1) > 1) ||
+      definition.sections.at(-1)?.until)
   ) {
     fail('pauseAfterAttempt', 'expected a single bounded attempt', 'sections');
   }
@@ -238,6 +239,14 @@ export function tech(definition: Tech): Tech {
     );
   }
 
+  if (definition.placePack) {
+    if (definition.placePack.encounterKind !== definition.situation.encounter) {
+      fail('placePack', "expected a pack for the lesson's encounter", 'placePack.encounterKind');
+    }
+    if (definition.places || definition.placeLabels || definition.cuePlaces) {
+      fail('placePack', 'expected the pack to supply all static markers', 'placePack');
+    }
+  }
   for (const [index, place] of (definition.places ?? []).entries()) {
     if (!Number.isInteger(place[0]) || !Number.isInteger(place[1])) {
       fail('places', `expected whole tiles, got [${place.join(',')}]`, `places[${index}]`);

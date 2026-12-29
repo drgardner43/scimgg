@@ -426,7 +426,11 @@ export class PhaseTwoCombat {
   processNpcTick(
     boss: NpcActor,
     ctx: EncounterContext,
-    { castsPurple, summonCombatNylo }: { castsPurple: boolean; summonCombatNylo: () => void },
+    {
+      castsPurple,
+      practicePurpleTick,
+      summonCombatNylo,
+    }: { castsPurple: boolean; practicePurpleTick?: number; summonCombatNylo: () => void },
   ): void {
     if (ctx.tick < boss.combat.nextActionTick) return;
     const players = livingPlayers(ctx);
@@ -456,7 +460,7 @@ export class PhaseTwoCombat {
       this.attacksUntilPurple === 0 &&
       // A corpse left by a direct kill does not hold the next cast back (onAddDefeated).
       !ctx.world.getNpc(PURPLE_ID)?.alive &&
-      roll() < PURPLE_CAST_CHANCE
+      (practicePurpleTick === undefined ? roll() < PURPLE_CAST_CHANCE : ctx.tick >= practicePurpleTick)
     ) {
       summonCombatNylo();
       // A:t28 lands at +9 from five tiles. All fourteen casts from three or four tiles land at +6.
