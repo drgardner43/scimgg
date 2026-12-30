@@ -116,18 +116,18 @@ describe.skipIf(!WITH_ITEM_STATS)('the door-altar method, practiced until Graard
   });
 });
 
-it.each([
-  doorAltar,
-  shadow,
-])('tells a learner who starts $id in Guided what the prayer does not block', async (lesson) => {
-  const host = new FakeHost(engineFor(lesson, itemStats));
-  const session = new TrainingSession<FakeFrame>(lesson, host, 'guided');
-  await host.settle();
-  session.start();
-  host.tickUntil(() => session.getSnapshot().phase === 'holding');
-  expect(session.getSnapshot().guided?.hold).toMatchObject({
-    prompt: MISSILES_PROMPT,
-    tip: 'It blocks Grimspike. The other two sergeants can still hurt you.',
-  });
-  session.exit();
-});
+it.skipIf(!WITH_ITEM_STATS).each([doorAltar, shadow])(
+  'tells a learner who starts $id in Guided what the prayer does not block',
+  async (lesson) => {
+    const host = new FakeHost(engineFor(lesson, itemStats));
+    const session = new TrainingSession<FakeFrame>(lesson, host, 'guided');
+    await host.settle();
+    session.start();
+    host.tickUntil(() => session.getSnapshot().phase === 'holding');
+    expect(session.getSnapshot().guided?.hold).toMatchObject({
+      prompt: MISSILES_PROMPT,
+      tip: 'It blocks Grimspike. The other two sergeants can still hurt you.',
+    });
+    session.exit();
+  },
+);
