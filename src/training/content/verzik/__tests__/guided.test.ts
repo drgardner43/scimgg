@@ -13,7 +13,7 @@ import { TrainingSession } from '../../../session';
 import { beforeTick, variationsOf, walkTo } from '../../../tech';
 import { tipForCheck } from '../../../tips';
 import pogwebs from '../p3-pogwebs.tech';
-import { loadRoom } from './room';
+import { clicksTaken, followGuided, loadRoom } from './room';
 
 const LESSONS = TECHS.filter((tech) => tech.situation.encounter === 'verzik');
 
@@ -112,6 +112,33 @@ it(
       OPENING_SWING,
       SWING,
     ]);
+  },
+  REAL_CACHE_TEST_TIMEOUT_MS,
+);
+
+it(
+  'passes a learner who makes any clicks Guided takes, and goes on guiding them',
+  async () => {
+    if (!itemStatsAvailable()) return;
+    const stats = await loadRoom();
+    for (const world of LESSONS.flatMap(variationsOf)) {
+      for (let turn = 1; turn <= 6; turn++) {
+        const made: string[] = [];
+        let elsewhere = 0;
+        const { verdict, skipped } = followGuided(world, stats, (hold) => {
+          const taken = clicksTaken(hold);
+          // A different spread of them on each turn: 7 and 13 share no factor with most of the counts.
+          const click = taken[(turn * 7 + hold.tick * 13) % taken.length];
+          made.push(`${hold.tick}: ${click}`);
+          if (String(click) !== String(hold.marked)) elsewhere += 1;
+          return click;
+        });
+        const label = `${world.id}, ${world.situation.baseline.combatSeed}, clicks ${made.join('; ')}`;
+        expect(verdict, label).toMatchObject({ passed: true });
+        expect(skipped, label).toEqual([]);
+        expect(elsewhere, label).toBeGreaterThan(0);
+      }
+    }
   },
   REAL_CACHE_TEST_TIMEOUT_MS,
 );

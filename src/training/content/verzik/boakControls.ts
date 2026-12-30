@@ -1,16 +1,37 @@
-import { controls } from '../../controls';
+import { type Control, controls } from '../../controls';
 import { exampleTake } from '../../driver';
 import type { OffsetInput, Tech, Tile } from '../../model';
 import { beforeOffset, walkTo } from '../../tech';
 
-/** `beside`: the tile each click on Verzik takes the player to, on the walk and then in the pattern's order. */
-export function boakControls(lesson: Tech, beside: readonly Tile[]) {
+interface Tiles {
+  /** Where each click on Verzik takes the player, on the walk and then in the pattern's order. */
+  readonly beside: readonly Tile[];
+  /** Tiles that do the same as the example's, by the prompt for each. */
+  readonly others: Readonly<Record<string, Tile>>;
+  /** Tiles that do not, on one of its clicks each. */
+  readonly refused: readonly {
+    readonly name: string;
+    readonly sectionId: 'walk' | 'boak';
+    readonly offset: number;
+    readonly tile: Tile;
+    readonly why: RegExp;
+  }[];
+  /** Clicks past a tile that wait the tick out elsewhere and still do the same. */
+  readonly runsOn?: { readonly offset: number; readonly tiles: readonly Tile[] };
+}
+
+export function boakControls(lesson: Tech, { beside, others, refused, runsOn }: Tiles) {
   const { walk, boak } = exampleTake(lesson);
   const attacks = boak.filter(({ input }) => input.kind === 'action');
   const besideHer = (input: OffsetInput) =>
     input.input.kind === 'action'
       ? beforeOffset(input.beforeOffset, walkTo(beside[attacks.indexOf(input) + 1]))
       : input;
+  const elsewhere = (inputs: readonly OffsetInput[]) =>
+    inputs.map((input) => {
+      const tile = others[input.decision ?? ''];
+      return tile ? beforeOffset(input.beforeOffset, walkTo(tile)) : input;
+    });
   return controls(lesson, [
     {
       name: 'stands on the start tile',
@@ -45,5 +66,30 @@ export function boakControls(lesson: Tech, beside: readonly Tile[]) {
       },
       passes: true,
     },
+    {
+      name: 'takes other tiles that do the same',
+      take: { walk: elsewhere(walk), boak: elsewhere(boak) },
+      passes: true,
+    },
+    ...(runsOn?.tiles ?? []).flatMap((tile): Control[] => {
+      const click = beforeOffset(runsOn!.offset, walkTo(tile));
+      return [
+        {
+          name: `waits a tick past the tile, clicking ${tile}`,
+          take: { walk, boak: boak.map((input) => (input.beforeOffset === click.beforeOffset ? click : input)) },
+          passes: true,
+        },
+        {
+          name: `Guided takes the click on ${tile}`,
+          take: { walk, boak },
+          guidedAnswer: { sectionId: 'boak', offset: click.beforeOffset, click: walkTo(tile), expect: 'accepted' },
+        },
+      ];
+    }),
+    ...refused.map(({ name, sectionId, offset, tile, why }) => ({
+      name: `Guided refuses ${name}`,
+      take: { walk, boak },
+      guidedAnswer: { sectionId, offset, click: walkTo(tile), expect: { refused: why } },
+    })),
   ]);
 }

@@ -10,7 +10,10 @@ import { MapLoader } from '../../../../rs/map/MapLoader';
 import { openRealCache } from '../../../../test/helpers/real-cache';
 import { loadItemStats, plainEngineFor } from '../../../__tests__/testEngine';
 import { exampleTake, runAttempt, scriptedPerformer } from '../../../driver';
+import { resolveTell, type WaitingInputs } from '../../../guided';
 import type { Sample, TakeInput, Tech, Tile } from '../../../model';
+import { tilesWithinReach } from '../../../stepMarks';
+import { walkTo, worldContextOf } from '../../../tech';
 
 export async function loadRoom() {
   const { cache, info } = await openRealCache([2, 5], 'pinned');
@@ -94,3 +97,72 @@ export function shownCounts({ count }: Tech, frames: readonly Frame[]): Readonly
   }
   return shown;
 }
+
+/** A ground click Guided holds for, and where the learner is as it does. */
+export interface GroundHold {
+  readonly tick: number;
+  readonly prompt: string;
+  readonly from: Tile;
+  readonly marked: Tile;
+  /** Why Guided refuses a click on `tile`; null where it takes it. */
+  readonly refuses: (tile: Tile) => string | null;
+}
+
+/**
+ * A learner who does what Guided asks, on the marked tiles but where `own` gives a ground click of theirs, taken or
+ * not: what was held for, and the verdict on the whole run.
+ */
+export function followGuided(
+  world: Tech,
+  stats: Awaited<ReturnType<typeof loadRoom>>,
+  own: (hold: GroundHold) => Tile | undefined = () => undefined,
+) {
+  const holds: GroundHold[] = [];
+  /** What Guided would not hold for, where it says so. */
+  const skipped: string[] = [];
+  let waiting: WaitingInputs | null = null;
+  const engine = plainEngineFor(world, stats);
+  const { verdict } = runAttempt(engine, world, ({ sample, position, spawns, nextTick }) => {
+    if (position === null) return [];
+    const { example } = world.sections.find(({ id }) => id === position.sectionId)!;
+    const { tick } = sample;
+    const offset = nextTick - position.startTick;
+    const tell = resolveTell({
+      example,
+      where: { sectionId: position.sectionId, cycle: position.cycle, offset, tick },
+      sample,
+      spawns,
+      waiting,
+      guidance: world.guidance,
+      world: worldContextOf(world),
+      tips: world.tips,
+    });
+    waiting = tell.waiting;
+    skipped.push(...tell.skipped.map(({ applicability }) => `tick ${tick}: ${applicability.reason}`));
+    const asked = (tell.held?.required ?? []).map(({ input, aim }): TakeInput => {
+      if (!aim) return input;
+      const [x, y] = sample.state.playerPosition;
+      const hold: GroundHold = {
+        tick,
+        prompt: aim.instruction,
+        from: [x, y],
+        marked: aim.mark!.step,
+        refuses: (to) => {
+          const answer = aim.answer({ kind: 'walk', to }, []);
+          return 'declined' in answer ? answer.declined : answer.accepted ? null : answer.reason;
+        },
+      };
+      holds.push(hold);
+      return walkTo(own(hold) ?? hold.marked);
+    });
+    const unasked = example.flatMap(({ beforeOffset, input, decision }) =>
+      beforeOffset === offset && decision === undefined && input.kind !== 'spawned' ? [input] : [],
+    );
+    return [...asked, ...unasked];
+  });
+  return { engine, holds, skipped, verdict };
+}
+
+/** The clicks Guided takes on `hold`, near the learner and around the marked tile. */
+export const clicksTaken = ({ from, marked, refuses }: GroundHold): Tile[] =>
+  [marked, ...tilesWithinReach(from), ...tilesWithinReach(marked)].filter((tile) => refuses(tile) === null);

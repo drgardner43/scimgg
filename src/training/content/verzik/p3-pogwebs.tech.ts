@@ -3,12 +3,22 @@ import { PLAYER_ACTOR_ID } from '../../../core/players/playerIds';
 import { RAID_SCALE_KEY } from '../../../encounters/raidScale';
 import { VERZIK_PHASE_THREE_ID } from '../../../encounters/verzik/constants';
 import { ENRAGE_INTERVAL } from '../../../encounters/verzik/hazards';
-import type { Hazard, OffsetInput, Outcome, TakeInput } from '../../model';
+import type { Hazard, OffsetInput, TakeInput } from '../../model';
 import { beforeOffset, decision, tech, walkTo } from '../../tech';
 import { attackApplies, scytheLoadout } from './binding';
 import { ATTACK, herAttack, meleeRisk, openers, prayer, swingCheck, tankMeasures, tornado, web } from './phase3';
 import { pogtankLoop, RHYTHM_LAP } from './pogtankLoop';
-import { HER, runPrefix, SECOND_WEST, WEB_TILES, webRunAim, webSituation } from './webs';
+import {
+  direction,
+  HER,
+  hitFrom,
+  type RunEnd,
+  runPrefix,
+  SECOND_WEST,
+  WEB_TILES,
+  webRunAim,
+  webSituation,
+} from './webs';
 
 /** The learner arrives on the west side for the second time as the lesson starts. */
 const START = SECOND_WEST - 1;
@@ -40,10 +50,10 @@ const equip = (itemId: number): TakeInput => ({
 });
 
 const westSwing = {
-  ...swingCheck('West swing', 'You missed the second west swing with your Scythe.', SECOND_WEST),
+  ...hitFrom('west', swingCheck('West swing', 'You missed the second west swing with your Scythe.', SECOND_WEST)),
   ...WEBS_LESSON,
 };
-const clawHit: Outcome = {
+const clawHit = hitFrom('north', {
   name: 'Claw hit',
   observe: (sample) => {
     if (sample.tick !== CLAW_HIT) return null;
@@ -58,6 +68,15 @@ const clawHit: Outcome = {
       ? { passed: true }
       : { passed: false, reason: 'You missed the north claw hit. Equip claws on the run from West to Turn.' };
   },
+});
+const RUN_END: RunEnd = {
+  hit: CLAW_HIT,
+  side: 'north',
+  corner: [
+    [28, 27],
+    [27, 27],
+    [27, 28],
+  ],
 };
 
 const at = (tick: number, input: TakeInput) => beforeOffset(tick - START, input);
@@ -119,7 +138,7 @@ export default tech({
     groundClickAim: (beat) => {
       const { decision: prompt, input } = beat.input;
       return input.kind === 'walk' && beat.offset < CLAW_HIT - START
-        ? webRunAim(beat.sample, prompt!, input.to, clawHit.name)
+        ? webRunAim(beat.sample, prompt!, clawHit.name, RUN_END)
         : loop.aim(beat);
     },
   },
@@ -131,7 +150,7 @@ export default tech({
       example: worlds[0].example.pogwebs,
       goal: {
         expect: [westSwing, clawHit, ...loop.checks.map((check) => ({ ...check, ...LOOP_LESSON })), prayer(within)],
-        avoid: [{ ...web, ...WEBS_LESSON }, ...loopHazards, loop.moved],
+        avoid: [{ ...direction, ...WEBS_LESSON }, { ...web, ...WEBS_LESSON }, ...loopHazards, loop.moved],
         checkpoints: [],
         measures: tankMeasures,
         within,

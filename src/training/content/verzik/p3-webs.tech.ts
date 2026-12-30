@@ -1,7 +1,19 @@
 import { tech } from '../../tech';
 import { attackApplies } from './binding';
 import { ATTACK, CLICK_VERZIK, swingCheck, web } from './phase3';
-import { runExample, SPIN, swings, WEB_TILES, type WebTile, webRunAim, webSituation } from './webs';
+import {
+  direction,
+  hitFrom,
+  type RunEnd,
+  runExample,
+  SPIN,
+  SWING_SIDES,
+  swings,
+  WEB_TILES,
+  type WebTile,
+  webRunAim,
+  webSituation,
+} from './webs';
 
 const START = SPIN - 1;
 /** Clockwise from the south. */
@@ -18,14 +30,26 @@ const LABELS: Record<WebTile, string> = {
 };
 /** The run is five ticks a side, so one who starts it without the wait swings a tick early all the way round. */
 const checks = swings.map((tick, index) =>
-  index === 0
-    ? swingCheck('Scythe swing 1', 'You missed the first Scythe swing as Verzik started spinning.', tick)
-    : swingCheck(`Scythe swing ${index + 1}`, 'You missed a Scythe swing on the run.', tick - 1, tick),
+  hitFrom(
+    SWING_SIDES[index],
+    index === 0
+      ? swingCheck('Scythe swing 1', 'You missed the first Scythe swing as Verzik started spinning.', tick)
+      : swingCheck(`Scythe swing ${index + 1}`, 'You missed a Scythe swing on the run.', tick - 1, tick),
+  ),
 );
+const END: RunEnd = {
+  hit: swings.at(-1)!,
+  side: 'west',
+  corner: [
+    [28, 19],
+    [29, 18],
+    [30, 18],
+  ],
+};
 
 export default tech({
   id: 'verzik-p3-webs',
-  title: 'Clockwise webs',
+  title: 'Running webs',
   goalVersion: 1,
   purpose: 'method',
   topic: 'Webs',
@@ -52,7 +76,7 @@ export default tech({
     groundClickAim: ({ sample, input }) => {
       if (input.input.kind !== 'walk') return undefined;
       const next = checks[swings.findIndex((tick) => tick > sample.tick + 1)];
-      return webRunAim(sample, input.decision!, input.input.to, next.name);
+      return webRunAim(sample, input.decision!, next.name, END);
     },
   },
   sections: [
@@ -63,7 +87,7 @@ export default tech({
       example: runExample(START),
       goal: {
         expect: checks,
-        avoid: [web],
+        avoid: [direction, web],
         checkpoints: [],
         within: swings.at(-1)! - START,
         timeout: 'Keep running and swing on each side.',

@@ -8,10 +8,12 @@ import { runTile } from '../../../../encounters/verzik/partner/webRun';
 import { REAL_CACHE_TEST_TIMEOUT_MS } from '../../../../test/helpers/real-cache';
 import { itemStatsAvailable, plainEngineFor, saveArena } from '../../../__tests__/testEngine';
 import { exampleTake, runAttempt, scriptedPerformer } from '../../../driver';
+import type { Tech, Tile } from '../../../model';
+import { beforeOffset, walkTo } from '../../../tech';
 import { swung } from '../binding';
 import lesson from '../p3-webs.tech';
 import { SPIN } from '../webs';
-import { loadRoom, playExample, roomClicks } from './room';
+import { clicksTaken, followGuided, loadRoom, playExample, roomClicks } from './room';
 
 let restore: () => void;
 beforeEach(() => {
@@ -56,6 +58,47 @@ it(
     expect(runs.map(({ on }) => on)).toEqual([...circuit, ...circuit.slice(0, 2)]);
     const turns = runs.filter(({ on }) => corners.some((tile) => String(tile) === String(on)));
     expect(turns.map(({ tick }, index) => tick - swings[index].tick)).toEqual([1, 0, 0, 0, 0]);
+  },
+  REAL_CACHE_TEST_TIMEOUT_MS,
+);
+
+it(
+  'keeps a learner on any tile Guided takes clear of the webs, wherever they fall, and not one who cuts a corner short',
+  async () => {
+    if (!itemStatsAvailable()) return;
+    const stats = await loadRoom();
+    /** The lesson with its webs falling another way. */
+    const seeded = (turn: number): Tech => {
+      const { situation } = lesson;
+      const combatSeed = Math.imul(turn, 0x9e3779b1) >>> 1;
+      return { ...lesson, situation: { ...situation, baseline: { ...situation.baseline, combatSeed } } };
+    };
+    /** Whether a web catches the example with one click of it on another tile. */
+    const webbed = (world: Tech, offset: number, tile: Tile) => {
+      const webs = exampleTake(world).webs.map((input) =>
+        input.beforeOffset === offset ? beforeOffset(offset, walkTo(tile)) : input,
+      );
+      const { verdict } = runAttempt(plainEngineFor(world, stats), world, scriptedPerformer({ webs }, world));
+      return !verdict.passed && verdict.evidence === 'Web';
+    };
+    let short = 0;
+    for (let turn = 1; turn <= 20; turn++) {
+      const world = seeded(turn);
+      const { verdict } = followGuided(world, stats, (hold) => {
+        const taken = clicksTaken(hold);
+        return taken[(turn * hold.tick) % taken.length];
+      });
+      expect(verdict, `seed ${world.situation.baseline.combatSeed}`).toMatchObject({ passed: true });
+      if (webbed(world, 8, [28, 27])) short += 1;
+      // No corner comes after the last one, so it has others that are as safe.
+      for (const tile of [
+        [28, 19],
+        [29, 18],
+        [30, 18],
+      ] as const)
+        expect(webbed(world, 23, tile), String(tile)).toBe(false);
+    }
+    expect(short).toBeGreaterThan(0);
   },
   REAL_CACHE_TEST_TIMEOUT_MS,
 );

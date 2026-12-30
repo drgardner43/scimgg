@@ -1,13 +1,26 @@
+import { chebyshevDistance } from '../../../core/coordinates';
 import { isEncounterVisualEvent } from '../../../core/events/encounterVisual';
+import { reachesInOneTick } from '../../../core/movement';
 import { PLAYER_ACTOR_ID } from '../../../core/players/playerIds';
 import { getPresetById } from '../../../data/tilePackPresets';
 import { VERZIK_ACTOR_ID, VERZIK_NYLOCAS } from '../../../encounters/verzik/constants';
 import { canBounce, PHASE_TWO_INTERVAL, PHASE_TWO_OPENING_DELAY } from '../../../encounters/verzik/hazards';
 import { VERZIK_START_KEY } from '../../../encounters/verzik/VerzikEncounter';
+import { verzikNylocasBlastDamage } from '../../../npcs/verzik/nylocas';
 import { verzikNylocasBlast } from '../../../npcs/verzik/scaling';
 import type { Hazard, Opportunity, Outcome, Sample, Situation, Tech, Tile } from '../../model';
 import { beforeOffset, beforeTick, decision, protect, walkTo } from '../../tech';
-import { attackApplies, attackOn, sameTile, scytheLoadout, tileAim, trainingMenu } from './binding';
+import {
+  attackApplies,
+  attackOn,
+  type Footprint,
+  landingAim,
+  NOT_THE_MARK,
+  sameTile,
+  scytheLoadout,
+  swingsFrom,
+  trainingMenu,
+} from './binding';
 
 const ATTACK = attackOn(VERZIK_ACTOR_ID);
 
@@ -15,11 +28,14 @@ const ATTACK = attackOn(VERZIK_ACTOR_ID);
 interface Click {
   readonly at: number;
   readonly tile?: string;
+  /**
+   * Other tiles that do the same as the numbered one: the same crabs pop, with no more damage taken, on every wave,
+   * layout and throw (facts spec, Phase 2 Boak lessons).
+   */
+  readonly also?: readonly Tile[];
   readonly prompt: string;
   /** The line Watch says; none where the line before it covers this click too. */
   readonly say?: string;
-  /** The tick a longer run arrives on. */
-  readonly arrives?: number;
 }
 
 interface Side {
@@ -31,6 +47,8 @@ interface Side {
   /** The reason for the first one missed. */
   readonly missedBurst: string;
   readonly clicks: readonly Click[];
+  /** Where a crab goes off as the last step out ends: its south-west tile, in the full wave. */
+  readonly lastCrab: Tile;
 }
 
 const WAIT_ONE = 'Click Verzik. Wait one tick.';
@@ -48,18 +66,52 @@ const SIDES = {
   west: {
     start: [28, 29],
     startName: 'northwest',
-    about: "Leave a tick early after tile 1 and hit every numbered tile. Your swings don't count here.",
+    about: "Leave a tick early after tile 1 and run the numbered tiles in time. Your swings don't count here.",
     burst: { tiles: ['2', '3', '4'], text: 'Click tiles 2, 3 and 4 on ticks 2, 3 and 4' },
     missedBurst:
       'You missed tile 2. After clicking Verzik, wait one tick, then click tiles 2, 3 and 4 on consecutive ticks.',
+    lastCrab: [31, 29],
     clicks: [
-      { at: 3, tile: '1', prompt: 'Click tile 1 instead.', say: TILE_ONE },
+      {
+        at: 3,
+        tile: '1',
+        also: [
+          [29, 29],
+          [30, 29],
+        ],
+        prompt: 'Click tile 1 instead.',
+        say: TILE_ONE,
+      },
       { at: 4, prompt: WAIT_ONE },
-      { at: 6, tile: '2', prompt: 'Click tile 2.', say: 'Leave one tick early: 2, 3, 4.' },
+      { at: 6, tile: '2', also: [[30, 26]], prompt: 'Click tile 2.', say: 'Leave one tick early: 2, 3, 4.' },
       { at: 7, tile: '3', prompt: 'Click tile 3.' },
-      { at: 8, tile: '4', prompt: 'Click tile 4.' },
+      {
+        at: 8,
+        tile: '4',
+        also: [
+          [29, 29],
+          [30, 28],
+        ],
+        prompt: 'Click tile 4.',
+      },
       { at: 9, prompt: WAIT_ONE, say: GLANCED },
-      { at: 11, tile: '5', prompt: 'Click tile 5. Wait one tick.', say: 'Wait a tick on tile 5.' },
+      {
+        at: 11,
+        tile: '5',
+        also: [
+          [29, 29],
+          [28, 29],
+          [28, 30],
+          [28, 31],
+          [27, 31],
+          [27, 27],
+          [27, 26],
+          [27, 25],
+          [27, 24],
+        ],
+        prompt: 'Click tile 5. Wait one tick.',
+        say: 'Wait a tick on tile 5.',
+      },
       { at: 13, prompt: WAIT_ONE, say: KEEP_GOING },
       { at: 15, tile: '2', prompt: 'Click tile 2 again.', say: 'Back to 2, then Verzik.' },
       { at: 16, prompt: LAST_CLICK },
@@ -68,18 +120,28 @@ const SIDES = {
   east: {
     start: [36, 23],
     startName: 'southeast',
-    about: "Keep your usual step-out timing and hit every numbered tile. Your swings don't count here.",
+    about: "Keep your usual step-out timing and run the numbered tiles in time. Your swings don't count here.",
     burst: { tiles: ['2', '3'], text: 'Click tiles 2 and 3 on ticks 3 and 4' },
     missedBurst:
       'You missed tile 2. After clicking Verzik, wait two ticks, then click tiles 2 and 3 on consecutive ticks.',
+    lastCrab: [31, 23],
     clicks: [
-      { at: 3, tile: '1', prompt: 'Click tile 1 instead.', say: TILE_ONE },
+      { at: 3, tile: '1', also: [[36, 26]], prompt: 'Click tile 1 instead.', say: TILE_ONE },
       { at: 4, prompt: 'Click Verzik. Wait two ticks.' },
       { at: 7, tile: '2', prompt: 'Click tile 2.', say: 'Usual timing: tiles 2 and 3.' },
-      { at: 8, tile: '3', prompt: 'Click tile 3.' },
+      { at: 8, tile: '3', also: [[35, 23]], prompt: 'Click tile 3.' },
       { at: 9, prompt: WAIT_ONE, say: GLANCED },
-      { at: 11, tile: '4', prompt: 'Click tile 4.', say: 'Tile 4, then all the way to 2.' },
-      { at: 12, tile: '2', prompt: 'Click tile 2. Run all the way.', arrives: 13 },
+      {
+        at: 11,
+        tile: '4',
+        also: [
+          [32, 23],
+          [33, 23],
+        ],
+        prompt: 'Click tile 4.',
+        say: 'Tile 4, then all the way to 2.',
+      },
+      { at: 12, tile: '2', prompt: 'Click tile 2. Run all the way.' },
       { at: 14, prompt: LAST_CLICK, say: KEEP_GOING },
     ],
   },
@@ -152,6 +214,8 @@ const hit: Hazard = {
       if (landed !== tick || targetId !== PLAYER_ACTOR_ID) continue;
       if (source === 'Verzik Nylocas') {
         if (baseDamage > GLANCING_BLAST) return 'You were too close when a crab exploded.';
+      } else if (source === 'Verzik purple projectile') {
+        return 'The purple throw caught you where you stepped out. Step out farther from tile 1.';
       } else if (source !== 'Verzik lightning' && source !== 'Verzik bounce') {
         return "Verzik's throw caught you before you got clear.";
       }
@@ -160,8 +224,28 @@ const hit: Hazard = {
   },
 };
 
+interface Step {
+  readonly at: number;
+  readonly tile: string;
+  /** The tick it is judged on, the last before the next click takes effect: a longer run or a wait ends there. */
+  readonly stands: number;
+  readonly to: Tile;
+  readonly check: string;
+  readonly missed: string;
+  /** What is wrong with standing on a tile for this step; null where it does what the numbered one does. */
+  readonly wrong: (reached: Tile, her: Footprint) => string | null;
+}
+
+/** What keeps a step out from being one: she could still bounce the learner, or they could not swing at her next. */
+const outOfPlace = (tile: Tile, her: Footprint): string | null =>
+  canBounce([...tile], her)
+    ? "That's still in Verzik's reach."
+    : swingsFrom(tile, her) === null
+      ? "That's too far away to click Verzik on the next tick."
+      : null;
+
 export function boak(side: keyof typeof SIDES): Omit<Tech, 'goalVersion'> {
-  const { start, startName, about, burst, missedBurst }: Side = SIDES[side];
+  const { start, startName, about, burst, missedBurst, lastCrab }: Side = SIDES[side];
   const pack = getPresetById(`verzik_boak_p2_${side}`);
   if (!pack) throw new Error(`Missing the ${side} Boak pack`);
   const tileOf = (label: string): Tile => {
@@ -170,33 +254,60 @@ export function boak(side: keyof typeof SIDES): Omit<Tech, 'goalVersion'> {
     return [marker.x, marker.y];
   };
   const clicks: readonly Click[] = SIDES[side].clicks;
-  const steps = clicks.flatMap(({ at, tile, arrives = at }, index) =>
-    tile === undefined
-      ? []
-      : [
-          {
-            at,
-            tile,
-            arrives,
-            to: tileOf(tile),
-            ...(clicks.slice(0, index).some((before) => before.tile === tile)
-              ? { check: `Tile ${tile} again`, missed: `You didn't get back to tile ${tile} in time.` }
-              : {
-                  check: `Tile ${tile}`,
-                  missed: tile === burst.tiles[0] ? missedBurst : `You weren't on tile ${tile} when you needed to be.`,
-                }),
-          },
-        ],
-  );
+  const last = clicks.length - 2;
+  const steps = clicks.flatMap(({ at, tile, also = [] }, index): Step[] => {
+    if (tile === undefined) return [];
+    const to = tileOf(tile);
+    const taken = [to, ...also];
+    return [
+      {
+        at,
+        tile,
+        stands: clicks[index + 1].at - 1,
+        to,
+        ...(index === last
+          ? {
+              // Only the click back at her comes after it, so it is judged like a step out of the walk.
+              check: 'Last step out',
+              missed: "You weren't clear of Verzik in time, or were too far away to click her next.",
+              wrong: outOfPlace,
+            }
+          : {
+              check: `Tile ${tile}`,
+              missed: tile === burst.tiles[0] ? missedBurst : `You weren't on tile ${tile} when you needed to be.`,
+              wrong: (reached: Tile) => (taken.some((each) => sameTile(each, reached)) ? null : NOT_THE_MARK),
+            }),
+      },
+    ];
+  });
   const onTiles = steps.map(
-    ({ arrives, to, check, missed }): Outcome => ({
+    ({ stands, wrong, check, missed }): Outcome => ({
       name: check,
       observe: ({ state }, { offset }) => {
-        if (offset !== arrives) return null;
-        return sameTile(state.playerPosition, to) ? { passed: true } : { passed: false, reason: missed };
+        if (offset !== stands) return null;
+        const her = state.npcs.find(({ id }) => id === VERZIK_ACTOR_ID);
+        return her && wrong(state.playerPosition, her) === null ? { passed: true } : { passed: false, reason: missed };
       },
     }),
   );
+  const [tileOne] = steps;
+  /** What is wrong with stepping out of the walk to `tile`. Any of these steps could be the one she throws purple at. */
+  const wrongStepOut = (tile: Tile, her: Footprint): string | null => {
+    const misplaced = outOfPlace(tile, her);
+    if (misplaced !== null) return misplaced;
+    const back = swingsFrom(tile, her)!;
+    if (!reachesInOneTick([...back], [...tileOne.to], true)) return "From there, you couldn't get to tile 1 in time.";
+    // The purple comes down where they stepped out, as they stand beside her after tile 1.
+    return chebyshevDistance([...tile], [...swingsFrom(tileOne.to, her)!]) <= 1
+      ? 'That is too close to tile 1. A purple throw there would catch you on the route.'
+      : null;
+  };
+  /** What is wrong with the last step of the pattern, for a learner who has a crab of the full wave behind them. */
+  const wrongLastStep = (tile: Tile, her: Footprint): string | null =>
+    outOfPlace(tile, her) ??
+    ((verzikNylocasBlastDamage({ position: [...lastCrab], size: 2 }, [...tile], 1) ?? 0) > GLANCING_BLAST
+      ? 'A crab explodes beside you there.'
+      : null);
   /** The burst's clicks: the first on each of its tiles. */
   const burstSteps = burst.tiles.map((tile) => steps.find((step) => step.tile === tile)!);
   const stepOut = `Click the ${startName} tile.`;
@@ -246,15 +357,25 @@ export function boak(side: keyof typeof SIDES): Omit<Tech, 'goalVersion'> {
     guidance: {
       applies: attackApplies,
       groundClickAim: ({ input, sample, sectionId, offset }) => {
-        if (input.input.kind !== 'walk') return undefined;
+        const her = sample.state.npcs.find(({ id }) => id === VERZIK_ACTOR_ID);
+        if (input.input.kind !== 'walk' || !her) return undefined;
         const step = sectionId === 'boak' ? steps.find(({ at }) => at === offset) : undefined;
-        const longer = step ? step.arrives - step.at : 0;
+        const lands = sample.tick + 1;
+        const stands = step ? lands + step.stands - step.at : lands;
         // A bounce throws the learner the tick after she starts it, so one on the next tick cuts a longer run short.
-        const verzik = sample.state.npcs.find(({ id }) => id === VERZIK_ACTOR_ID);
-        if (bouncing(sample) || (longer > 0 && verzik && canBounce(sample.state.playerPosition, verzik)))
+        if (
+          bouncing(sample) ||
+          (stands > lands && nextAttack.matches(sample) && canBounce(sample.state.playerPosition, her))
+        )
           return { kind: 'not-applicable', reason: 'Verzik is about to knock you back.' };
-        const lands = sample.tick + 1 + longer;
-        return tileAim(input.decision!, input.input.to, lands, step?.check ?? bounce.name);
+        const wrong = !step ? wrongStepOut : step === steps.at(-1) ? wrongLastStep : step.wrong;
+        return landingAim({
+          instruction: input.decision!,
+          lands: stands,
+          checks: [step?.check ?? bounce.name],
+          refuse: (tile) => wrong(tile, her),
+          marks: [step?.to ?? start],
+        });
       },
     },
     sections: [

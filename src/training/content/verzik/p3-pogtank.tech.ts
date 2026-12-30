@@ -73,7 +73,7 @@ export default tech({
   topic: 'Pogtank',
   buildsOn: 'verzik-p3-tank-under',
   pauseAfterAttempt: true,
-  about: 'Make eight swings, two on each side, without risking a melee or getting caught by the tornado.',
+  about: 'Make eight swings without risking a melee or getting caught by the tornado.',
   evidence: [
     'docs/encounters/verzik-facts-spec.md#pogtank-lesson',
     'docs/encounters/verzik-facts-spec.md#phase-3-replay-comparison',

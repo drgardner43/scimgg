@@ -113,6 +113,16 @@ export default controls(lesson, [
     guidedAnswer: { sectionId: 'loop', offset: 8, click: walkTo([30, 29]), expect: 'accepted' },
   },
   {
+    name: 'Guided takes a run that stops two tiles short of the corner',
+    take: { start, loop: clicks.slice(0, 2) },
+    guidedAnswer: { sectionId: 'loop', offset: 5, click: walkTo([37, 26]), expect: 'accepted' },
+  },
+  {
+    name: 'Guided refuses a run that would draw her after the learner',
+    take: { start, loop: clicks.slice(0, 2) },
+    guidedAnswer: { sectionId: 'loop', offset: 5, click: walkTo([38, 24]), expect: { refused: /Verzik would move/ } },
+  },
+  {
     name: 'Guided refuses a step too far under her',
     // From a corner no click gets there in a tick: this learner is already under the edge of her.
     take: { start, loop: [beforeOffset(2, walkTo([34, 29]))] },

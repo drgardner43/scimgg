@@ -1,19 +1,23 @@
 import { chebyshevDistance } from '../../../core/coordinates';
+import { reachesInOneTick } from '../../../core/movement';
 import { VERZIK_PHASE_THREE_SIZE, VERZIK_TORNADO_NPC_ID } from '../../../encounters/verzik/constants';
 import { ENRAGE_INTERVAL, TORNADO_FIRST_STEP, tornadoCatches } from '../../../encounters/verzik/hazards';
 import type { Comparability, GroundClickAim, Guidance, Hazard, OffsetInput, Sample, Tile, Tip } from '../../model';
 import { beforeOffset, decision, walkTo } from '../../tech';
-import { landingAim, sameTile } from './binding';
+import { besideFrom, type Footprint, landingAim, sameTile } from './binding';
 import {
   ATTACK,
   boss,
   CLICK_UNDER,
   CLICK_VERZIK,
+  DRAWS_HER,
   depthUnder,
+  holdsHer,
   meleeRisk,
   NOT_UNDER,
   swingCheck,
   tornado,
+  webBinds,
 } from './phase3';
 
 /**
@@ -23,6 +27,15 @@ import {
  */
 const LAST = VERZIK_PHASE_THREE_SIZE - 1;
 const RUN_TO_CORNER = 'Run to the next corner.';
+/** How far under her a click on her still swings on the next tick: its run out is two tiles a tick. */
+const DEEPEST = 1;
+/** The tiles under her that an attack comes out from in time, in her tiles. */
+const beneath = Array.from(
+  { length: VERZIK_PHASE_THREE_SIZE ** 2 },
+  (_, index): Tile => [index % VERZIK_PHASE_THREE_SIZE, Math.floor(index / VERZIK_PHASE_THREE_SIZE)],
+).filter(([x, y]) => Math.min(x, y, LAST - x, LAST - y) <= DEEPEST);
+/** Farther from it than this, the learner is still on the run or has turned back. */
+const NEAR_CORNER = 2;
 
 const clamp = (value: number) => Math.min(Math.max(value, 0), LAST);
 /** Two tiles straight in from beside her. */
@@ -30,48 +43,35 @@ const stepIn = ([x, y]: Tile): Tile => {
   const inward = (value: number) => (value < 0 ? value + 2 : value > LAST ? value - 2 : value);
   return [clamp(inward(x)), clamp(inward(y))];
 };
-/** Where an attack made on a tile under her takes the player: beside her on the nearest side, or on one of two. */
-function waysOut([x, y]: Tile): Tile[] {
-  const sides: { readonly away: number; readonly to: Tile }[] = [
-    { away: LAST - x, to: [LAST + 1, y] },
-    { away: y, to: [x, -1] },
-    { away: x, to: [-1, y] },
-    { away: LAST - y, to: [x, LAST + 1] },
-  ];
-  const nearest = Math.min(...sides.map(({ away }) => away));
-  return sides.flatMap(({ away, to }) => (away === nearest ? [to] : []));
-}
 /** The far corner of the side a tile beside her is on. */
 const farCorner = ([x, y]: Tile): Tile => {
   const far = (value: number) => (2 * value > LAST ? 0 : LAST);
   return x < 0 || x > LAST ? [x, far(y)] : [far(x), y];
 };
-/** Her northeast corner, from which the example goes clockwise. */
-const NORTHEAST: Tile = [LAST, LAST + 1];
+/** The corners the example runs to, clockwise from the northeast. */
+const CORNERS: readonly Tile[] = [
+  [LAST, LAST + 1],
+  [LAST + 1, 0],
+  [0, -1],
+  [-1, LAST],
+];
 
 const onFloor = ([bx, by]: Tile, [x, y]: Tile): Tile => [bx + x, by + y];
 const fromHer = ([bx, by]: Tile, [x, y]: Tile): Tile => [x - bx, y - by];
 
-/** The corners the example runs to, clockwise from the northeast, for her on `at`. */
-export function cornersOf(at: Tile): Tile[] {
-  const corners = [NORTHEAST];
-  while (corners.length < 4) corners.push(farCorner(waysOut(stepIn(corners.at(-1)!))[0]));
-  return corners.map((corner) => onFloor(at, corner));
-}
-
-/** The tile beside her, in her tiles, that a learner is on, is nearest to, or would come out on from under her. */
-function besideHer(her: Tile, sample: Sample): Tile {
-  const me = fromHer(her, sample.state.playerPosition);
-  const beside = me.map((value) => Math.min(Math.max(value, -1), LAST + 1)) as [number, number];
-  return beside.every((value) => value >= 0 && value <= LAST) ? waysOut(beside)[0] : beside;
+/** The tile beside her, in her tiles, that a learner on `tile` is on, is nearest to, or would come out on from under her. */
+function besideHer(her: Footprint, tile: Tile): Tile {
+  if (depthUnder(tile, her) >= 0) return fromHer(her.position, besideFrom(tile, her));
+  const [x, y] = fromHer(her.position, tile).map((value) => Math.min(Math.max(value, -1), LAST + 1));
+  return [x, y];
 }
 const nextUnder = (sample: Sample): Tile | null => {
-  const her = boss(sample)?.position;
-  return her ? onFloor(her, stepIn(besideHer(her, sample))) : null;
+  const her = boss(sample);
+  return her ? onFloor(her.position, stepIn(besideHer(her, sample.state.playerPosition))) : null;
 };
 const nextCorner = (sample: Sample): Tile | null => {
-  const her = boss(sample)?.position;
-  return her ? onFloor(her, farCorner(besideHer(her, sample))) : null;
+  const her = boss(sample);
+  return her ? onFloor(her.position, farCorner(besideHer(her, sample.state.playerPosition))) : null;
 };
 
 /** Whether the tornado reaches a learner who is on `target(after)` after each tick, on a tick up to `through`. */
@@ -119,7 +119,7 @@ export function pogtankLoop(loop: {
 }) {
   const { start, first, count, at, beforeHerAttack, runsFrom = first - 2, says } = loop;
   const swings = Array.from({ length: count }, (_, index) => first + index * ENRAGE_INTERVAL);
-  const corners = cornersOf(at);
+  const corners = CORNERS.map((corner) => onFloor(at, corner));
   const opening = beforeHerAttack && {
     under: 'Click under Verzik to start Pogtank.',
     click: 'Click Verzik with your Scythe.',
@@ -193,54 +193,67 @@ export function pogtankLoop(loop: {
     },
   ];
 
+  /**
+   * What is wrong with stepping to `tile` under her on tick `lands`, having been on `before(after)` after each tick
+   * until then: the attack made from it has to come out ahead of the tornado, all along the side it comes out on.
+   */
+  const wrongUnder = (sample: Sample, tile: Tile, lands: number, before: (after: number) => Tile): string | null => {
+    const verzik = boss(sample)!;
+    const depth = depthUnder(tile, verzik);
+    if (depth < 0) return NOT_UNDER;
+    if (depth > DEEPEST) return "That's too far under her to swing on the next tick.";
+    const her = verzik.position;
+    const out = besideHer(verzik, tile);
+    // The webs still lie where the learner has come from.
+    if (opening && lands < first && !sameTile(onFloor(at, farCorner(out)), corners[1]))
+      return "You'd come out beside the webs. Click two tiles straight in.";
+    const chased = caught(sample, lands + ENRAGE_INTERVAL, (after) =>
+      after < lands
+        ? before(after)
+        : after === lands
+          ? tile
+          : onFloor(her, alongSide(out, farCorner(out), after - lands - 1)),
+    );
+    return chased ? "You'd come out beside the tornado. Click two tiles straight in." : null;
+  };
   const underAim = (sample: Sample, instruction: string): GroundClickAim | undefined => {
-    const verzik = boss(sample);
-    if (!verzik) return undefined;
+    if (!boss(sample)) return undefined;
     const mark = nextUnder(sample);
     const lands = sample.tick + 1;
     return landingAim({
       instruction,
       lands,
       checks: [meleeRisk.name],
-      refuse: (tile) => {
-        const depth = depthUnder(tile, verzik);
-        if (depth < 0) return NOT_UNDER;
-        // The attack's run out is two tiles a tick.
-        if (depth > 1) return "That's too far under her to swing on the next tick.";
-        const her = verzik.position;
-        const chased = waysOut(fromHer(her, tile)).some((out) => {
-          const loopOn = (after: number) =>
-            after < lands
-              ? sample.state.playerPosition
-              : after === lands
-                ? tile
-                : onFloor(her, alongSide(out, farCorner(out), after - lands - 1));
-          return caught(sample, lands + ENRAGE_INTERVAL, loopOn);
-        });
-        return chased ? "You'd come out beside the tornado. Click two tiles straight in." : null;
-      },
+      refuse: (tile) => wrongUnder(sample, tile, lands, () => sample.state.playerPosition),
       marks: mark ? [mark] : [],
     });
   };
+  /** The run to the far corner, or to a tile near it with a good step under her of its own. */
   const cornerAim = (sample: Sample, instruction: string, lands: number): GroundClickAim | undefined => {
     const corner = nextCorner(sample);
-    if (!corner) return undefined;
-    const run = landingAim({
-      instruction,
-      lands,
-      checks: [tornado.name],
-      refuse: (tile) =>
-        depthUnder(tile, boss(sample)!) === -1 && chebyshevDistance([...tile], [...corner]) <= 1
-          ? null
-          : "That click won't get you to the next corner in time.",
-      marks: [corner],
-    });
+    const verzik = boss(sample);
+    if (!corner || !verzik) return undefined;
     return {
-      ...run,
-      answeredBy: (move) =>
-        caught(sample, lands + 1, move.at)
-          ? { accepted: false, reason: 'The tornado would catch you on the way.' }
-          : run.answeredBy(move),
+      instruction,
+      readsThrough: lands,
+      checks: [tornado.name],
+      marks: [corner],
+      answeredBy: (move) => {
+        const refuse = (reason: string) => ({ accepted: false, reason }) as const;
+        if (caught(sample, lands + 1, move.at)) return refuse('The tornado would catch you on the way.');
+        const from = move.at(lands);
+        for (let tick = sample.tick + 1; tick <= lands; tick++)
+          if (webBinds(sample, move.at(tick), tick)) return refuse('That click runs you into a web.');
+        if (chebyshevDistance([...from], [...corner]) > NEAR_CORNER)
+          return refuse("That click won't get you to the next corner in time.");
+        for (let tick = sample.tick + 1; tick <= lands; tick++)
+          if (!holdsHer(move.at(tick), verzik)) return refuse(DRAWS_HER);
+        const steps = beneath.filter((tile) => reachesInOneTick([...from], [...onFloor(verzik.position, tile)], true));
+        if (steps.length === 0) return refuse("From there, you couldn't step under Verzik in time.");
+        return steps.some((tile) => wrongUnder(sample, onFloor(verzik.position, tile), lands + 1, move.at) === null)
+          ? { accepted: true }
+          : refuse("From there, you'd get caught on the next side.");
+      },
     };
   };
   /** Judged from where the learner is, whichever way around they go. */

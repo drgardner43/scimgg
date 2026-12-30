@@ -1,8 +1,8 @@
-import type { NpcActor } from '../../../core/actors/NpcActor';
 import { chebyshevDistanceToRect } from '../../../core/combat/chebyshevDistance';
 import { isCoreEvent } from '../../../core/events/types';
 import { PLAYER_ACTOR_ID } from '../../../core/players/playerIds';
 import { VERZIK_PHASE_THREE_ID, VERZIK_WEB_NPC_ID } from '../../../encounters/verzik/constants';
+import { WEB_LIFETIME } from '../../../encounters/verzik/hazards';
 import { saysMeleeRisk } from '../../../encounters/verzik/mistakes';
 import { footprintDistance } from '../../../npcs/verzik/actors';
 import type {
@@ -17,7 +17,7 @@ import type {
   Variation,
 } from '../../model';
 import { beforeOffset, protect } from '../../tech';
-import { attackOn, landingAim, sameTile, scytheLoadout, swung, trainingMenu } from './binding';
+import { attackOn, type Footprint, landingAim, sameTile, scytheLoadout, swung, trainingMenu } from './binding';
 
 export const ATTACK = attackOn(VERZIK_PHASE_THREE_ID);
 export const CLICK_VERZIK = 'Click Verzik.';
@@ -25,9 +25,10 @@ export const CLICK_UNDER = 'Click under Verzik.';
 /** Said over the example as it steps under her, and as it clicks her from there. */
 export const NO_MELEE_UNDER = "Under her, she can't choose melee.";
 export const KEEPS_HER_STILL = 'This click keeps her still.';
+/** She steps after anyone she cannot reach, a tile diagonally off her corner included, and out from over anyone. */
+export const holdsHer = (tile: Tile, her: Footprint): boolean => footprintDistance(her, [...tile]) === 1;
+export const DRAWS_HER = 'Verzik would move if you run there. Stay right beside her.';
 export const NOT_UNDER = "That click won't get you under Verzik.";
-
-type Footprint = Pick<NpcActor, 'position' | 'size'>;
 
 /** Her basic, whichever style she chose, starts on this sample: 1 on the count of every Phase 3 lesson that has one. */
 export const herAttack = ({ events }: Sample): boolean =>
@@ -65,21 +66,24 @@ interface Opener {
 }
 
 /**
- * The lesson's two worlds, by what she opens on. Watch switches prayer two ticks after each attack in
+ * The lesson's two worlds, by what she opens on. Watch switches prayer `switchesAfter` ticks after each attack in
  * `attacks` (offsets, one per shot), when nothing else is clicked; Guided leaves prayers to the learner.
  */
 export function openers(lesson: {
   readonly sectionId: string;
   readonly route: readonly OffsetInput[];
   readonly attacks: readonly number[];
+  readonly switchesAfter?: number;
   readonly situation: (seed: number) => Situation;
   readonly range: Opener;
   readonly magic: Opener;
 }): [Required<Variation>, Required<Variation>] {
-  const { sectionId, route, attacks, situation } = lesson;
+  const { sectionId, route, attacks, switchesAfter = 2, situation } = lesson;
   const world = (name: string, { seed, shots }: Opener): Required<Variation> => {
     const prayers = [...shots].flatMap((shot, index) =>
-      shot === shots[index - 1] ? [] : [beforeOffset(attacks[index] + 2, protect(shot === 'r' ? 'range' : 'magic'))],
+      shot === shots[index - 1]
+        ? []
+        : [beforeOffset(attacks[index] + switchesAfter, protect(shot === 'r' ? 'range' : 'magic'))],
     );
     const example = [...route, ...prayers].sort((a, b) => a.beforeOffset - b.beforeOffset);
     return { name, situation: situation(seed), example: { [sectionId]: example } };
@@ -128,6 +132,14 @@ export const web: Hazard = {
       ? 'A web caught you. Keep moving after each swing.'
       : null,
 };
+
+/** Whether a web binds whoever is on `at` after `tick`: all on one tile go with the first, and it binds a tick later. */
+export function webBinds({ state }: Sample, at: Tile, tick: number): boolean {
+  const landed = state.npcs.flatMap(({ npcTypeId, position, spawnTick }) =>
+    npcTypeId === VERZIK_WEB_NPC_ID && sameTile(position, at) ? [spawnTick ?? tick] : [],
+  );
+  return landed.length > 0 && Math.min(...landed) + WEB_LIFETIME > tick + 1;
+}
 
 /** Whether each of her projectiles that lands on this sample was prayed against. */
 const shots = (sample: Sample) =>
@@ -179,3 +191,19 @@ export function stepAim(sample: Sample, instruction: string, where: 'under' | 'a
     },
   });
 }
+
+/** Each attack avoided the way the lesson teaches, under her or out of her reach. `meleeRisk` has whoever is in it. */
+export const avoidedFrom = (where: 'under' | 'away'): Hazard => ({
+  name: where === 'under' ? 'Under her' : 'Clear of her',
+  observe: (sample) => {
+    const verzik = boss(sample);
+    if (!verzik || !herAttack(sample)) return null;
+    // She attacks before anyone moves that tick.
+    const { size, previousPosition: position } = verzik;
+    const under = depthUnder(sample.state.playerPreviousPosition, { position, size }) >= 0;
+    if (under === (where === 'under')) return null;
+    return under
+      ? 'You were under Verzik as she attacked. Step out instead.'
+      : "You weren't under Verzik as she attacked.";
+  },
+});

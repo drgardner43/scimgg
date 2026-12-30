@@ -1,7 +1,10 @@
 import { isScythe } from '../../../core/combat/player/scythe';
 import { isCoreEvent } from '../../../core/events/types';
+import { playerMoveToNpc } from '../../../core/movement';
+import { findPathToNpc } from '../../../core/pathfinder';
 import { PLAYER_ACTOR_ID } from '../../../core/players/playerIds';
 import { EQUIPMENT_PRESETS } from '../../../data/playerPresets';
+import { footprintDistance } from '../../../npcs/verzik/actors';
 import { cloneCombatSupplies, createEmptyCombatSupplies } from '../../../types/encounterLoadout';
 import { createDefaultStats } from '../../../types/playerState';
 import type { GroundClickAim, Guidance, Sample, Situation, TakeInput, Tile } from '../../model';
@@ -25,9 +28,10 @@ export const trainingMenu = {
       listHeading: 'Phase 3',
     },
     Tanking: {
-      payoff: "Avoid Verzik's melee before enrage.",
-      intro: 'Step under her between swings to keep her still, or step away to pull her along with you.',
-      alternatives: ['verzik-p3-tank-under', 'verzik-p3-tank-away'],
+      payoff: "Avoid Verzik's melee.",
+      intro:
+        'Step under her between swings to keep her still, or step away to pull her along with you. At enrage she attacks faster and a tornado chases you, so run out after every swing.',
+      alternatives: ['verzik-p3-tank-under', 'verzik-p3-tank-away', 'verzik-p3-tank-enrage'],
       listHeading: 'Phase 3',
     },
     Pogtank: {
@@ -62,6 +66,18 @@ export const attackOn = (targetId: string): TakeInput => ({
 });
 
 export const sameTile = (a: Tile, b: Tile) => a[0] === b[0] && a[1] === b[1];
+
+export type Footprint = Parameters<typeof footprintDistance>[0];
+
+/** Where a click on her takes a running player from `tile` in one tick; null when they cannot swing there yet. */
+export function swingsFrom(tile: Tile, her: Footprint): Tile | null {
+  const { position } = playerMoveToNpc([...tile], her.position, her.size);
+  return footprintDistance(her, position) === 1 ? position : null;
+}
+
+/** Where a click on her takes a player on `tile` in the end: where they are, when that is beside her. */
+export const besideFrom = (tile: Tile, { position, size }: Footprint): Tile =>
+  findPathToNpc([...tile], position, size, 1, true).at(-1) ?? tile;
 
 export function swung(sample: Sample, targetId: string): boolean {
   return sample.events.some(
@@ -103,12 +119,5 @@ export function landingAim(aim: {
   };
 }
 
-/** The marked tile itself, on tick `lands`. */
-export const tileAim = (instruction: string, tile: Tile, lands: number, check: string): GroundClickAim =>
-  landingAim({
-    instruction,
-    lands,
-    checks: [check],
-    refuse: (reached) => (sameTile(reached, tile) ? null : "That click won't get you to the marked tile in time."),
-    marks: [tile],
-  });
+/** Why a click is refused that stands the learner anywhere but where the marked tile's would do as well. */
+export const NOT_THE_MARK = "That click won't get you to the marked tile in time.";

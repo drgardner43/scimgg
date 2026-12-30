@@ -8,7 +8,7 @@ import { variationName, variationsOf } from '../../../tech';
 import { swung } from '../binding';
 import east from '../p2-boak-east.tech';
 import west from '../p2-boak-west.tech';
-import { loadRoom, playExample, roomClicks, shownCounts } from './room';
+import { clicksTaken, followGuided, loadRoom, playExample, roomClicks, shownCounts } from './room';
 
 let restore: () => void;
 beforeEach(() => {
@@ -72,6 +72,26 @@ const ROUTES: readonly {
   },
 ];
 
+/** The lesson on every wave, layout and throw. */
+function everyThrow(lesson: Tech) {
+  // A lone crab has one spawn, so no layout to pin.
+  const waves = [...VERZIK_NYLO_WAVES].flatMap(([count, layouts]) => layouts.map((_, layout) => ({ count, layout })));
+  const { situation } = lesson;
+  return [null, ...waves].flatMap((wave) =>
+    [3, 4, 5].map((turn) => {
+      const seeds = {
+        ...(wave && { openingNylocas: wave.count, openingLayout: wave.layout }),
+        openingPurpleTurn: turn,
+      };
+      return {
+        world: { ...lesson, situation: { ...situation, baseline: { ...situation.baseline, seeds } } } as Tech,
+        label: `${lesson.id}, ${wave?.count ?? 1} crabs, layout ${wave?.layout ?? 0}, turn ${turn}`,
+        thrown: 3 + 4 * (turn - 1),
+      };
+    }),
+  );
+}
+
 it(
   'runs the same tiles on every wave, layout and throw, with nothing but glancing blasts and lightning',
   async () => {
@@ -82,69 +102,55 @@ it(
       const walkLine = walk.example.flatMap(({ say }) => say ?? [])[0];
       const start = lesson.situation.baseline.start;
       const [walkTip, burstTip] = lesson.tips!;
-      // A lone crab has one spawn, so no layout to pin.
-      const waves = [...VERZIK_NYLO_WAVES].flatMap(([count, layouts]) =>
-        layouts.map((_, layout) => ({ count, layout })),
-      );
-      for (const wave of [null, ...waves]) {
-        for (const turn of [3, 4, 5]) {
-          const seeds = {
-            ...(wave && { openingNylocas: wave.count, openingLayout: wave.layout }),
-            openingPurpleTurn: turn,
-          };
-          const label = `${lesson.id}, ${wave?.count ?? 1} crabs, layout ${wave?.layout ?? 0}, turn ${turn}`;
-          const { situation } = lesson;
-          const world: Tech = { ...lesson, situation: { ...situation, baseline: { ...situation.baseline, seeds } } };
-          const thrown = 3 + 4 * (turn - 1);
-          const { engine, frames } = playExample(world, stats);
-          const tiles = frames.filter(({ tick }) => tick >= thrown).map(({ sample }) => sample.state.playerPosition);
-          expect(tiles, label).toEqual(route);
+      for (const { world, label, thrown } of everyThrow(lesson)) {
+        const { engine, frames } = playExample(world, stats);
+        const tiles = frames.filter(({ tick }) => tick >= thrown).map(({ sample }) => sample.state.playerPosition);
+        expect(tiles, label).toEqual(route);
 
-          const counts = shownCounts(world, frames);
-          const count = (tick: number) => counts.get(tick);
-          // Nothing shows before her first attack, and then she keeps to her four ticks.
-          expect(
-            frames.map(({ tick }) => count(tick)),
-            label,
-          ).toEqual(frames.map(({ tick }) => (tick < 3 ? undefined : ((tick - 3) % 4) + 1)));
-          const marked = roomClicks(frames).map(({ tick, on }) => ({
-            tick,
-            on:
-              on === 'boss'
-                ? on
-                : String(on) === String(start)
-                  ? 'out'
-                  : Number(lesson.placePack!.markers.find(({ x, y }) => x === on[0] && y === on[1])?.label),
-          }));
-          const [, ...walked] = marked.filter(({ tick }) => tick < thrown);
-          const [out, back] = ['out', 'boss'].map((on) => walked.filter((click) => click.on === on));
-          expect(out.length + back.length, label).toBe(walked.length);
-          for (const words of [walkLine, walkTip.text]) {
-            for (const { tick } of out) expect(words.toLowerCase(), label).toContain(`out on tick ${count(tick)},`);
-            for (const { tick } of back) expect(words, label).toContain(`Verzik on tick ${count(tick)}.`);
-          }
+        const counts = shownCounts(world, frames);
+        const count = (tick: number) => counts.get(tick);
+        // Nothing shows before her first attack, and then she keeps to her four ticks.
+        expect(
+          frames.map(({ tick }) => count(tick)),
+          label,
+        ).toEqual(frames.map(({ tick }) => (tick < 3 ? undefined : ((tick - 3) % 4) + 1)));
+        const marked = roomClicks(frames).map(({ tick, on }) => ({
+          tick,
+          on:
+            on === 'boss'
+              ? on
+              : String(on) === String(start)
+                ? 'out'
+                : Number(lesson.placePack!.markers.find(({ x, y }) => x === on[0] && y === on[1])?.label),
+        }));
+        const [, ...walked] = marked.filter(({ tick }) => tick < thrown);
+        const [out, back] = ['out', 'boss'].map((on) => walked.filter((click) => click.on === on));
+        expect(out.length + back.length, label).toBe(walked.length);
+        for (const words of [walkLine, walkTip.text]) {
+          for (const { tick } of out) expect(words.toLowerCase(), label).toContain(`out on tick ${count(tick)},`);
+          for (const { tick } of back) expect(words, label).toContain(`Verzik on tick ${count(tick)}.`);
+        }
 
-          const pattern = marked.filter(({ tick }) => tick >= thrown);
-          expect(
-            pattern.map(({ on }) => on),
-            label,
-          ).toEqual(clicks);
-          expect(
-            pattern.slice(1).map(({ tick }, index) => tick - pattern[index].tick),
-            label,
-          ).toEqual(waits);
-          // Tile 1 takes the walk's own two ticks, and the burst the ones its tip names.
-          expect([count(pattern[0].tick), count(pattern[1].tick)], label).toEqual([3, 4]);
-          const burst = pattern.slice(2, clicks.indexOf('boss', 2));
-          expect(burst.length, label).toBeGreaterThan(1);
-          expect(boak.example[2].say!.match(/\d/g)!.map(Number), label).toEqual(burst.map(({ on }) => on));
-          const list = (values: readonly unknown[]) => `${values.slice(0, -1).join(', ')} and ${values.at(-1)}`;
-          const words = `Click tiles ${list(burst.map(({ on }) => on))} on ticks ${list(burst.map(({ tick }) => count(tick)))}`;
-          expect(burstTip.text, label).toBe(`${words}.`);
-          for (const hit of engine.getDamageHistory()) {
-            if (hit.targetId !== PLAYER_ACTOR_ID || hit.source === 'Verzik lightning') continue;
-            expect(hit, label).toMatchObject({ source: 'Verzik Nylocas', baseDamage: 7 });
-          }
+        const pattern = marked.filter(({ tick }) => tick >= thrown);
+        expect(
+          pattern.map(({ on }) => on),
+          label,
+        ).toEqual(clicks);
+        expect(
+          pattern.slice(1).map(({ tick }, index) => tick - pattern[index].tick),
+          label,
+        ).toEqual(waits);
+        // Tile 1 takes the walk's own two ticks, and the burst the ones its tip names.
+        expect([count(pattern[0].tick), count(pattern[1].tick)], label).toEqual([3, 4]);
+        const burst = pattern.slice(2, clicks.indexOf('boss', 2));
+        expect(burst.length, label).toBeGreaterThan(1);
+        expect(boak.example[2].say!.match(/\d/g)!.map(Number), label).toEqual(burst.map(({ on }) => on));
+        const list = (values: readonly unknown[]) => `${values.slice(0, -1).join(', ')} and ${values.at(-1)}`;
+        const words = `Click tiles ${list(burst.map(({ on }) => on))} on ticks ${list(burst.map(({ tick }) => count(tick)))}`;
+        expect(burstTip.text, label).toBe(`${words}.`);
+        for (const hit of engine.getDamageHistory()) {
+          if (hit.targetId !== PLAYER_ACTOR_ID || hit.source === 'Verzik lightning') continue;
+          expect(hit, label).toMatchObject({ source: 'Verzik Nylocas', baseDamage: 7 });
         }
       }
     }
@@ -187,6 +193,40 @@ it(
           .find(({ targetId, source }) => targetId === PLAYER_ACTOR_ID && source === 'Verzik Nylocas')!;
         expect(blast.baseDamage, label).toBe(7);
         expect(Math.abs(blast.tick - thrown.tick - 8), label).toBeLessThanOrEqual(1);
+      }
+    }
+  },
+  REAL_CACHE_TEST_TIMEOUT_MS,
+);
+
+it(
+  'pops the same crabs for no more damage from the other tiles Guided takes, on every wave, layout and throw',
+  async () => {
+    if (!itemStatsAvailable()) return;
+    const stats = await loadRoom();
+    for (const { lesson } of ROUTES) {
+      for (const { world, label } of everyThrow(lesson)) {
+        const run = (turn: number) => {
+          const { engine, verdict, holds } = followGuided(world, stats, (hold) => {
+            const taken = clicksTaken(hold);
+            return taken[(turn * (hold.tick + 1)) % taken.length];
+          });
+          const last = holds.at(-1)!.tick + 1;
+          return {
+            verdict,
+            crabs: engine.getState().npcs.map(({ id }) => id),
+            // The last step only has to get clear, so it may take the edge of one more blast.
+            blasts: engine.getDamageHistory().filter(({ source, tick }) => source === 'Verzik Nylocas' && tick <= last)
+              .length,
+          };
+        };
+        const marked = run(0);
+        expect(marked.verdict, label).toMatchObject({ passed: true });
+        for (const turn of [1, 2, 3]) {
+          const { blasts, ...others } = run(turn);
+          expect(others, `${label}, spread ${turn}`).toEqual({ verdict: marked.verdict, crabs: marked.crabs });
+          expect(blasts, `${label}, spread ${turn}`).toBeLessThanOrEqual(marked.blasts);
+        }
       }
     }
   },

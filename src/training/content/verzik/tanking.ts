@@ -6,6 +6,7 @@ import { beforeOffset, beforeTick, decision, walkTo } from '../../tech';
 import { attackApplies } from './binding';
 import {
   ATTACK,
+  avoidedFrom,
   CLICK_UNDER,
   CLICK_VERZIK,
   herAttack,
@@ -68,6 +69,7 @@ const ROUTES = {
 
 export function tanking(route: keyof typeof ROUTES): Omit<Tech, 'goalVersion'> {
   const { title, prompt, says, tile, about, tip } = ROUTES[route];
+  const avoided = avoidedFrom(route);
   const steps = ATTACKS.map((attack, index) => ({ at: attack - 1, input: walkTo(tile(index)) }));
   const example = steps.flatMap(({ at, input }, index) => {
     // The last step says nothing.
@@ -111,7 +113,7 @@ export function tanking(route: keyof typeof ROUTES): Omit<Tech, 'goalVersion'> {
       {
         text: tip,
         decisions: [prompt, CLICK_VERZIK],
-        checks: [meleeRisk.name],
+        checks: [meleeRisk.name, avoided.name],
         follow: ({ tick }) => {
           const step = steps.find(({ at }) => tick + 1 === START + at);
           return step ? [step.input] : steps.some(({ at }) => tick === START + at) ? [ATTACK] : [];
@@ -138,7 +140,7 @@ export function tanking(route: keyof typeof ROUTES): Omit<Tech, 'goalVersion'> {
               START + attack - 1,
             ),
           ).concat(prayer(ATTACKS.at(-1)!)),
-          avoid: [meleeRisk],
+          avoid: [meleeRisk, avoided],
           checkpoints: [],
           measures: tankMeasures,
           within: ATTACKS.at(-1)!,

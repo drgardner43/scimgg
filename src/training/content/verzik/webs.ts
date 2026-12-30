@@ -1,16 +1,29 @@
-import { VERZIK_PLAYER_START, VERZIK_WEB_ANCHOR, VERZIK_WEB_NPC_ID } from '../../../encounters/verzik/constants';
-import { WEB_LIFETIME } from '../../../encounters/verzik/hazards';
+import { playerMoveAutopath } from '../../../core/movement';
+import { VERZIK_PHASE_THREE_SIZE, VERZIK_PLAYER_START, VERZIK_WEB_ANCHOR } from '../../../encounters/verzik/constants';
+import { WEB_SPIN } from '../../../encounters/verzik/hazards';
 import { runTile } from '../../../encounters/verzik/partner/webRun';
 import { VERZIK_START_KEY, VERZIK_WEBS_HP_KEY } from '../../../encounters/verzik/VerzikEncounter';
-import type { OffsetInput, ProjectedMove, Sample, Situation, TickInput, Tile } from '../../model';
+import type {
+  GroundClickAim,
+  Hazard,
+  OffsetInput,
+  Outcome,
+  ProjectedMove,
+  Sample,
+  Situation,
+  TickInput,
+  Tile,
+} from '../../model';
 import { beforeOffset, beforeTick, decision, walkTo } from '../../tech';
-import { sameTile, tileAim } from './binding';
-import { ATTACK, CLICK_VERZIK, phaseThree } from './phase3';
+import { type Footprint, NOT_THE_MARK, sameTile, swingsFrom } from './binding';
+import { ATTACK, boss, CLICK_VERZIK, DRAWS_HER, depthUnder, holdsHer, phaseThree } from './phase3';
 
 /** The tick she starts spinning on in the Webs start, and the learner's first swing. */
 export const SPIN = 6;
 /** Where she spins. */
 export const HER: Tile = [VERZIK_WEB_ANCHOR[0], VERZIK_WEB_ANCHOR[1]];
+const HALF = (VERZIK_PHASE_THREE_SIZE - 1) / 2;
+const CENTER: Tile = [HER[0] + HALF, HER[1] + HALF];
 export const WEB_TILES = {
   south: [VERZIK_PLAYER_START[0], VERZIK_PLAYER_START[1]],
   southwest: [28, 20],
@@ -50,6 +63,8 @@ const legs = Array.from({ length: 5 }, (_, index) => {
   return { corner, side, swing: SPIN + 1 + LEG * (index + 1), says: LINES[index] };
 });
 export const swings = [SPIN, ...legs.map(({ swing }) => swing)];
+/** The side of her each swing comes from. */
+export const SWING_SIDES: readonly WebTile[] = ['south', ...legs.map(({ side }) => side)];
 /** The second swing from the west, a lap after the first. */
 export const SECOND_WEST = legs[4].swing;
 
@@ -92,26 +107,102 @@ export function webSituation(setup: {
   });
 }
 
+const fromCenter = ([x, y]: Tile): Tile => [x - CENTER[0], y - CENTER[1]];
+/** Whether going from one tile to another, less than half a lap apart, goes counterclockwise around her. */
+function turnsBack(from: Tile, to: Tile): boolean {
+  const [[x, y], [toX, toY]] = [fromCenter(from), fromCenter(to)];
+  return x * toY - y * toX > 0;
+}
+/** Whether `tile` is out past that side of her, corners included. */
+function isOut([x, y]: Tile, side: WebTile, { position: [herX, herY] }: Footprint): boolean {
+  const [outX, outY] = fromCenter(WEB_TILES[side]).map(Math.sign);
+  return (x - herX - HALF) * outX + (y - herY - HALF) * outY > HALF;
+}
+
+/** `hit`, which has to come from that side of her as well. */
+export const hitFrom = (side: WebTile, hit: Outcome): Outcome => ({
+  ...hit,
+  observe: (sample, context) => {
+    const result = hit.observe(sample, context);
+    const her = boss(sample);
+    if (!result?.passed || !her || isOut(sample.state.playerPosition, side, her)) return result;
+    return { passed: false, reason: `That hit should come from the ${side}.` };
+  },
+});
+
+const WRONG_WAY = 'Go clockwise, like the rest of your team.';
+
+/** A learner running the other way round while she spins. One who only steps back is still on the team's side of her. */
+export const direction: Hazard = {
+  name: 'Direction',
+  observe: ({ tick, state }) => {
+    if (tick < SPIN || tick > SPIN + WEB_SPIN) return null;
+    const [[x, y], [teamX, teamY]] = [state.playerPosition, runTile(SPIN, tick)].map(fromCenter);
+    const apart = x * teamX + y * teamY < 0;
+    return apart && turnsBack(state.playerPreviousPosition, state.playerPosition) ? WRONG_WAY : null;
+  },
+};
+
+/** The end of a run, where no more corners follow and few webs are left to land. */
+export interface RunEnd {
+  /** The tick of its last hit, and the side that comes from. */
+  readonly hit: number;
+  readonly side: WebTile;
+  /** Tiles that turn the last corner as safely as the marked one. */
+  readonly corner: readonly Tile[];
+}
+
 /**
- * A step of the run: the next marked tile in two ticks. Asked only of a learner who is on the route, since
- * the webs land behind it and the marked tiles can lead a learner who is off it into one.
+ * A step of the run, in two ticks: the next corner, or level with the middle of the next side and near enough to swing
+ * from there. Both are exact while more corners follow, since a learner a tile behind can be caught by a web. The last
+ * corner has others, and the last hit can come from any tile of its side the learner is still running on to (facts
+ * spec, Webs and yellow pools). Asked only of a learner who is on the run, since the webs land behind it.
  */
-export function webRunAim(sample: Sample, instruction: string, tile: Tile, check: string) {
-  if (!sameTile(sample.state.playerPosition, runTile(SPIN, sample.tick)))
+export function webRunAim(sample: Sample, instruction: string, check: string, end: RunEnd) {
+  const { tick, state } = sample;
+  const here = state.playerPosition;
+  const her = boss(sample);
+  const lands = tick + RUN;
+  const last = lands === end.hit - 1;
+  // A learner who set off without the wait is a tick ahead all the way round.
+  const onRun = [runTile(SPIN, tick), runTile(SPIN, tick + 1), ...(last ? end.corner : [])];
+  if (!her || !onRun.some((tile) => sameTile(here, tile)))
     return { kind: 'not-applicable', reason: "You're off the marked route. Keep moving clear of the webs." } as const;
-  const lands = sample.tick + RUN;
-  const aim = tileAim(instruction, tile, lands, check);
-  const webs = sample.state.npcs.filter(({ npcTypeId }) => npcTypeId === VERZIK_WEB_NPC_ID);
-  /** Whether a web binds whoever is on `at` after `tick`: all on one tile go with the first, and it binds a tick later. */
-  const binds = (at: Tile, tick: number) => {
-    const landed = webs.flatMap(({ position, spawnTick }) => (sameTile(position, at) ? [spawnTick ?? tick] : []));
-    return landed.length > 0 && Math.min(...landed) + WEB_LIFETIME > tick + 1;
+  const mark = runTile(SPIN, lands);
+  const corner = fromCenter(mark).every((away) => away !== 0);
+  const corners = [mark, ...(lands + RUN === end.hit - 1 ? end.corner : [])];
+  const wrong = (tile: Tile, before: Tile): string | null => {
+    if (turnsBack(here, tile)) return WRONG_WAY;
+    if (corner) return corners.some((turn) => sameTile(turn, tile)) ? null : NOT_THE_MARK;
+    const out = swingsFrom(tile, her);
+    if (!last) return out !== null && sameTile(out, mark) ? null : NOT_THE_MARK;
+    // Once the spin is over she steps after them, unless they are beside her or click her from under her.
+    if (lands >= SPIN + WEB_SPIN && !holdsHer(tile, her) && depthUnder(tile, her) < 0) return DRAWS_HER;
+    if (out === null || !isOut(out, end.side, her)) return NOT_THE_MARK;
+    return sameTile(tile, before) || sameTile(out, before) ? 'A web could catch you if you stop there.' : null;
   };
   return {
-    ...aim,
-    answeredBy: (move: ProjectedMove) =>
-      binds(move.at(lands - 1), lands - 1) || binds(move.at(lands), lands)
-        ? ({ accepted: false, reason: 'That click runs you into a web.' } as const)
-        : aim.answeredBy(move),
-  };
+    instruction,
+    readsThrough: lands,
+    checks: [check],
+    marks: [mark],
+    answeredBy: (move) => {
+      const at = roundHer(move, lands);
+      const reason = wrong(at(lands), at(lands - 1));
+      return reason === null ? { accepted: true } : { accepted: false, reason };
+    },
+  } satisfies GroundClickAim;
+}
+
+/** Where a click takes the learner through tick `through`: she blocks the way while she spins, and the path goes round. */
+function roundHer({ tellTick, from, to, ticks }: ProjectedMove, through: number): ProjectedMove['at'] {
+  const running = ticks.some(({ steps }) => steps.length > 1);
+  const [minX, minY] = HER;
+  const her = { minX, minY, maxX: minX + 2 * HALF, maxY: minY + 2 * HALF };
+  const on: Tile[] = [from];
+  for (let tick = tellTick + 1; tick <= through; tick++) {
+    const spinning = tick < SPIN + WEB_SPIN;
+    on.push(playerMoveAutopath([...on.at(-1)!], [...to], running, spinning ? her : undefined).position);
+  }
+  return (tick) => on[tick - tellTick];
 }
