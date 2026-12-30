@@ -168,9 +168,12 @@ function candidates({ center, angle }: CrashSet): { readonly name: string; reado
 
 describe('ordinary avoidance and the perfect dodge agree with what the fight resolves', () => {
   // The clicks below are played in one lesson's worlds, and stand for the other's while this holds.
+  // What the example's figure says may differ between them.
   it('is one fight in both lessons: the same worlds, played by the same example', () => {
+    const clicks = (world: Tech) =>
+      Object.entries(exampleTake(world)).map(([id, inputs]) => [id, inputs.map(({ say: _, ...click }) => click)]);
     const fights = [crashRead, perfectDodge].map((tech) =>
-      variationsOf(tech).map((world) => ({ situation: world.situation, take: exampleTake(world) })),
+      variationsOf(tech).map((world) => ({ situation: world.situation, clicks: clicks(world) })),
     );
     expect(fights[1]).toEqual(fights[0]);
   });
