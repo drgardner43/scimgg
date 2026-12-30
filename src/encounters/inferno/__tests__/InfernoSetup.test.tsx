@@ -39,7 +39,7 @@ afterEach(() => {
     'inferno-rail-shortcuts-expanded',
     INFERNO_MAP_ROTATION_SETTING,
     COLOSSEUM_MAP_ROTATION_SETTING,
-  ])
+  ] as const)
     deleteSetting(key);
   dismissInfernoSetupLinkNotice();
 });

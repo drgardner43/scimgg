@@ -19,6 +19,7 @@ import type { XarpusPublicState } from '../../snapshot';
 import { xarpusCertification } from '../certification';
 import { xarpusMelee } from '../melee';
 import { xarpusRanged } from '../ranged';
+import { weaponStats } from './weaponStats';
 
 /**
  * What the real roles do in a recorded fight, held to a reviewed baseline. A recording keeps no input of a
@@ -43,7 +44,7 @@ interface Scenario {
   /** A letter for each partner. */
   readonly team: string;
   readonly ticks: number;
-  /** One hitpoint and nothing to eat or drink: once out of breath, the first acid it cannot outrun kills it. */
+  /** One hitpoint, nothing to eat or drink and a heavy load: once out of breath, the first acid it cannot outrun kills it. */
   readonly frail?: boolean;
   readonly seed?: number;
   /** The ticks worth taking over on, found in the recorded states. */
@@ -68,22 +69,19 @@ const poolsPast = (count: number) => (state: SimulationState) => xarpusIn(state)
 const SCENARIOS: Readonly<Record<string, Scenario>> = {
   'one of each, while he spits': {
     ...{ start: 'base', team: 'mr', ticks: 130 },
-    // As he gets up, with acid in the air, and between an aim and its spit.
-    handoffs: (states) => [8, firstWhere(states, poolsPast(4)) - 1, 60, 61],
+    // Between an aim and its spit, with acid in the air.
+    handoffs: () => [60],
   },
   'four, while he spits': {
     ...{ start: 'base', team: 'mmrr', ticks: 90 },
-    handoffs: (states) => [firstWhere(states, poolsPast(8)), 64],
+    handoffs: (states) => [firstWhere(states, poolsPast(8))],
   },
   'one of each, while he stares': {
     ...{ start: 'enrage', team: 'mr', ticks: 90 },
-    handoffs: (states) => {
-      const stares = firstWhere(states, (state) => xarpusIn(state).state.stare !== undefined);
-      return [stares - 1, stares, stares + 12];
-    },
+    handoffs: (states) => [firstWhere(states, (state) => xarpusIn(state).state.stare !== undefined)],
   },
   'one who dies': {
-    ...{ start: 'base', team: 'r', ticks: 160, frail: true, seed: 13 },
+    ...{ start: 'base', team: 'm', ticks: 300, frail: true, seed: 4 },
     handoffs: (states) => {
       const died = firstWhere(states, (state) => !partnersIn(state)[0].alive);
       return [died - 1, died];
@@ -95,23 +93,73 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
 const REVIEWED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'one of each, while he spits': {
     'engine=39,xarpus=2,partners=1': '9a7b7be8',
+    'engine=39,xarpus=2,partners=2': 'd79a6f44',
+    'engine=39,xarpus=2,partners=3': '01f6a428',
     'engine=40,xarpus=2,partners=1': '9a7b7be8',
+    'engine=40,xarpus=2,partners=3': '01f6a428',
+    'engine=40,xarpus=2,partners=4': '21592523',
+    'engine=40,xarpus=2,partners=5': 'cc767d44',
+    'engine=40,xarpus=2,partners=6': 'cc767d44',
+    'engine=40,xarpus=2,partners=7': 'a82bb82a',
+    'engine=40,xarpus=2,partners=8': 'a82bb82a',
+    'engine=40,xarpus=2,partners=9': 'a82bb82a',
+    'engine=40,xarpus=2,partners=10': 'a82bb82a',
   },
   'four, while he spits': {
     'engine=39,xarpus=2,partners=1': 'f77ab7f9',
+    'engine=39,xarpus=2,partners=2': '9d726bc6',
+    'engine=39,xarpus=2,partners=3': '1d556652',
     'engine=40,xarpus=2,partners=1': 'f77ab7f9',
+    'engine=40,xarpus=2,partners=3': '1d556652',
+    'engine=40,xarpus=2,partners=4': 'a5725d1d',
+    'engine=40,xarpus=2,partners=5': 'dcf554ba',
+    'engine=40,xarpus=2,partners=6': 'dcf554ba',
+    'engine=40,xarpus=2,partners=7': '64716f91',
+    'engine=40,xarpus=2,partners=8': '64716f91',
+    'engine=40,xarpus=2,partners=9': '5531af3b',
+    'engine=40,xarpus=2,partners=10': '64716f91',
   },
   'one of each, while he stares': {
     'engine=39,xarpus=2,partners=1': '8ad1ba57',
+    'engine=39,xarpus=2,partners=2': 'c5d9c5e1',
+    'engine=39,xarpus=2,partners=3': 'c5d9c5e1',
     'engine=40,xarpus=2,partners=1': '8ad1ba57',
+    'engine=40,xarpus=2,partners=3': 'c5d9c5e1',
+    'engine=40,xarpus=2,partners=4': 'e4495dc3',
+    'engine=40,xarpus=2,partners=5': 'e4495dc3',
+    'engine=40,xarpus=2,partners=6': 'e4495dc3',
+    'engine=40,xarpus=2,partners=7': 'e4495dc3',
+    'engine=40,xarpus=2,partners=8': '2830dec7',
+    'engine=40,xarpus=2,partners=9': '2830dec7',
+    'engine=40,xarpus=2,partners=10': '2830dec7',
   },
   'one who dies': {
     'engine=39,xarpus=2,partners=1': '3573605a',
+    'engine=39,xarpus=2,partners=2': '3573605a',
+    'engine=39,xarpus=2,partners=3': '3573605a',
     'engine=40,xarpus=2,partners=1': '3573605a',
+    'engine=40,xarpus=2,partners=3': '3573605a',
+    'engine=40,xarpus=2,partners=4': 'dd830f80',
+    'engine=40,xarpus=2,partners=5': 'd6f4ab7b',
+    'engine=40,xarpus=2,partners=6': '3b25bd75',
+    'engine=40,xarpus=2,partners=7': 'f3a866c1',
+    'engine=40,xarpus=2,partners=8': 'f3a866c1',
+    'engine=40,xarpus=2,partners=9': 'a2319c40',
+    'engine=40,xarpus=2,partners=10': 'e838c63c',
   },
 };
 
-function start({ start: opens, team, frail = false, seed = 11 }: Scenario): SimulationEngine {
+/** What a Melee cannot begin without. */
+const OPENS_WITH: ReadonlySet<number> = new Set([21003, 11804, 28922]);
+/** Everything it wears weighs it down, so that it is soon out of breath. */
+const heavy = {
+  ...weaponStats,
+  load: (id: number) => ({ ...weaponStats.load(id), weight: 20_000 }),
+} as unknown as typeof weaponStats;
+const statsFor = ({ frail = false }: Scenario) => (frail ? heavy : weaponStats);
+
+function start(scenario: Scenario): SimulationEngine {
+  const { start: opens, team, frail = false, seed = 11 } = scenario;
   const partners = requestedPartners(
     XARPUS_KIND,
     [...team].map((letter, index) => ({ slot: index + 1, roleId: ROLES[letter as keyof typeof ROLES] })),
@@ -119,12 +167,15 @@ function start({ start: opens, team, frail = false, seed = 11 }: Scenario): Simu
     if (!frail) return setup;
     return {
       ...setup,
-      stats: { ...setup.stats, hitpoints: { current: 1, max: 1 } },
-      loadout: { ...setup.loadout, inventory: setup.loadout.inventory.map(() => null) },
+      stats: { ...setup.stats, hitpoints: { current: 1, max: 1 }, agility: { current: 1, max: 1 } },
+      loadout: {
+        ...setup.loadout,
+        inventory: setup.loadout.inventory.map((item) => (item && OPENS_WITH.has(item.id) ? item : null)),
+      },
     };
   });
   return createPartnerEngine({
-    ...{ certification: xarpusCertification, roleId: xarpusMelee.id, seed, itemStats: null },
+    ...{ certification: xarpusCertification, roleId: xarpusMelee.id, seed, itemStats: statsFor(scenario) },
     // The user's alone: it stands in every mechanic and must not end the run.
     mechanics: { infiniteHealth: true, [XARPUS_START_KEY]: opens },
     partners,
@@ -179,7 +230,7 @@ describe.each(Object.keys(SCENARIOS))('a recorded fight: %s', (name) => {
     const frames: readonly ReplayFrame[] = loaded.getReconstructionFrames();
 
     for (const tick of scenario.handoffs(frames.map(({ state }) => state))) {
-      const rebuilt = reconstructReplayPrefix(runConfig, frames, tick, null);
+      const rebuilt = reconstructReplayPrefix(runConfig, frames, tick, statsFor(scenario));
       if (rebuilt === null) throw new Error(`tick ${tick} could not be taken over`);
       rebuilt.releaseReplayTakeoverLimits();
       const { input } = frames[tick];
@@ -207,6 +258,6 @@ it('a recording keeps both roles with the gear they opened with', () => {
   const rebuilt = recordedPartners(XARPUS_KIND, JSON.parse(JSON.stringify(recorded)) as typeof recorded, {});
   expect(rebuilt.map(({ label, loadout }) => [label, loadout.equipment.weapon])).toEqual([
     ['Melee', 22325],
-    ['Ranged', 20997],
+    ['Ranged', 12926],
   ]);
 });

@@ -14,8 +14,10 @@ export const xarpusCertification: PartnerCertification = {
     [xarpusMelee.id]: ['hazard hit', 'input without effect'],
     [xarpusRanged.id]: ['hazard hit', 'input without effect'],
   },
-  // The acid's poison goes on for minutes after one splash, and a divine potion takes its 10 on purpose.
-  excused: ({ kind, source }) => kind === 'hazard hit' && (source === 'Poison' || source === 'SelfDamage'),
+  // The acid's poison goes on for minutes after one splash. A divine potion takes its 10, and a cut under him its
+  // droppings, on purpose.
+  excused: ({ kind, source }) =>
+    kind === 'hazard hit' && (source === 'Poison' || source === 'SelfDamage' || source === 'Under Xarpus'),
   mistakes: ({ state }, actorId) =>
     state.damageHistory
       .filter(

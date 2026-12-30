@@ -36,6 +36,7 @@ export function selfWith(changes: Partial<PartnerSelf> = {}): PartnerSelf {
     },
     running: true,
     runEnergy: 100,
+    special: { energy: 100, active: false },
     next: { move: true, attack: true, inputs: true },
     walkTarget: null,
     attackTarget: null,

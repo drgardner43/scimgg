@@ -50,3 +50,6 @@ The cause is a guess that fits: [no source shows it](./xarpus-open-questions.md)
 | 20 | A spit nobody can be aimed at is lost, and the same player's turn comes next | [Not recorded](./xarpus-open-questions.md); they had no turn |
 | 21 | A dead partner is passed over at once, also on the tick its body goes | A partner's body is not a target here. In the game it matters for one tick |
 | 22 | The raid scale sets his hitpoints alone. It can be set above the number of players, and is fixed when a run starts | Whom he spits at and where splatters go are rules about who is there |
+| 23 | Melee partners take the side across from the user first, then those either side of them, and a fourth shares the one across | Recorded teams spread out, in no one order |
+| 24 | Ranged partners shoot in elite Void with a blowpipe, and change to the Melee's gear and Scythe for the stare | [Most recorded ones do](./xarpus-facts-spec.md#who-ranges). His Defence is low once the Melees have used their specials |
+| 25 | In the stare partners play for no lost tick with as little walking as that takes, and take one tick of droppings under him where it saves a swing and their hitpoints allow | [The best recorded players lose none](./xarpus-facts-spec.md#how-a-team-plays-the-stare) |

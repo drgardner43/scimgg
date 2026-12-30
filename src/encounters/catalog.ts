@@ -228,13 +228,25 @@ export const ENCOUNTER_CATALOG: readonly EncounterCatalogEntry[] = [
   // 2: he drops guano from the seventh tick after he gets up, not the fourth, and screeches a hitpoint sooner. Acid on
   // an old pool hits harder, splatters can come a tick late, and only what is put on him after he aims brings a spit on
   // time. Version 1 plays back only.
+  // Partners 2: each Melee has a side of its own and swings every five ticks, and the Ranged no longer meet with them.
+  // 3: each Melee opens with special attacks, and takes a splash as it waits rather than swing late.
+  // 4: the Ranged use a blowpipe from the outer ring, and change to the Scythe once he stares.
+  // Everyone crosses over before he turns, and may cut under him.
+  // 5: a Melee's pools go on one by one along their row, and it follows them round his corner to the next side.
+  // 6: one who trades sides with the user stays there, and a cut under him is planned for one tick only.
+  // 7: a Melee comes straight back to the tile it swings from next, and stands still on one that will do.
+  // 8: in the stare everyone stands still on a tile their next swing can go from, and crosses over ahead of a turn only for
+  // a swing on it or the tick after.
+  // 9: a Melee's row of pools cuts his corners, and with none of it left it goes over to a side with room.
+  // 10: only pools make a Melee leave its row, not the user beside it, and sides are traded by where the user is as he
+  // aims, from the first deal.
   {
     kind: 'xarpus',
     variantKinds: [],
     slug: 'xarpus',
     registered: true,
     replayVersion: 2,
-    partnerReplayVersion: 1,
+    partnerReplayVersion: 10,
   },
 ];
 

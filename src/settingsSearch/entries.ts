@@ -494,6 +494,20 @@ const SETTINGS_ENTRIES: SearchEntry[] = [
     ],
   }),
 
+  // Import & Export
+  setting('section', ['Import & Export'], {
+    description: 'Moves all your settings and plugins to another device or browser.',
+    keywords: ['backup', 'transfer', 'sync', 'profile', 'another device'],
+  }),
+  setting('setting', ['Import & Export', 'Export settings and plugins'], {
+    description: 'Copies all your settings and plugins, or saves them as a file.',
+    keywords: ['backup', 'save settings', 'copy settings', 'download settings', 'transfer', 'json'],
+  }),
+  setting('setting', ['Import & Export', 'Import settings and plugins'], {
+    description: 'Overwrites all your settings and plugins with exported ones.',
+    keywords: ['restore', 'load settings', 'paste settings', 'upload settings', 'transfer', 'json'],
+  }),
+
   // Interface
   setting('section', ['Interface'], {
     description: 'Layout, scaling, keybinds, game window, infoboxes and chatbox.',

@@ -20,6 +20,7 @@ import { LobbyEffectsControls } from './LobbyEffectsControls';
 import { LauncherIcon } from './launcher/launcherIcons';
 import { EDIT_LAYOUT_HELP } from './MobileLayoutEditBar';
 import { OfflineSettings } from './OfflineSettings';
+import { SettingsTransfer } from './SettingsTransfer';
 import {
   SidebarSearchBar,
   SidebarSearchResults,
@@ -249,6 +250,14 @@ function SettingsSidebarContent({
 
               <CollapsibleSection title="Offline" defaultExpanded={false} searchId={settingsSearchId('Offline')}>
                 <OfflineSettings />
+              </CollapsibleSection>
+
+              <CollapsibleSection
+                title="Import & Export"
+                defaultExpanded={false}
+                searchId={settingsSearchId('Import & Export')}
+              >
+                <SettingsTransfer />
               </CollapsibleSection>
             </div>
 

@@ -1,0 +1,14 @@
+.settings-transfer__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.settings-transfer__failure,
+.settings-transfer__warning {
+  color: var(--color-error);
+}
+
+:root[data-mobile-ui] [data-msheet] .settings-transfer .osrs-btn {
+  min-height: 44px;
+}

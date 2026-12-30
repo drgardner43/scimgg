@@ -1,4 +1,6 @@
-import { isStorageNamespaced, loadSetting, saveSetting } from './storage';
+import { DEVICE_MODE_STORAGE_KEY, isStorageNamespaced, loadSetting, saveSetting } from './storage';
+
+export { DEVICE_MODE_STORAGE_KEY };
 
 /**
  * The user's answer to "is this a phone or tablet", for when detection gets it wrong. Kept out
@@ -7,8 +9,6 @@ import { isStorageNamespaced, loadSetting, saveSetting } from './storage';
 export type DeviceMode = 'auto' | 'mobile' | 'desktop';
 
 const DEVICE_MODES: readonly DeviceMode[] = ['auto', 'mobile', 'desktop'];
-
-export const DEVICE_MODE_STORAGE_KEY = 'osrs-yama-device-mode';
 
 function parseDeviceMode(value: unknown): DeviceMode {
   return DEVICE_MODES.includes(value as DeviceMode) ? (value as DeviceMode) : 'auto';

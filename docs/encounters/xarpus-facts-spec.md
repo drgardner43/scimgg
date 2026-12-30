@@ -194,6 +194,62 @@ A landing throws one or two at every scale. **The first goes to the next player 
 
 **An attack on him by anyone brings a spit on time**, not only the target's. In P24 it was on time all 291 times that only teammates attacked as he aimed and all 232 times the target did, and all 115 with no attack but an earlier spit throwing splatters. With nothing at all, 61 of 61 were late. So late spits get rarer with the team: 52% alone in B81, 42% in duos, 15% in trios, 14% with four and 8% with five.
 
+### Where a team stands
+
+From 136 Normal Blert rooms of December 2026, 46 trios, 47 of four and 43 of five, with 348 players who made six or more scythe swings in phase 2. A side is the direction from his centre, and the middle tile the one beside him in his own row or column. He reads the tiles players end the tick before his aim on, called his read here.
+
+- **Apart.** Two players of a trio or a room of four hold one tile on under 1% of ticks.
+- **Every five ticks.** 208 of the 348 made at least 85% of their swings exactly 5 ticks apart. The others mostly step back on every read and swing a tick late when the two meet. The next two points are about the 208.
+- **Back for every spit.** On reads they did not swing on, they ended the tick away from him 3,592 times of 3,825, and as often when the spit was another player's: 628 of 655 when it was for the one two turns before them.
+- **Dragged onto a pool.** A swing falls on his read one time in four or five. They made it from the middle tile of a side 742 times of 875, and the next one from the same tile 493 of 667. When a pool was under them, 581 times, they had come onto it on that very tick in all but 10, from the tile behind it in 506, and all but 3 were off it on the next. Attacking from behind the pool is what takes them onto it.
+- **The cleanest.** 168 players made twelve or more swings and lost at most one tick. They are out for the read alone on 84% of their step backs, and go back to the tile they came from on 70%. The next step back is to the same tile on 59%, next to it on 19% and farther on 23%. 62% of them step back on two sides at least twice each, and 35% keep to one.
+- **Corners cut.** Of all 6,284 step backs of those with twelve or more swings, 336 were to the tile 4 out and 4 across from his centre, and 3 to the outer corner at 5 and 5.
+- **Two moves a spit.** Between two reads they do not swing on, those players move twice, out and in again, 95% of the time.
+- **Straight to the tile.** Of their 182 swings on a read from a tile with no pool on it, they were on that tile for two ticks or more before it in 40% and one tick in 13%, and arrived with the swing in the rest. In 59 it was not a middle tile but one two along from it.
+- **Not in step.** Scythes of one room mostly swing on different ticks: of 158 pairs that keep a steady five, 59 share theirs. How they opened decides it.
+
+The acid of these rooms keeps the times above. 3,317 of 3,323 spits come 4 ticks apart. All 3,332 that could be matched land on their tick or one later, and the [late rule](#late-spits) is right for 3,228 of them. Of the rest, 102 it calls late came on time, as an unrecorded thrall would explain. 4,928 of 5,026 splatters land `d + 1` ticks after their spit, 92 a tick later and 6 up to a tick earlier.
+
+### Who ranges
+
+From the same 136 rooms and one of the user's own.
+
+- **Ranged while he spits.** 3,208 of 3,600 blowpipe attacks came from the outer ring, 7 tiles from his centre and the farthest it reaches. 118 of the 140 players who mostly ranged wore full Void.
+- **Melee once he stares.** 120 of 137 such players changed to melee weapons for the stare, and 105 of those wore no Void by then.
+- **All five beside him.** In 17 of the 43 rooms of five every player made at least 80% of their attacks from beside him while he spat.
+
+### Five beside him
+
+The 17 of those rooms of five in which all fight beside him, while he spits.
+
+- **Sides.** By the side each swings from most, the five split 2-1-1-1 in 10 rooms, 2-2-1 in 5 and 3-1-1 in 2. 89% of swings come from the player's main side.
+- **A row of pools.** They step back two tiles behind where they swing from, 5 from his centre, on 89% of reads they do not swing on. The next step back is to the same tile on 68%, and the one beside it on 23%, 19% farther the way the row goes and 4% back. So a tile is used about four times, until it is a pool.
+- **Round the corner.** 44% swing at least twice from a second side. All 53 changes were to the side next to it, and 34 came 60 ticks or more after he got up, by which time a row is 4 or 5 tiles from where it began.
+- **In and out.** They are beside him the tick before the read (86%) and the tick after it (92%), and come back to the tile they left on 85%.
+
+### How a team plays the stare
+
+291 players of those rooms made six or more scythe swings in it. 90 of them never lost a tick.
+
+- **Across before he turns.** With a swing due on the tick after a turn, players ended the tick before the turn in the quadrant he was about to leave 343 times of 374, and with one due on the turn itself 141 of 164. With 3 ticks to spare it is 133 of 322, and with 4 it is 5 of 174: there is time to go after seeing where he looks.
+- **Little walking.** 119 players who made six or more swings in the stare and lost at most one tick ran 3.9 tiles for every 8 ticks, and came back within a stare to a tile they had left in 15% of stares. They swing from the tile next to a middle one, by the line between two quadrants, 96% of the time.
+- **Under him** they spent 183 of 12,060 ticks.
+
+### How a team opens
+
+From the same 136 rooms and one of the user's own. Ticks count from the one he gets up on, and the first attack is on the next, from beside him. 335 of 436 players who began with an Elder maul or a Dragon warhammer made it on tick 1, and 60 on tick 2.
+
+| Attacks | Players | On ticks |
+| --- | --- | --- |
+| Elder maul, then the Scythe | 83 | 1, 7, 12 |
+| Elder maul, Tonalztics of Ralos, then the Scythe | 57 | 1, 7, 13 |
+| Elder maul, Bandos godsword, then the Scythe | 50 | 1, 7, 13 |
+| Elder maul twice, then the Scythe | 44 | 1, 7, 13 |
+| Scythe, Tonalztics of Ralos, then the Scythe | 30 | 1, 6, 12 |
+| Dragon warhammer twice, then the Scythe | 14 | 1, 7, 13 |
+
+The weapons are what was seen, and that these were special attacks is taken from their being used once or twice and then put away: 306 of 352 Scythe players attacked with nothing else after tick 14. Each of these but the Scythe takes 6 ticks. So a team falls into two rhythms, a tick apart. His first read is on tick 7, and what is made then comes from the middle tile of a side, the Ralos too: 48 of 54 throws.
+
 ### Hits
 
 - **Acid, pools and droppings** hit every player they reach, each by the tile they ended the last tick on, whether or not the spit was theirs. No player in reach was spared in P24: 230 of 230 at a landing and 298 of 298 on a pool.

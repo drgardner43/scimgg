@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { useEscapeLayer } from '../hooks/useEscapeLayer';
 import { RESET_BUTTON } from '../resourcePack';
 import type { Coordinate } from '../types/simulation';
-import { loadSetting, saveSetting } from '../util/storage';
+import { loadSetting, type SettingKey, saveSetting } from '../util/storage';
 import { PixelSprite } from './PixelSprite';
 import {
   fitSpawnMapTileSize,
@@ -34,7 +34,7 @@ function subscribeRotation(listener: () => void) {
   rotationListeners.add(listener);
   return () => rotationListeners.delete(listener);
 }
-function useSpawnMapRotation(settingKey: string) {
+function useSpawnMapRotation(settingKey: SettingKey) {
   const rotation = useSyncExternalStore(
     subscribeRotation,
     () => spawnMapRotation(loadSetting(settingKey)),
@@ -115,7 +115,7 @@ export interface SpawnLayoutMapProps<K extends string> {
   readonly actions?: React.ReactNode;
   readonly caption?: React.ReactNode;
   /** The setting that remembers this encounter's map turn, so each encounter keeps its own. */
-  readonly rotationSetting: string;
+  readonly rotationSetting: SettingKey;
 }
 
 /**
