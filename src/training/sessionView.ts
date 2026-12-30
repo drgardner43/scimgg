@@ -77,19 +77,22 @@ export interface TrainingSessionView {
    */
   readonly verdictWaitMs?: number | null;
   /**
-   * The run is over and nothing starts by itself: a whole fight (`purpose: 'fight'`) rests on its
-   * ending, in a Drill's `verdict` phase or after a Guided run played through, until the learner
-   * restarts (`restart`). False for every lesson that repeats, where {@link verdictWaitMs} says when.
+   * The run is over now and nothing starts by itself: a lesson that rests at its end
+   * ({@link drillRepeats} false) does so in a Drill's `verdict` phase or after a Guided run played
+   * through, until the learner restarts (`restart`). A lesson that repeats says when in {@link verdictWaitMs}.
    * The session always sets it; optional only so hand-built views compile.
    */
   readonly awaitsRestart?: boolean;
-  readonly pauseAfterAttempt?: true;
+  /** The lesson's own rule ({@link drillRepeats}), whatever the run is doing: its Drill starts again by itself. */
+  readonly drillRepeats: boolean;
   /** A paused lesson's feedback stays with the attempt, even if the player continues unscored. */
   readonly attemptEnd?: {
     readonly passed: boolean;
     readonly reason: string | null;
     readonly tip: string | null;
     readonly fight: 'paused' | 'playing' | 'ended';
+    /** The player fought on after the attempt, unscored; false while the fight is still the attempt's own. */
+    readonly continued: boolean;
     readonly measures: CycleReport['measures'];
   };
   /**
@@ -740,6 +743,7 @@ export function fakeTrainingView(overrides: Partial<TrainingSessionView> = {}): 
     missed: null,
     verdictWaitMs: null,
     awaitsRestart: false,
+    drillRepeats: true,
     note: null,
     stats: { unit: 'attempt', attempts: 0, cleanPasses: 0 },
     recent: [],
@@ -765,6 +769,14 @@ export function fakeTrainingView(overrides: Partial<TrainingSessionView> = {}): 
   return deepFreeze(view);
 }
 
+/**
+ * Whether a lesson's Drill starts again by itself. A whole fight and a lesson that pauses after its
+ * attempt rest at their end instead, in Drill and in Guided, until the learner restarts.
+ */
+export function drillRepeats(lesson: Pick<Tech, 'purpose' | 'pauseAfterAttempt'>): boolean {
+  return lesson.purpose !== 'fight' && lesson.pauseAfterAttempt !== true;
+}
+
 /** One row of the Tech picker. */
 export interface TechListing {
   readonly id: string;
@@ -779,7 +791,8 @@ export interface TechListing {
   readonly progress: TechProgress | null;
   /** What the player wants from it, its picker group; null when it has none. */
   readonly purpose: TechPurpose | null;
-  readonly pauseAfterAttempt?: true;
+  /** Whether its Drill starts again by itself, as the running lesson's view says it. */
+  readonly drillRepeats: boolean;
   /** The mechanic or style it is about, one short label; null when it names none. */
   readonly topic: string | null;
   /**
@@ -805,7 +818,7 @@ export function listTechs(techs: readonly Tech[], encounterKind: string): readon
       unit: judgedUnit(tech),
       progress: progress.get(tech.id) ?? null,
       purpose: tech.purpose ?? null,
-      ...(tech.pauseAfterAttempt && { pauseAfterAttempt: true as const }),
+      drillRepeats: drillRepeats(tech),
       topic: tech.topic ?? null,
       topicInfo: (tech.topic && tech.situation.trainingMenu?.topics[tech.topic]) || null,
       about: tech.about ?? null,

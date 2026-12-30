@@ -2,6 +2,7 @@ import { type CSSProperties, Fragment, type ReactNode, useLayoutEffect, useMemo,
 import { baseEncounterKind } from '../encounters/catalog';
 import { ESC_PRIORITY, useEscapeLayer } from '../hooks/useEscapeLayer';
 import type { TrainingStartMode } from '../hooks/useTraining';
+import { drillDetail } from '../training/components/stripModel';
 import { TrainingChevron } from '../training/components/TrainingChevron';
 import type { TechListing } from '../training/sessionView';
 import { getStartableTutorials, TRAINING_COURSES } from '../tutorial/content';
@@ -30,7 +31,7 @@ export const TRAINING_PANEL_WIDTH_PX = 440;
 const starts = [
   ['watch', 'Watch', 'Pause or step through the example.'],
   ['guided', 'Guided', 'Play with pauses at each decision.'],
-  ['drill', 'Drill', 'Play at full speed. Repeats automatically.'],
+  ['drill', 'Drill', null],
 ] as const;
 
 // Short chooser labels and outcomes; the tours themselves own their step copy.
@@ -448,7 +449,6 @@ function LessonPage({
   const { ways } = lessonPageOf(lesson);
   const others = ways.flatMap((id) => lessons.filter((t) => t.id === id && t !== lesson));
   const lead = lesson.topicInfo?.payoff ?? lesson.about;
-  const repeats = !lesson.pauseAfterAttempt && lesson.purpose !== 'fight';
   return (
     <section className="tp-lesson" data-lesson-id={lesson.id} data-preview-tech-id={watching ? lesson.id : undefined}>
       <div className="tp-reading" {...sheet.body}>
@@ -510,9 +510,7 @@ function LessonPage({
                     ? 'Watching the example on repeat.'
                     : mode === 'watch' && docked
                       ? 'See the example on repeat.'
-                      : mode === 'drill' && !repeats
-                        ? 'Play at full speed. Pause for results.'
-                        : detail}
+                      : (detail ?? drillDetail(lesson.drillRepeats))}
                 </span>
               </div>
             );

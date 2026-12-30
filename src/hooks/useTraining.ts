@@ -63,6 +63,8 @@ export interface UseTrainingParams {
 }
 
 export interface UseTrainingReturn {
+  /** Names the running session: another start is another one, of the same lesson too. Null when none runs. */
+  readonly sessionId: string | null;
   /** The running session's view; null when none runs. */
   readonly view: TrainingSessionView | null;
   readonly controls: TrainingControls | null;
@@ -110,6 +112,7 @@ export interface UseTrainingReturn {
 }
 
 interface Running {
+  readonly id: string;
   readonly tech: Tech;
   readonly session: TrainingSession<ReplayFrame>;
   readonly host: AppTrainingHost;
@@ -118,7 +121,7 @@ interface Running {
   readonly preview: boolean;
 }
 
-/** Numbers sessions, so one session's ghost identities never repeat another's. */
+/** Numbers sessions, so one session's identity, and its ghosts', never repeats another's. */
 let sessionSerial = 0;
 
 const NO_VIEW = (): TrainingSessionView | null => null;
@@ -221,7 +224,9 @@ export function useTraining({
         runningRef.current = null;
         setRunning(null);
       });
+      const id = `training-${++sessionSerial}`;
       const next: Running = {
+        id,
         tech,
         host,
         session: new TrainingSession(tech, host, mode === 'drill' ? 'solo' : mode === 'preview' ? 'watch' : mode, {
@@ -231,7 +236,7 @@ export function useTraining({
           builtOn: techs.find((candidate) => candidate.id === tech.buildsOn) ?? null,
         }),
         preview: mode === 'preview',
-        ghost: new GhostInputSource(`training-${++sessionSerial}`),
+        ghost: new GhostInputSource(id),
       };
       seam.setRestart(() => next.session.restart());
       runningRef.current = next;
@@ -439,6 +444,7 @@ export function useTraining({
   }, [seam]);
 
   return {
+    sessionId: running?.id ?? null,
     view,
     controls,
     runningTechId: running?.tech.id ?? pending?.tech.id ?? null,

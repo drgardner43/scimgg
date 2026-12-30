@@ -1119,6 +1119,17 @@ describe('App from a drill into a lesson', () => {
       expect(document.querySelector('[data-training-menu]')).toBeNull();
       expect(anyLessonExit()).toBe(false);
 
+      // The menu's Exit ends the example and closes the chooser it plays beside.
+      act(() => harness().ui.openTutorialPicker());
+      fireEvent.click(techRow('yama-mage-prayers') ?? expect.fail('No lesson row'));
+      fireEvent.click(lessonsButton('Watch'));
+      fireEvent.click(screen.getByRole('button', { name: 'Play example' }));
+      await waitFor(() => expect(harness().engine.playerEquipment).toEqual(lessonGear));
+      fireEvent.click(menuButton('Exit lesson') ?? expect.fail("Missing the menu's Exit lesson"));
+      await waitFor(() => expect(harness().engine.playerEquipment).toEqual(melee.equipment));
+      expect(document.querySelector('[data-training-menu]')).toBeNull();
+      expect(anyLessonExit()).toBe(false);
+
       // Reopened over a preview, a start replaces it and stays once the panel closes.
       act(() => harness().ui.openTutorialPicker());
       fireEvent.click(techRow('yama-mage-prayers') ?? expect.fail('No lesson row'));
@@ -1145,6 +1156,131 @@ describe('App from a drill into a lesson', () => {
       fireEvent.click(within(stripRegion()).getByRole('button', { name: 'Exit lesson' }));
       await waitFor(() => expect(document.querySelector('.training-strip')).toBeNull());
       expect(harness().engine.playerEquipment).toEqual(melee.equipment);
+    } finally {
+      restoreWindowSize();
+    }
+  }, 30000);
+
+  /** The app in the docked layout at `address`, with the harness once its scene is up. */
+  async function renderDocked(address: string, sceneKind: DevHarnessSource['sceneKind']) {
+    cacheBootstrapTestState.isFullyLoaded = true;
+    window.history.replaceState(null, '', address);
+    setWindowSize(1600, 900);
+    const source: { ref: { readonly current: DevHarnessSource | null } | null } = { ref: null };
+    render(<HarnessApp devHarness={{ onReady: (ref) => (source.ref = ref) }} />);
+    const harness = () => source.ref?.current ?? expect.fail('Expected the harness source');
+    await waitFor(() => expect(harness().sceneKind).toBe(sceneKind));
+    return harness;
+  }
+  const chooserOpen = () => document.querySelector('[data-training-menu]') !== null;
+  const leaveQuestion = () => document.querySelector('[data-leave-fight]');
+  /** Watches a lesson from the open chooser, agreeing to leave a fight if asked. */
+  async function watchDocked(id: string) {
+    fireEvent.click(techRow(id) ?? expect.fail(`No lesson row for '${id}'`));
+    fireEvent.click(lessonsButton('Watch'));
+    const confirm = document.querySelector<HTMLElement>('[data-confirm-leave]');
+    if (confirm) fireEvent.click(confirm);
+    await waitFor(() => expect(document.querySelector(`[data-preview-tech-id="${id}"]`)).not.toBeNull());
+  }
+
+  it('keeps an open page of the strip through a cancelled About, and none through a relaunch of the same lesson', async () => {
+    try {
+      const harness = await renderDocked('/yama', 'encounter');
+      act(() => harness().ui.openTutorialPicker());
+      await startDrillFromPicker('yama-mage-prayers');
+      const aids = () => document.querySelector('.ts-options');
+      for (const mode of ['Guided', 'Drill']) {
+        fireEvent.click(within(stripRegion()).getByRole('button', { name: 'Visual aids' }));
+        expect(aids()).not.toBeNull();
+        const page = aids();
+        fireEvent.click(within(stripRegion()).getByRole('button', { name: 'About this lesson' }));
+        fireEvent.click(lessonsButton('Close lessons'));
+        expect(aids()).toBe(page);
+
+        const run = harness().engine;
+        fireEvent.click(within(stripRegion()).getByRole('button', { name: 'About this lesson' }));
+        fireEvent.click(lessonsButton(mode));
+        expect(aids()).toBe(page);
+        fireEvent.click(document.querySelector<HTMLElement>('[data-confirm-leave]') ?? expect.fail('Not asked'));
+        await waitFor(() =>
+          expect(document.querySelector('.training-strip')).toHaveAttribute(
+            'data-mode',
+            mode === 'Drill' ? 'solo' : 'guided',
+          ),
+        );
+        expect(harness().engine).toBe(run);
+        expect(aids(), mode).toBeNull();
+      }
+    } finally {
+      restoreWindowSize();
+    }
+  }, 30000);
+
+  it('closes the docked chooser when the player goes elsewhere, never for the scene its own example loads', async () => {
+    try {
+      const harness = await renderDocked('/', 'lobby');
+      const openYama = () => {
+        act(() => harness().ui.openTutorialPicker());
+        if (!techRow('yama-mage-prayers')) fireEvent.click(getByLabel('button', /^Yama/));
+      };
+      // From the lobby the example loads its own fight beside the open chooser.
+      openYama();
+      await watchDocked('yama-mage-prayers');
+      expect(harness().encounterKind).toBe('yama_p3');
+      expect(chooserOpen()).toBe(true);
+
+      // Menu > Encounters, over the playing example.
+      browseColosseum();
+      fireEvent.click(pickerButton(START));
+      await waitFor(() => expect(harness().encounterKind).toBe('sol_heredit'));
+      await waitFor(() => expect(harness().sceneKind).toBe('encounter'));
+      expect(chooserOpen()).toBe(false);
+      expect(anyLessonExit()).toBe(false);
+
+      // Leaving that fight was never agreed to.
+      const fight = harness().engine;
+      openYama();
+      fireEvent.click(techRow('yama-mage-prayers') ?? expect.fail('No lesson row'));
+      fireEvent.click(lessonsButton('Watch'));
+      expect(leaveQuestion()).not.toBeNull();
+      expect(harness().engine).toBe(fight);
+      fireEvent.click(document.querySelector<HTMLElement>('[data-confirm-leave]')!);
+      await waitFor(() => expect(document.querySelector('[data-preview-tech-id]')).not.toBeNull());
+
+      // A route change (the browser's Back), then the menu's way to the lobby.
+      act(() => {
+        window.history.replaceState(null, '', '/colosseum/');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+      await waitFor(() => expect(harness().sceneKind).toBe('encounter'));
+      expect(harness().encounterKind).toBe('sol_heredit');
+      expect(chooserOpen()).toBe(false);
+      act(() => harness().ui.openTutorialPicker());
+      fireEvent.click(menuButton('Return to Lobby') ?? expect.fail("Missing the menu's Return to Lobby"));
+      fireEvent.transitionEnd(document.querySelector('.exit-fade-overlay') ?? expect.fail('Missing the exit fade'));
+      await waitFor(() => expect(harness().sceneKind).toBe('lobby'));
+      expect(chooserOpen()).toBe(false);
+    } finally {
+      restoreWindowSize();
+    }
+  }, 30000);
+
+  it('asks again after Learn sets the same fight up afresh, over the example agreed to before', async () => {
+    try {
+      const harness = await renderDocked('/yama', 'encounter');
+      const learn = async () => {
+        act(() => harness().ui.openEncounterPicker());
+        fireEvent.click(pickerButton('Learn'));
+        await waitFor(() => expect(harness().engine.isTutorialPaused()).toBe(true));
+      };
+      await learn();
+      await watchDocked('yama-mage-prayers');
+      await learn();
+      expect(chooserOpen()).toBe(true);
+      expect(document.querySelector('[data-lesson-id]')).toBeNull();
+      fireEvent.click(techRow('yama-mage-prayers') ?? expect.fail('No lesson row'));
+      fireEvent.click(lessonsButton('Watch'));
+      expect(leaveQuestion()).not.toBeNull();
     } finally {
       restoreWindowSize();
     }

@@ -464,8 +464,9 @@ judges: a reminder is not part of it. A lesson's page leads with the payoff and 
 goal; a lesson without a topic leads with `about`. `listTechs` gives a chooser `topicInfo` and `about`,
 and its search reads the title, the topic, both of its lines and `about` (`lessonSearchText`).
 
-A lesson with purpose `fight` is the one kind that does not start again by itself
-([Endings](#endings)).
+A Drill starts again by itself, except in a whole fight (purpose `fight`) and in a lesson with
+`pauseAfterAttempt`, which rest at their end (`drillRepeats`, [Endings](#endings)). The chooser and
+the running lesson both say which from that one rule.
 
 **Paths.** An encounter has at most one introductory path: its `learn` Techs, in `buildsOn` order.
 Each method is a path of its own: the `method` Techs of one exact encounter kind (a contract is
@@ -615,8 +616,10 @@ Nothing the framework says while the fight runs changes faster than it can be re
 - **A short lesson with `pauseAfterAttempt`** holds the fight after the attempt in Drill or Guided.
   Drill records its usual result. Guided shows feedback without counting an attempt. Try again
   resets the situation. Keep fighting resumes from the same tick without judging further play.
-  It is available while the fight is still going. Lessons with repeated sections or ending signals
-  use their own cycle and ending rules.
+  It is available while the fight is still going. If the fight's end cuts the attempt off, the strip
+  shows the same verdict and feedback without Keep fighting; once the player has fought on, that
+  fight's end is not the attempt's (`attemptEnd.continued`). Lessons with repeated sections or
+  ending signals use their own cycle and ending rules.
 - **A whole fight** (`purpose: 'fight'`) does not start again by itself. When it ends, in a Drill
   or in Guided, it rests on its ending with the clock held and input blocked until the learner
   restarts (`awaitsRestart`, `holdAtEnd`).
@@ -644,7 +647,8 @@ Nothing the framework says while the fight runs changes faster than it can be re
 | Receipts, recent results, the reviewable miss, the last verdict | The session object | Gone when the session ends: on exit, or when another lesson starts. |
 | The fight's recording | Not kept | A training run is recorded under the `training` run purpose (`RunPurpose` in `src/hooks/useReplay.ts`): only a bounded display history (`TRAINING_DISPLAY_FRAMES`). |
 
-A lesson that pauses for results offers **Save replay** before retrying or continuing the fight.
+A lesson that pauses for results offers **Save replay** until the player retries or keeps fighting.
+After that the recording is no longer the attempt's alone, so it is not offered again.
 [The download](../../src/replay/lessonReplay.ts) uses the attempt's display frames for a
 standalone HTML tile viewer. It includes positions, steps, attacks, damage and visible lesson
 markers. It opens locally and sends no data to a server. It carries no input stream or run
@@ -716,8 +720,11 @@ read current progress when a fight's page opens (`listTechs`).
 - Browsing starts nothing and stores nothing. A start that would leave a fight, lesson or tour asks
   first. Cancel keeps the page open and the run intact. The rail's **About** opens the current lesson
   page, and a practice offer in Results opens the offered lesson's page. Closing either returns to the
-  same run. **Lessons** and **Other lessons** open the list. Retries, replay and mode changes on the
-  rail do not go through the chooser.
+  same run, with whatever page the strip had open; a start is a new session, whose strip opens clean
+  (`sessionId`). Going elsewhere while the chooser is open (another encounter, the lobby, a route)
+  closes it, so its example, page and agreed leave never reach the next fight; the scene a lesson or
+  its preview loads keeps it. **Lessons** and **Other lessons** open the list. Retries, replay and
+  mode changes on the rail do not go through the chooser.
 
 How the chooser fits the app's modals is in [Modal family](modal-family.md).
 

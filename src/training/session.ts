@@ -62,6 +62,7 @@ import {
   type CycleView,
   cycleName,
   deepFreeze,
+  drillRepeats,
   type ErrorView,
   type GuidedView,
   judgedUnit,
@@ -213,6 +214,8 @@ interface Run {
   lastTick: number;
   /** Only a settled, paused lesson can hand its live fight back to the player. */
   fight: 'paused' | 'playing' | 'ended';
+  /** The player took it back (`keepFighting`): what follows, its end included, is not the attempt's. */
+  continued: boolean;
   update: JudgeUpdate | null;
   /** The lesson's count running on the latest sample (`TrainingSessionView.count`). */
   count: CountView | null;
@@ -495,7 +498,7 @@ export class TrainingSession<Frame = unknown> {
     this.openEnded = practicesOpenEnded(lesson);
     this.builtOn = options.builtOn ?? null;
     this.sectionNames = sectionNamesOf(lesson);
-    this.restsAtEnd = lesson.purpose === 'fight' || lesson.pauseAfterAttempt === true;
+    this.restsAtEnd = !drillRepeats(lesson);
     this.practiceRefs = practiceRefsOf(lesson);
     this.performer = scriptedPerformer(exampleTake(this.tech), this.tech);
     this.progress = loadTechProgress(lesson.id, lesson.goalVersion);
@@ -582,6 +585,7 @@ export class TrainingSession<Frame = unknown> {
     const run = this.run;
     if (this.exited || run === null || this.snapshot.attemptEnd?.fight !== 'paused') return;
     run.fight = 'playing';
+    run.continued = true;
     this.host.setLearnerInput('allowed');
     this.host.releaseClock('player');
     this.publish();
@@ -1028,6 +1032,7 @@ export class TrainingSession<Frame = unknown> {
       seekTick,
       lastTick: seekTick,
       fight: 'paused',
+      continued: false,
       update: null,
       count: this.countOn(boundary.sample, null),
       starts: new Map(),
@@ -2296,7 +2301,6 @@ export class TrainingSession<Frame = unknown> {
         ? run.judge.result()
         : null;
     const view: TrainingSessionView = {
-      ...(this.lesson.pauseAfterAttempt && { pauseAfterAttempt: true as const }),
       ...(attemptEnd &&
         run && {
           attemptEnd: {
@@ -2306,6 +2310,7 @@ export class TrainingSession<Frame = unknown> {
               ? null
               : this.tipFor(attemptEnd.verdict.evidence, attemptEnd.verdict.untipped),
             fight: run.fight,
+            continued: run.continued,
             measures: attemptEnd.cycles.flatMap(({ report }) => report?.measures ?? []),
           },
         }),
@@ -2332,6 +2337,7 @@ export class TrainingSession<Frame = unknown> {
       missed: run?.kind === 'solo' && (live || this.phase === 'verdict') ? this.misses.line : null,
       verdictWaitMs: this.mode === 'solo' && this.phase === 'verdict' ? this.verdictWaitMs : null,
       awaitsRestart: this.awaitsRestart(),
+      drillRepeats: !this.restsAtEnd,
       reports: this.reports,
       stats: {
         unit: judgedUnit(tech),

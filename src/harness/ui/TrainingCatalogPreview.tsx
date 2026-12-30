@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { TutorialPickerModal } from '../../components/TutorialPickerModal';
 import { type TrainingFight, trainingFights } from '../../components/trainingCourses';
-import type { TechListing } from '../../training/sessionView';
+import { drillRepeats, type TechListing } from '../../training/sessionView';
 
 // Display data only, not Techs: no run, registry entry, storage or encounter setup is created.
 const names = [
@@ -81,6 +81,7 @@ function listing(
     title,
     about,
     purpose,
+    drillRepeats: drillRepeats({ purpose: purpose ?? undefined }),
     topic,
     topicInfo:
       topic && methodPayoffs[topic]

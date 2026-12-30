@@ -683,13 +683,14 @@ describe('Practice console', () => {
     const { c, onLessons } = mount(
       run([miss], {
         phase: 'verdict',
-        pauseAfterAttempt: true,
+        drillRepeats: false,
         awaitsRestart: true,
         attemptEnd: {
           passed: false,
           reason: 'You moved too late.',
           tip: 'Move a tick earlier.',
           fight: 'paused',
+          continued: false,
           measures: [{ name: 'Swings', count: 3 }],
         },
       }),
@@ -704,6 +705,60 @@ describe('Practice console', () => {
     expect(c.restart).toHaveBeenCalledOnce();
     expect(c.keepFighting).toHaveBeenCalledOnce();
     expect(onLessons).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    // [the fight, played on after the attempt, the verdict and its feedback, Keep fighting, Save replay]
+    ['paused', false, true, true, true],
+    ['ended', false, true, false, true],
+    ['playing', true, false, false, false],
+    ['ended', true, false, false, false],
+  ] as const)('ends a scored attempt with the fight %s (played on: %s)', (fight, continued, feedback, keep, save) => {
+    const onSaveReplay = vi.fn();
+    const reason = 'The fight ended at tick 20 before the lesson was complete.';
+    const attemptEnd = { passed: false, reason, tip: 'Stay behind the pillar.', fight, continued };
+    render(
+      <TrainingStrip
+        onLessons={vi.fn()}
+        controls={controls()}
+        onSaveReplay={onSaveReplay}
+        view={run([], {
+          phase: 'verdict',
+          drillRepeats: false,
+          awaitsRestart: true,
+          attemptEnd: { ...attemptEnd, measures: [{ name: 'Swings', count: 3 }] },
+        })}
+      />,
+    );
+    for (const text of [`Missed. ${reason}`, attemptEnd.tip, 'Swings 3']) {
+      if (feedback) expect(strip()).toHaveTextContent(text);
+      else expect(strip()).not.toHaveTextContent(text);
+    }
+    if (feedback) expect(strip()).not.toHaveTextContent('The lesson is complete.');
+    else expect(strip()).toHaveTextContent('The lesson is complete.');
+    expect(!!screen.queryByRole('button', { name: 'Keep fighting' })).toBe(keep);
+    expect(strip().textContent!.includes('Keep fighting for')).toBe(keep);
+    expect(!!screen.queryByRole('button', { name: 'Save replay' })).toBe(save);
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
+  });
+
+  it.each([true, false])('says a Drill repeats only where it does (%s), live, set up again or offered', (repeats) => {
+    const said = (view: Partial<TrainingSessionView>) => {
+      const { unmount } = mount(run([miss], { drillRepeats: repeats, ...view }));
+      const text = strip().textContent!;
+      unmount();
+      return text;
+    };
+    expect(said({}).includes('Auto-repeat')).toBe(repeats);
+    expect(said({ phase: 'preparing' }).includes('Auto-repeat')).toBe(repeats);
+    const offered = said({
+      mode: 'guided',
+      phase: 'ready',
+      guided: { state: 'done', hold: null, playedThrough: true },
+    });
+    expect(offered).toContain(
+      repeats ? 'Play at full speed. Repeats automatically.' : 'Play at full speed. Pause for results.',
+    );
   });
 
   it('shows a clean verdict before a short drill repeats', () => {

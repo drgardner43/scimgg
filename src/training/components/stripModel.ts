@@ -65,6 +65,11 @@ export interface StripMessage {
   readonly flashKey: string | null;
 }
 
+/** What a Drill is like, before it starts: whether it goes on by itself (`drillRepeats`) or rests at its end. */
+export function drillDetail(repeats: boolean): string {
+  return repeats ? 'Play at full speed. Repeats automatically.' : 'Play at full speed. Pause for results.';
+}
+
 export function verdictKey(verdict: VerdictView): string {
   return `${verdict.tick}:${verdict.sectionId ?? ''}:${verdict.cycle ?? ''}:${verdict.passed ? 'pass' : 'miss'}`;
 }
@@ -143,11 +148,12 @@ export function stripMessage(view: TrainingSessionView): StripMessage {
     };
   }
   if (view.attemptEnd) {
-    const { passed, reason, fight } = view.attemptEnd;
-    if (fight === 'playing')
-      return { tone: 'neutral', lead: 'Free practice.', text: 'The lesson is complete.', flashKey: null };
-    if (fight === 'ended')
-      return { tone: 'neutral', lead: 'Fight ended.', text: 'The lesson is complete.', flashKey: null };
+    const { passed, reason, fight, continued } = view.attemptEnd;
+    // Only what the player fought on into leaves the verdict behind; an end that cut the attempt off is it.
+    if (continued) {
+      const lead = fight === 'playing' ? 'Free practice.' : 'Fight ended.';
+      return { tone: 'neutral', lead, text: 'The lesson is complete.', flashKey: null };
+    }
     return passed
       ? { tone: 'pass', lead: 'Clean run.', text: 'You passed every check in this lesson.', flashKey: null }
       : { tone: 'miss', lead: 'Missed.', text: reason ?? 'You missed a step.', flashKey: null };

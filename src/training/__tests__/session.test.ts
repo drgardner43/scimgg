@@ -172,6 +172,15 @@ describe('TrainingSession in Solo, one-shot', () => {
   });
 });
 
+/** Lets the fight's next tick be its last: the engine commits it and advances no further. */
+function endFightOnNextTick(host: ReturnType<typeof open>['host']): void {
+  const advance = host.engine.advanceTick.bind(host.engine);
+  vi.spyOn(host.engine, 'advanceTick').mockImplementation((target) => {
+    advance(target);
+    vi.spyOn(host.engine, 'canAdvance').mockReturnValue(false);
+  });
+}
+
 describe('a lesson that pauses after an attempt', () => {
   const paused = tech({ ...prayerSwitch, id: 'pause-for-feedback', pauseAfterAttempt: true });
 
@@ -205,6 +214,41 @@ describe('a lesson that pauses after an attempt', () => {
     expect(view().attemptEnd).toMatchObject({ passed: true, fight: 'paused' });
     expect(view().stats).toMatchObject({ attempts: 2, cleanPasses: 1 });
     session.exit();
+  });
+
+  it('tells a scored attempt the fight’s end cut off from the end of the fight played on after it', async () => {
+    const cutOff = open(paused);
+    await cutOff.host.settle();
+    cutOff.session.start();
+    cutOff.host.tick();
+    endFightOnNextTick(cutOff.host);
+    cutOff.host.tick();
+    expect(cutOff.view()).toMatchObject({
+      phase: 'verdict',
+      awaitsRestart: true,
+      attemptEnd: {
+        passed: false,
+        reason: 'The fight ended at tick 20 before the lesson was complete.',
+        fight: 'ended',
+        continued: false,
+      },
+    });
+    // There is no fight left to go on with.
+    cutOff.session.keepFighting();
+    expect(cutOff.view().attemptEnd).toMatchObject({ fight: 'ended', continued: false });
+    expect(cutOff.host.input).toBe('blocked');
+
+    const { host, session, view } = open(paused);
+    await host.settle();
+    session.start();
+    host.tickUntil(() => view().phase === 'verdict');
+    expect(view().attemptEnd).toMatchObject({ fight: 'paused', continued: false });
+    session.keepFighting();
+    host.tick();
+    expect(view().attemptEnd).toMatchObject({ fight: 'playing', continued: true });
+    endFightOnNextTick(host);
+    host.tick();
+    expect(view().attemptEnd).toMatchObject({ passed: false, fight: 'ended', continued: true });
   });
 });
 
@@ -321,11 +365,7 @@ describe('TrainingSession in Solo, open-ended', () => {
     await host.settle();
     session.start();
     host.tick();
-    const advance = host.engine.advanceTick.bind(host.engine);
-    vi.spyOn(host.engine, 'advanceTick').mockImplementation((target) => {
-      advance(target);
-      vi.spyOn(host.engine, 'canAdvance').mockReturnValue(false);
-    });
+    endFightOnNextTick(host);
     const before = views.length;
     host.tick();
     expect(views.length - before).toBe(1);
@@ -927,6 +967,7 @@ describe('views for the UI', () => {
         unit: 'attempt',
         progress: { goalVersion: 1, attempts: 1, successes: 0 },
         purpose: null,
+        drillRepeats: true,
         topic: null,
         topicInfo: null,
         about: null,
@@ -955,6 +996,20 @@ describe('views for the UI', () => {
       }),
       expect.objectContaining({ id: 'step', purpose: 'drill', topic: null, about: null, buildsOn: 'stand' }),
     ]);
+  });
+
+  it('lists whether a Drill starts again by itself, as the running lesson says it', async () => {
+    const policies = [
+      [prayerSwitch, true],
+      [tech({ ...prayerSwitch, id: 'rests-paused', pauseAfterAttempt: true }), false],
+      [tech({ ...prayerSwitch, id: 'rests-fight', purpose: 'fight' }), false],
+    ] as const;
+    for (const [lesson, repeats] of policies) {
+      expect(listTechs([lesson], 'yama_p3')[0].drillRepeats, lesson.id).toBe(repeats);
+      const { session, view } = open(lesson);
+      expect(view().drillRepeats, lesson.id).toBe(repeats);
+      session.exit();
+    }
   });
 
   it('orders an encounter’s topics as its binding declares them, whatever order its Techs come in', () => {

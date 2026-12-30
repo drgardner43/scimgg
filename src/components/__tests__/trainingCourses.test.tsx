@@ -124,6 +124,7 @@ describe('a fight page’s index', () => {
       unit: 'attempt',
       progress: attempts ? { goalVersion: 1, attempts, successes: 0 } : null,
       purpose,
+      drillRepeats: true,
       topic,
       topicInfo: topic
         ? {

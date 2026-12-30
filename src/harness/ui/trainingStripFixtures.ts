@@ -312,6 +312,7 @@ function phaseEnding(change: Partial<TrainingSessionView>): TrainingSessionView 
     phase: 'verdict',
     actions: LIVE_ACTIONS,
     ending: 'Yama is dead. Phase 3 is done.',
+    drillRepeats: false,
     awaitsRestart: true,
     stats: { unit: 'attempt', attempts: 4, cleanPasses: 2 },
     recent: results('-+-+'),
@@ -368,13 +369,14 @@ const FIXTURES = {
     phase: 'verdict',
     actions: LIVE_ACTIONS,
     title: 'Tank by stepping under',
-    pauseAfterAttempt: true,
+    drillRepeats: false,
     awaitsRestart: true,
     attemptEnd: {
       passed: false,
       reason: 'You were in melee range. If your step landed as she attacked, it was a tick late.',
       tip: 'Her attack is 1. Click under on 6, Verzik on 7.',
       fight: 'paused',
+      continued: false,
       measures: [
         { name: 'Scythe swings', count: 4 },
         { name: 'Off-prayer hits', count: 1 },

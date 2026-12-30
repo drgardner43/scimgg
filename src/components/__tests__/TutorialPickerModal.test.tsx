@@ -375,7 +375,7 @@ describe('reading a lesson', () => {
     // Each method is one row, whatever the ways to do it.
     expect([...document.querySelectorAll('[data-tech-id] b')].map((b) => b.textContent)).toEqual([
       'Boak',
-      'Clockwise webs',
+      'Running webs',
       'Tanking',
       'Pogtank at enrage',
       'Pogwebs into Pogtank',
@@ -510,11 +510,14 @@ describe('reading a lesson', () => {
       fireEvent.click(row(east));
       expect(shownLesson()).toBe(east);
     });
-    it('offers the two ways of tanking by the same rule', () => {
+    it('offers the three ways of tanking by the same rule', () => {
       show({ currentSceneKind: 'verzik' });
       fireEvent.click(row('verzik-p3-tank-under'));
       titled('Tank by stepping under');
-      expect(links()).toEqual(['Tank by stepping away']);
+      expect(links()).toEqual(['Tank by stepping away', 'Tank at enrage']);
+      fireEvent.click(link('Tank at enrage'));
+      titled('Tank at enrage');
+      expect(links()).toEqual(['Tank by stepping under', 'Tank by stepping away']);
     });
   });
   it('uses the exercise itself as the introduction for a lesson without a topic', () => {
