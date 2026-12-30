@@ -86,7 +86,7 @@ function listing(
       topic && methodPayoffs[topic]
         ? {
             payoff: methodPayoffs[topic],
-            ...(topic === 'Starting side' && { alternatives: { 'fixture-west': 'West', 'fixture-east': 'East' } }),
+            ...(topic === 'Starting side' && { alternatives: ['fixture-west', 'fixture-east'] }),
           }
         : null,
     buildsOn: null,

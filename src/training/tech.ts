@@ -424,7 +424,7 @@ export function tech(definition: Tech): Tech {
 
 type Fail = (where: string, expected: string, inspect: string) => never;
 
-export function isOneLine(text: string | undefined): boolean {
+function isOneLine(text: string | undefined): boolean {
   return text !== undefined && text.trim() !== '' && !text.includes('\n');
 }
 

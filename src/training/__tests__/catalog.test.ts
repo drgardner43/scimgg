@@ -172,7 +172,7 @@ describe('the Tech catalog', () => {
       },
     };
     /** `Side` as ways to choose between, by lesson id. */
-    const sides = (alternatives: Record<string, string>) => ({
+    const sides = (alternatives: readonly string[]) => ({
       ...menu,
       topics: { ...menu.topics, Side: { payoff: 'Take either side.', alternatives } },
     });
@@ -273,7 +273,7 @@ describe('the Tech catalog', () => {
     });
 
     it('takes independent alternatives where the topic declares them, each free to build on another topic', () => {
-      const ways = sides({ 'side-east': 'East', 'side-middle': 'Middle', 'side-west': 'West' });
+      const ways = sides(['side-east', 'side-middle', 'side-west']);
       const catalog = [
         lesson('lap-1', 'method', 'Lap', undefined, undefined, ways),
         lesson('side-east', 'method', 'Side', undefined, undefined, ways),
@@ -291,29 +291,29 @@ describe('the Tech catalog', () => {
     it.each([
       [
         'a lesson it leaves out',
-        { 'side-east': 'East', 'side-west': 'West' },
+        ['side-east', 'side-west'],
         ['expected every lesson of the method, but side-middle is missing'],
       ],
       [
         "another method's lesson and an unknown id",
-        { 'side-east': 'East', 'side-west': 'West', 'side-middle': 'Middle', 'lap-1': 'Lap', 'side-north': 'North' },
+        ['side-east', 'side-west', 'side-middle', 'lap-1', 'side-north'],
         ['expected only lessons of the method, got lap-1, side-north'],
       ],
       [
         'one lesson',
-        { 'side-east': 'East' },
+        ['side-east'],
         [
           'expected every lesson of the method, but side-west, side-middle is missing',
           'expected at least two to choose between, got 1',
         ],
       ],
       [
-        'a blank label',
-        { 'side-east': 'East', 'side-west': ' ', 'side-middle': 'Middle' },
-        ['expected a one-line label for side-west'],
+        'a lesson twice',
+        ['side-east', 'side-west', 'side-middle', 'side-west'],
+        ['expected each lesson once, got side-west again'],
       ],
-    ] satisfies [string, Record<string, string>, string[]][])('refuses alternatives with %s', (_, labels, problems) => {
-      const ways = sides(labels);
+    ] satisfies [string, string[], string[]][])('refuses alternatives with %s', (_, listed, problems) => {
+      const ways = sides(listed);
       expect(
         validateCatalog(
           [
@@ -327,13 +327,13 @@ describe('the Tech catalog', () => {
       ).toEqual(
         problems.map(
           (problem) =>
-            `method 'Side' (yama_p3) / alternatives: ${problem}. Inspect the binding's trainingMenu.topics['Side'].alternatives: each of its lessons' ids with a short label.`,
+            `method 'Side' (yama_p3) / alternatives: ${problem}. Inspect the binding's trainingMenu.topics['Side'].alternatives: the id of each of its lessons, once.`,
         ),
       );
     });
 
     it('refuses an alternative that builds on another of its topic', () => {
-      const ways = sides({ 'side-east': 'East', 'side-west': 'West', 'side-middle': 'Middle' });
+      const ways = sides(['side-east', 'side-west', 'side-middle']);
       expect(
         validateCatalog(
           [
@@ -349,7 +349,7 @@ describe('the Tech catalog', () => {
     });
 
     it('refuses two descriptions of one topic on one kind, but not on two kinds', () => {
-      const ways = sides({ 'side-east': 'East', 'side-west': 'West' });
+      const ways = sides(['side-east', 'side-west']);
       const reworded = { ...ways, topics: { ...ways.topics, Lap: { payoff: 'Another reason.' } } };
       expect(
         validateCatalog(

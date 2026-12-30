@@ -481,11 +481,11 @@
   color: var(--color-accent-text);
   background: var(--color-surface-hover);
 }
-.tp-ways {
-  margin-bottom: 12px;
-}
-.tp-ways .mechanics-choice-segment {
-  font: inherit;
+.tp-link.tp-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 -8px -4px;
 }
 .tp-lesson-head .tp-link {
   margin-right: -4px;

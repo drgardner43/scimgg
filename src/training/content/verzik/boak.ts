@@ -85,12 +85,15 @@ const SIDES = {
   },
 } as const satisfies Record<string, Side>;
 
-/** Waves the learner meets at random, to see that the pattern stays the same. `turn` is the attack that throws purple. */
-const WAVES = [
-  { name: '1 crab', seeds: { openingPurpleTurn: 3 } },
-  { name: '3 crabs', seeds: { openingNylocas: 3, openingLayout: 1, openingPurpleTurn: 4 } },
-  { name: '5 crabs', seeds: { openingNylocas: 5, openingLayout: 1, openingPurpleTurn: 5 } },
-];
+/**
+ * The attacks purple comes on, so the learner cannot count on one. Always the full wave: Watch shows each in turn. On
+ * these two the pattern costs the Scythe a tick at most; on the third attack it costs two (facts spec, Phase 2 Boak
+ * lessons).
+ */
+const WAVES = [4, 5].map((turn) => ({
+  name: `Purple on attack ${turn}`,
+  seeds: { openingNylocas: 5, openingLayout: 1, openingPurpleTurn: turn },
+}));
 
 function situation(start: Tile, seeds: Situation['baseline']['seeds']): Situation {
   return {

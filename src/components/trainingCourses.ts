@@ -92,23 +92,15 @@ export function lessonSearchText(lesson: TechListing): string {
 }
 
 /**
- * The page a lesson is read on: its own, or the one page of a method whose `alternatives` are chosen
- * between on it. `ways` are those, by lesson id in their topic's order; empty on a lesson's own page.
+ * The page a lesson is read on: its own, or one kept for all the `alternatives` of its method. `ways`
+ * are those, by lesson id in their topic's order; empty on a lesson's own page.
  */
-export function lessonPageOf(lesson: TechListing): {
-  readonly key: string;
-  readonly title: string;
-  readonly ways: readonly { readonly value: string; readonly label: string }[];
-} {
-  const labels = lesson.topicInfo?.alternatives;
+export function lessonPageOf(lesson: TechListing): { readonly key: string; readonly ways: readonly string[] } {
+  const ways = lesson.topicInfo?.alternatives;
   // A drill may share the topic without being one of its ways.
-  if (!lesson.topic || !labels || !Object.hasOwn(labels, lesson.id))
-    return { key: lesson.id, title: lesson.title, ways: [] };
-  return {
-    key: `${lesson.encounter}:${lesson.topic}`,
-    title: lesson.topic,
-    ways: Object.entries(labels).map(([value, label]) => ({ value, label })),
-  };
+  return ways?.includes(lesson.id)
+    ? { key: `${lesson.encounter}:${lesson.topic}`, ways }
+    : { key: lesson.id, ways: [] };
 }
 
 /**
@@ -125,7 +117,7 @@ export interface MethodPath {
   /** What the binding says of it (`TrainingTopic`): what it gets the player, and when to use it. */
   readonly payoff?: string;
   readonly intro?: string;
-  /** Its lessons are independent ways to do it: list the method once, and choose between them on its page. */
+  /** Its lessons are independent ways to do it: list the method once, and switch between them on its page. */
   readonly alternatives?: TrainingTopic['alternatives'];
   /** In `buildsOn` order, and numbered when there is more than one; alternatives in their topic's order. */
   readonly steps: readonly TechListing[];
@@ -203,7 +195,7 @@ export function trainingIndex(techs: readonly TechListing[], order: readonly str
   const methods = [...byMethod]
     .map(([key, group]): MethodPath => {
       const info = group.find((t) => t.topicInfo)?.topicInfo;
-      const ways = info?.alternatives && Object.keys(info.alternatives);
+      const ways = info?.alternatives;
       const steps = ways ? [...group].sort((a, b) => ways.indexOf(a.id) - ways.indexOf(b.id)) : inBuildsOnOrder(group);
       const next = ways && steps.some(attempted) ? undefined : steps.find((t) => !attempted(t));
       return {

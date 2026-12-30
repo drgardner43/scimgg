@@ -385,7 +385,7 @@ describe('reading a lesson', () => {
     click('Show descriptions');
     // The row is already named for the method.
     expect(screen.queryByRole('heading', { name: 'Boak' })).toBeNull();
-    expect(row('verzik-p2-boak-west')).toHaveTextContent('Pop crabs without breaking off Verzik.');
+    expect(row('verzik-p2-boak-west')).toHaveTextContent('Pop crabs safely while you keep hitting Verzik.');
     expect(screen.getByRole('heading', { name: 'Phase 3' })).toBeVisible();
   });
 
@@ -401,52 +401,66 @@ describe('reading a lesson', () => {
     expect(props.onStartTech).not.toHaveBeenCalled();
   });
 
-  describe('a method with ways to choose between', () => {
+  describe('a method with more than one way', () => {
     const [west, east] = ['verzik-p2-boak-west', 'verzik-p2-boak-east'];
-    const way = (name: string) => screen.getByRole('radio', { name });
+    const link = (name: string) => screen.getByRole('button', { name: `Switch to ${name}` });
+    const links = () => [...document.querySelectorAll('.tp-switch')].map((el) => el.textContent!.trim());
+    const titled = (name: string) => expect(screen.getByRole('heading', { name })).toBeVisible();
     const goal = () => document.querySelector('.tp-goal span:not([aria-hidden])')!.textContent;
     const shownLesson = () => document.querySelector<HTMLElement>('[data-lesson-id]')!.dataset.lessonId;
     const about = (id: string) => TECHS.find((t) => t.id === id)!.about!;
 
-    it.each([null, { right: 0 }])('changes only the choice and the goal, starting nothing (dock %j)', (dock) => {
+    it.each([null, { right: 0 }])('links to the other under the intro, starting nothing (dock %j)', (dock) => {
       const onEndPreview = vi.fn();
       const { props } = show({ currentSceneKind: 'verzik', dock, onEndPreview });
       fireEvent.click(row(west));
-      expect(screen.getByRole('heading', { name: 'Boak' })).toBeVisible();
+      titled('West Boak');
       const reading = document.querySelector('.tp-reading')!;
-      const text = reading.textContent;
-      expect(reading.firstElementChild).toBe(
-        dock ? document.querySelector('.tp-lesson .tp-lesson-head') : document.querySelector('.tp-ways'),
-      );
-      expect(way('West')).toBeChecked();
+      const intro = reading.querySelector('.tp-why')!.textContent;
       expect(goal()).toBe(about(west));
-      fireEvent.click(way('East'));
+      expect(link('East Boak').previousElementSibling).toBe(reading.querySelector('.tp-why'));
+      fireEvent.click(link('East Boak'));
       expect(shownLesson()).toBe(east);
-      expect(way('East')).toBeChecked();
-      expect(way('West')).not.toBeChecked();
+      titled('East Boak');
       expect(goal()).toBe(about(east));
-      // The same page, not a new one: its scroll and its words stay.
+      // The same page, not a new one: its scroll and its intro stay, and the link goes back.
       expect(document.querySelector('.tp-reading')).toBe(reading);
-      expect(reading.textContent).toBe(text);
-      expect(screen.getByRole('heading', { name: 'Boak' })).toBeVisible();
-      for (const radio of screen.getAllByRole('radio')) expect(radio.tabIndex).toBe(-1);
+      expect(reading.querySelector('.tp-why')).toHaveTextContent(intro!);
+      expect(links()).toEqual(['West Boak']);
+      expect(link('West Boak').tabIndex).toBe(-1);
+      fireEvent.click(link('West Boak'));
+      titled('West Boak');
+      fireEvent.click(link('East Boak'));
       expect(props.onStartTech).not.toHaveBeenCalled();
       expect(onEndPreview).not.toHaveBeenCalled();
       expect(props.onClose).not.toHaveBeenCalled();
       click('Guided');
       expect(props.onStartTech).toHaveBeenCalledExactlyOnceWith(east, 'guided');
     });
+    it('links to each other way in the topic’s order when there are more than two', () => {
+      const source = stressFights(12).find((fight) => fight.id === 'fixture-0')!;
+      const [first, second, third] = ['fixture-stack-2', 'fixture-stack-0', 'fixture-stack-1'];
+      const topicInfo = { payoff: 'Three ways.', alternatives: [first, second, third] };
+      const lessons = source
+        .lessons()
+        .map((t) => (t.topic === 'Pillar stacks' ? { ...t, buildsOn: null, topicInfo } : t));
+      show({ fights: [{ ...source, lessons: () => lessons }], initialCourseId: source.id, initialTechId: second });
+      const title = (id: string) => lessons.find((t) => t.id === id)!.title;
+      expect(links()).toEqual([title(first), title(third)]);
+      fireEvent.click(link(title(third)));
+      expect(links()).toEqual([title(first), title(second)]);
+    });
     it('opens on the first, then on the one last open, its row selected for either', () => {
       show({ currentSceneKind: 'verzik', dock: { right: 0 } });
       fireEvent.click(row(west));
       expect(shownLesson()).toBe(west);
       expect(row(west)).toHaveAttribute('aria-current', 'true');
-      fireEvent.click(way('East'));
+      fireEvent.click(link('East Boak'));
       expect(row(west)).toBeNull();
       expect(row(east)).toHaveAttribute('aria-current', 'true');
       fireEvent.click(row('verzik-p3-webs'));
       expect(row(east)).not.toHaveAttribute('aria-current');
-      expect(screen.queryByRole('radio')).toBeNull();
+      expect(links()).toEqual([]);
       fireEvent.click(row(east));
       expect(shownLesson()).toBe(east);
       // Another fight's page and back is still the same chooser.
@@ -466,15 +480,14 @@ describe('reading a lesson', () => {
       fireEvent.click(row(west));
       click('Watch');
       // Choosing the other way answers no question for the learner, and starts nothing.
-      fireEvent.click(way('East'));
+      fireEvent.click(link('East Boak'));
       expect(document.querySelector('[data-leave-fight]')).toBeNull();
       expect(props.onStartTech).not.toHaveBeenCalled();
       click('Watch');
       click('Play example');
       rerender(<TutorialPickerModal {...props} fightInProgress={false} previewTechId={east} />);
-      fireEvent.click(way('East'));
       expect(props.onStartTech).toHaveBeenCalledExactlyOnceWith(east, 'preview');
-      fireEvent.click(way('West'));
+      fireEvent.click(link('West Boak'));
       expect(props.onStartTech).toHaveBeenCalledTimes(2);
       expect(props.onStartTech).toHaveBeenLastCalledWith(west, 'preview');
       expect(onEndPreview).not.toHaveBeenCalled();
@@ -488,8 +501,8 @@ describe('reading a lesson', () => {
     });
     it('opens About and practice offers on their own way, and marks the method of the running lesson', () => {
       const { unmount } = show({ currentSceneKind: 'verzik', initialTechId: east, runningTechId: east });
-      expect(screen.getByRole('heading', { name: 'Boak' })).toBeVisible();
-      expect(way('East')).toBeChecked();
+      titled('East Boak');
+      expect(links()).toEqual(['West Boak']);
       unmount();
       // From the rail's Lessons, the list: its row goes back to the way that is running.
       show({ currentSceneKind: 'verzik', runningTechId: east });
@@ -500,8 +513,8 @@ describe('reading a lesson', () => {
     it('offers the two ways of tanking by the same rule', () => {
       show({ currentSceneKind: 'verzik' });
       fireEvent.click(row('verzik-p3-tank-under'));
-      expect(screen.getByRole('heading', { name: 'Tanking' })).toBeVisible();
-      expect(screen.getAllByRole('radio').map((el) => el.textContent)).toEqual(['Step under', 'Step away']);
+      titled('Tank by stepping under');
+      expect(links()).toEqual(['Tank by stepping away']);
     });
   });
   it('uses the exercise itself as the introduction for a lesson without a topic', () => {

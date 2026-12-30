@@ -12,10 +12,10 @@ export const trainingMenu = {
   summary: 'Boak the Phase 2 crabs, run webs and tank Phase 3.',
   topics: {
     Boak: {
-      payoff: 'Pop crabs without breaking off Verzik.',
+      payoff: 'Pop crabs safely while you keep hitting Verzik.',
       intro:
-        'On the purple throw, your team runs a set route on each side of her. West takes the north crabs and east takes the south. You run the full route whatever spawns.',
-      alternatives: { 'verzik-p2-boak-west': 'West', 'verzik-p2-boak-east': 'East' },
+        'On the purple throw, your team runs a set route on each side of her. West takes the north crabs and east takes the south. You run the full route whatever spawns. It usually costs a tick or two.',
+      alternatives: ['verzik-p2-boak-west', 'verzik-p2-boak-east'],
       listHeading: 'Phase 2',
     },
     Webs: {
@@ -27,7 +27,7 @@ export const trainingMenu = {
     Tanking: {
       payoff: "Avoid Verzik's melee before enrage.",
       intro: 'Step under her between swings to keep her still, or step away to pull her along with you.',
-      alternatives: { 'verzik-p3-tank-under': 'Step under', 'verzik-p3-tank-away': 'Step away' },
+      alternatives: ['verzik-p3-tank-under', 'verzik-p3-tank-away'],
       listHeading: 'Phase 3',
     },
     Pogtank: {

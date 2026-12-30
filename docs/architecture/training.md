@@ -453,7 +453,7 @@ A binding lists its topics in the fight's teaching order (`Situation.trainingMen
 |---|---|
 | `payoff` | What the method or mechanic gets the player, in one line |
 | `intro` | Optional: when to use it, or a caveat, in one paragraph |
-| `alternatives` | Set when its lessons are independent ways to do it, not successive steps: each lesson's id with a short label, in the order to offer them |
+| `alternatives` | Set when its lessons are independent ways to do it, not successive steps: the id of each, in the order to offer them |
 | `listHeading` | Optional, presentation only: the heading its methods are listed under; absent, the topic |
 
 Each piece of text answers one question, and none repeats another: `trainingMenu.intro` orients the
@@ -477,8 +477,8 @@ introductory path or of another method without joining its numbering. A path nev
 or completes anything, and a step's progress is its own Tech's (keyed by id and `goalVersion`).
 
 **Alternatives.** Where a method's topic sets `alternatives`, its lessons are ways to choose between
-(one side of the arena or the other), not a path: the chooser lists the method once, its page has a
-control to choose the way, and trying one never makes the chooser suggest another. None builds on
+(one side of the arena or the other), not a path: the chooser lists the method once, their pages link to each
+other, and trying one never makes the chooser suggest another. None builds on
 another of them; each may build on a lesson of another topic. Each stays a lesson of its own, with its
 own title, progress and results.
 
@@ -486,7 +486,7 @@ own title, progress and results.
 `payoff`. The catalog test (`validateCatalog`) refuses, for each method, more than one first
 step (a step building on no step of the method), none, and two steps building on one step; for
 alternatives, one building on another, a list that is not exactly the method's lessons, fewer than two
-and a missing label. It also refuses two descriptions of one topic on one
+and one listed twice. It also refuses two descriptions of one topic on one
 encounter kind. Each error names the method or topic, its Tech ids and the fix. Outside a method a
 Tech may have several that build on it: a step of Yama's path and a Shadow Crash drill both build on
 `yama-mage-crash`.
@@ -700,11 +700,11 @@ read current progress when a fight's page opens (`listTechs`).
 - A row opens a **lesson page**, not a session. It only introduces the technique: the topic's
   `payoff`, its `intro` when there is one, and `about` as the goal. **Watch**, **Guided** and **Drill**
   each say what they do and start.
-- Alternatives share one page (`lessonPageOf`), titled with the topic, with a segmented control for the
-  way. Choosing another changes only the control and the goal. It starts nothing, except that a docked
-  example already playing goes on as the other way's. The row opens the way whose page was last open in
-  this chooser (or that is running), else the first. **About** and practice offers open their own way,
-  and a running lesson and Results keep its full title.
+- The page of an alternative carries its own title and a small link to each other way under the intro
+  (`lessonPageOf`). Following one changes the title, the goal and the link, and nothing moves. It starts
+  nothing, except that a docked example already playing goes on as the other way's. The row opens the
+  way whose page was last open in this chooser (or that is running), else the first. **About** and
+  practice offers open their own way.
 - Past a threshold of fights, or of lessons on one fight, the chooser adds search and an index
   (`library` in `TutorialPickerModal`).
 - Where the layout leaves room (`TRAINING_PANEL_WIDTH_PX`, `TRAINING_DOCK_MIN_SCENE_PX`), a fight's

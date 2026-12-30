@@ -375,12 +375,32 @@ pinned room floor against every [solo and team wave layout](#combat-nylocas-in-a
 on her third, fourth and fifth attack. No bounce, throw or close blast reaches the player. The outermost
 ring of a blast does, for 7, and so can solo lightning.
 
+**What it costs.** A Scythe swings every five ticks and she attacks every four, so the two drift apart. The
+plain walk already loses about one tick in 16. The guides say to run the route
+[whatever the attack cooldown](https://www.youtube.com/watch?v=JuaAT1E3QrY&t=63s), so a swing that is not
+ready on a click at her comes late. The attack that throws purple sets the phase, whatever the wave. These
+are the Scythe swings from the last one before tile 1, with the throw on tick 0:
+
+| Purple on attack | West | East |
+| --- | --- | --- |
+| 3 | +2, +9, +14: 2 ticks lost | +2, +9, +14: 2 lost |
+| 4 | -2, +4, +9, +14: 1 lost | -2, +4, +9, +14: 1 lost |
+| 5 | 0, +5, +10, +16: 1 lost | 0, +5, +10: none lost by its last click, on +14 |
+
+Players lose the same ones. In the [Blert set](#captures), 216 Normal Mode runs by 70 players hit the tiles
+exactly through tile 4 west or tile 3 east. 194 of them attacked at least a tick late by the end of the route, most by one to
+three. Of the 22 that did not, 19 fitted in a blowpipe attack, usually on the Athanatos while stepped out.
+
+So the topic text says it usually costs a tick or two.
+
 **Practice choices.** The lessons are solo, so every Nylocas follows the player and nobody pops the
 other half. The raid scale stays at one player. The lesson judges the numbered tiles in order and on
 time, the bounce, her throws and a close blast. Swings are not judged. A glancing blast and lightning
 do not count as a miss. The practice seeds `openingNylocas`, `openingLayout` and `openingPurpleTurn` pick
-the first wave and the attack that throws it. Each attempt draws one, three or five Nylocas on the
-third, fourth or fifth attack. Afterward the normal purple rolls resume.
+the first wave and the attack that throws it. Every example and attempt has five Nylocas, on her fourth or
+fifth attack. The full wave shows the most of what the route is for, and the clicks are the same for a smaller
+one. On the third attack the route costs a second tick, so the lessons do not open there. Afterward the
+normal purple rolls resume.
 
 The lessons on her attacks share one clock: the tick her attack starts is 1, and a number is the tick to
 click on. The click takes effect a tick later. The player's Tick Counter shows that number
@@ -389,8 +409,8 @@ basic attack in Phase 3. The room tests compare it with every click of every exa
 purple throw is 1 as well, so tile 1 is a click on 3. East next leaves on 3 again, with tiles 2 and 3 on 3 and 4. West leaves on 2, with
 tiles 2, 3 and 4 on 2, 3 and 4. The room test holds the lesson text to those numbers on every wave, layout
 and throw. Tiles are numbers as well, so the Boak text says "tick" with each count. The lesson
-text does not say which crabs pop or that all are gone at the end: with one crab it spawns north on both
-sides, and with five some are still alive when the East pattern ends.
+text does not say which crabs pop or that all are gone at the end: a lone crab spawns north whichever side
+the player is on, and with five some are still alive when the East pattern ends.
 
 ### Cabbages
 

@@ -177,10 +177,10 @@ export interface TrainingTopic {
   /** When to use it, or a caveat, in one paragraph. Never the payoff again. */
   readonly intro?: string;
   /**
-   * Set when its `method` lessons are independent ways to do it, not successive steps: every one of
-   * them by id, in the order to offer them, with the short label that tells it from the others.
+   * Set when its `method` lessons are independent ways to do it, not successive steps: the id of every
+   * one of them, in the order to offer them.
    */
-  readonly alternatives?: Readonly<Record<string, string>>;
+  readonly alternatives?: readonly string[];
   /**
    * Presentation only: the heading its methods are listed under, shared with the topics beside it that
    * have the same one ("Phase 3"). Absent, the topic itself.

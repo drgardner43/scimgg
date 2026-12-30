@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { PLAYER_ACTOR_ID } from '../../../../core/players/playerIds';
-import { VERZIK_NYLO_WAVES } from '../../../../encounters/verzik/constants';
+import { VERZIK_ACTOR_ID, VERZIK_NYLO_WAVES, VERZIK_NYLOCAS } from '../../../../encounters/verzik/constants';
 import { REAL_CACHE_TEST_TIMEOUT_MS } from '../../../../test/helpers/real-cache';
 import { itemStatsAvailable, saveArena } from '../../../__tests__/testEngine';
 import type { Tech } from '../../../model';
+import { variationName, variationsOf } from '../../../tech';
+import { swung } from '../binding';
 import east from '../p2-boak-east.tech';
 import west from '../p2-boak-west.tech';
 import { loadRoom, playExample, roomClicks, shownCounts } from './room';
@@ -144,6 +146,47 @@ it(
             expect(hit, label).toMatchObject({ source: 'Verzik Nylocas', baseDamage: 7 });
           }
         }
+      }
+    }
+  },
+  REAL_CACHE_TEST_TIMEOUT_MS,
+);
+
+it(
+  'shows and practices the full wave, at the cost of a tick at most',
+  async () => {
+    if (!itemStatsAvailable()) return;
+    const stats = await loadRoom();
+    for (const { lesson } of ROUTES) {
+      const worlds = variationsOf(lesson);
+      expect(worlds).toHaveLength(2);
+      for (const world of worlds) {
+        const label = `${lesson.id}, ${variationName(world)}`;
+        const { engine, frames } = playExample(world, stats);
+        const crabs = ({ sample }: (typeof frames)[number]) =>
+          sample.state.npcs.filter(({ npcTypeId }) => VERZIK_NYLOCAS.some((crab) => crab.npcTypeId === npcTypeId));
+        const thrown = frames.find((frame) => crabs(frame).length > 0)!;
+        expect(crabs(thrown), label).toHaveLength(5);
+
+        // From the last swing before the pattern to its last click, a Scythe that is ready and not swung is a tick lost.
+        const ready = 5;
+        const swings = frames.flatMap(({ tick, sample }) => (swung(sample, VERZIK_ACTOR_ID) ? [tick] : []));
+        const before = swings.filter((tick) => tick <= thrown.tick).at(-1)!;
+        const after = swings.filter((tick) => tick > thrown.tick);
+        const lost = [...after, frames.at(-1)!.tick].map((tick, index) =>
+          Math.max(0, tick - (after[index - 1] ?? before) - ready),
+        );
+        expect(
+          lost.reduce((sum, ticks) => sum + ticks, 0),
+          label,
+        ).toBeLessThanOrEqual(1);
+
+        // The example says a 7 is fine a tick or so either side of the first one it takes.
+        const blast = engine
+          .getDamageHistory()
+          .find(({ targetId, source }) => targetId === PLAYER_ACTOR_ID && source === 'Verzik Nylocas')!;
+        expect(blast.baseDamage, label).toBe(7);
+        expect(Math.abs(blast.tick - thrown.tick - 8), label).toBeLessThanOrEqual(1);
       }
     }
   },

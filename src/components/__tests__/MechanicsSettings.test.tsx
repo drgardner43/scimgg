@@ -213,12 +213,12 @@ describe('MechanicsSettings choice control', () => {
     );
   });
 
-  it('selects a choice by pointer only, with no tab stop or arrow keys', () => {
+  it('selects a choice by pointer only, with no roving tab stop or arrow keys', () => {
     const { view, options, onConfigChange } = setup({ fireballs: true, fireballStart: 'random' });
     const radio = view.getByRole('radio', { name: 'Random' });
     fireEvent.keyDown(radio, { key: 'ArrowRight' });
     expect(onConfigChange).not.toHaveBeenCalled();
-    expect(options.every((option) => option.tabIndex === -1)).toBe(true);
+    expect(options.every((option) => !option.hasAttribute('tabindex'))).toBe(true);
     fireEvent.click(view.getByRole('radio', { name: 'Horiz' }));
     expect(onConfigChange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ fireballStart: 'horizontal' }));
   });

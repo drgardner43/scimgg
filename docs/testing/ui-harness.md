@@ -263,7 +263,7 @@ App knows nothing about this API: it fills a `DevHarnessSource` ref ([`devHarnes
 To check real lesson introductions, use the chooser, not the `trainingCatalog` stress fixtures.
 For example, `/ui-harness.html?encounter=verzik&open=training:panel:lesson:verzik-p3-pogtank&chrome=0`
 shows one with a topic in the dock: its payoff, intro and goal. Use `verzik-p2-boak-west` or
-`verzik-p2-boak-east` for one page with two ways to choose between, and `encounter=yama_p3` with
+`verzik-p2-boak-east` for one that links to its alternative, and `encounter=yama_p3` with
 `yama-mage-prayers` for one without a topic, which leads with its goal. To check the phone sheet replace `training:panel` with
 `mobile,training:centred`. Only Watch, Guided or Drill starts a lesson.
 

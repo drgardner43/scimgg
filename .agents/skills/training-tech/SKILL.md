@@ -296,10 +296,10 @@ or gives a caveat, and never repeats the payoff. Topics side by side may share a
 - A single `method` Tech is a method of one lesson, listed without a number.
 - Lessons that are independent ways to do one thing (from the west side or the east) are not steps.
   Give them one topic with `alternatives` beside its `payoff`, and no `buildsOn` between them. It lists
-  every one of them by id with a short label, in the order to offer them
-  (`alternatives: { 'verzik-p2-boak-west': 'West', 'verzik-p2-boak-east': 'East' }`). They share one row
-  and one page, both named for the topic, where the label chooses the way; trying one does not suggest
-  the next. Keep each `title` full (`West Boak`): the running lesson and Results show it alone.
+  the id of every one of them, in the order to offer them
+  (`alternatives: ['verzik-p2-boak-west', 'verzik-p2-boak-east']`). They share one row, named for the
+  topic, and each page links to the others by `title`; trying one does not suggest the next. Give each a
+  full title (`West Boak`): its page, the running lesson and Results show it alone.
 - The kind is exact: a contract's method is another method than the base fight's of the same
   topic, so give each kind's steps their own chain.
 - A drill with the same topic stays a drill, even when it builds on a step of the method.
@@ -308,7 +308,7 @@ or gives a caveat, and never repeats the payoff. Topics side by side may share a
 
 `tech()` refuses a method without a topic or without a `payoff` for it; the catalog test refuses a
 second first step, none, or a fork, an alternative that builds on another, `alternatives` that are not
-exactly the method's lessons with a label each, and two lessons of a kind
+exactly the method's lessons, and two lessons of a kind
 whose bindings describe a topic differently, naming the Tech ids and the fix.
 
 ## Variations

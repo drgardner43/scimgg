@@ -6,7 +6,6 @@ import { TrainingChevron } from '../training/components/TrainingChevron';
 import type { TechListing } from '../training/sessionView';
 import { getStartableTutorials, TRAINING_COURSES } from '../tutorial/content';
 import { loadTutorialProgress } from '../tutorial/persistence';
-import { MechanicsChoiceSegments } from './MechanicsSettings';
 import {
   lessonPageOf,
   lessonSearchText,
@@ -172,7 +171,7 @@ function matches(query: string, ...words: (string | null | undefined)[]) {
 type LessonRowOptions = {
   node?: string;
   topic?: string;
-  /** The row stands for this whole method, whose ways are chosen between on its page. */
+  /** The row stands for this whole method, whose pages link to each other. */
   method?: MethodPath;
   descriptions: boolean;
   recommended: boolean;
@@ -446,8 +445,8 @@ function LessonPage({
   onStop: () => void;
   confirmation: ReactNode;
 }) {
-  const { title, ways } = lessonPageOf(lesson);
-  const way = ways.find(({ value }) => value === lesson.id);
+  const { ways } = lessonPageOf(lesson);
+  const others = ways.flatMap((id) => lessons.filter((t) => t.id === id && t !== lesson));
   const lead = lesson.topicInfo?.payoff ?? lesson.about;
   const repeats = !lesson.pauseAfterAttempt && lesson.purpose !== 'fight';
   return (
@@ -455,15 +454,10 @@ function LessonPage({
       <div className="tp-reading" {...sheet.body}>
         {docked && (
           <div className="tp-lesson-head">
-            <h2>{title}</h2>
+            <h2>{lesson.title}</h2>
             <button type="button" tabIndex={-1} className="tp-link" onClick={onHide}>
               Hide lesson
             </button>
-          </div>
-        )}
-        {way && (
-          <div className="tp-ways">
-            <MechanicsChoiceSegments label={title} choices={ways} selected={way} disabled={false} onSelect={onWay} />
           </div>
         )}
         {lead && (
@@ -472,14 +466,26 @@ function LessonPage({
           </p>
         )}
         {lesson.topicInfo?.intro && <p className="tp-why">{lesson.topicInfo.intro}</p>}
+        {others.map((other) => (
+          <button
+            type="button"
+            tabIndex={-1}
+            key={other.id}
+            className="tp-link tp-switch"
+            aria-label={`Switch to ${other.title}`}
+            onClick={() => onWay(other.id)}
+          >
+            {other.title} <TrainingChevron />
+          </button>
+        ))}
       </div>
       <footer className="tp-foot">
         {lesson.topicInfo && lesson.about && (
           <div className="tp-goal">
             <b>Goal</b>
             <div>
-              {/* Every way's goal takes up room, so choosing another never moves the page. */}
-              {(way ? lessons.filter((t) => ways.some(({ value }) => value === t.id)) : [lesson]).map((t) => (
+              {/* Every way's goal takes up room, so switching never moves the page. */}
+              {[lesson, ...others].map((t) => (
                 <span key={t.id} aria-hidden={t !== lesson || undefined}>
                   {t.about}
                 </span>
@@ -580,7 +586,6 @@ function Picker({
   }
   /** Another way on the open page. An example the learner is watching goes on, as that way's. */
   function switchWay(id: string) {
-    if (id === selected) return;
     if (!docked || !previewTechId || previewTechId !== selected) return select(id);
     read(id);
     onStartTech?.(id, 'preview');
@@ -656,7 +661,7 @@ function Picker({
         />
       );
     };
-    title = reading && page ? page.title : docked ? course.title : `${course.title} lessons`;
+    title = reading ? shown.title : docked ? course.title : `${course.title} lessons`;
     subtitle = reading ? undefined : course.subtitle;
     content = (
       <LessonDirectory

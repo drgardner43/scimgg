@@ -1,6 +1,6 @@
 import { canonicalJson } from './canonicalJson';
 import type { Tech } from './model';
-import { attemptTickBound, isOneLine, isValidatedTech, trainingMessage, variationName, variationsOf } from './tech';
+import { attemptTickBound, isValidatedTech, trainingMessage, variationName, variationsOf } from './tech';
 
 /** No drill runs past this tick (ten minutes): an attempt, its pre-roll and its CI run stay cheap. */
 export const MAX_TECH_TICKS = 1000;
@@ -195,8 +195,8 @@ function methodProblems(files: readonly TechFile[]): string[] {
 }
 
 /**
- * A topic's `alternatives` are the one place that orders and names its ways, so they list exactly its
- * `method` Techs of that encounter kind: at least two, each with a label.
+ * A topic's `alternatives` are the one place that orders its ways, so they list exactly its `method`
+ * Techs of that encounter kind, once each: at least two.
  */
 function alternativesProblems(files: readonly TechFile[]): string[] {
   const techs = files.map(({ exported }) => exported).filter(isValidatedTech);
@@ -209,24 +209,25 @@ function alternativesProblems(files: readonly TechFile[]): string[] {
       const lessons = techs
         .filter((t) => t.purpose === 'method' && t.situation.encounter === encounter && t.topic === topic)
         .map((t) => t.id);
-      const listed = Object.keys(alternatives);
-      const missing = lessons.filter((id) => !listed.includes(id));
-      const foreign = listed.filter((id) => !lessons.includes(id));
-      const unnamed = listed.filter((id) => !isOneLine(alternatives[id]));
+      const missing = lessons.filter((id) => !alternatives.includes(id));
+      const foreign = alternatives.filter((id) => !lessons.includes(id));
+      const repeated = new Set(alternatives.filter((id, at) => alternatives.indexOf(id) !== at));
       const problem = (expected: string) =>
         trainingMessage(
           `method '${topic}' (${encounter})`,
           'alternatives',
           expected,
-          `the binding's trainingMenu.topics['${topic}'].alternatives: each of its lessons' ids with a short label`,
+          `the binding's trainingMenu.topics['${topic}'].alternatives: the id of each of its lessons, once`,
         );
       return [
         ...(missing.length > 0
           ? [problem(`expected every lesson of the method, but ${missing.join(', ')} is missing`)]
           : []),
         ...(foreign.length > 0 ? [problem(`expected only lessons of the method, got ${foreign.join(', ')}`)] : []),
-        ...(listed.length < 2 ? [problem(`expected at least two to choose between, got ${listed.length}`)] : []),
-        ...(unnamed.length > 0 ? [problem(`expected a one-line label for ${unnamed.join(', ')}`)] : []),
+        ...(alternatives.length < 2
+          ? [problem(`expected at least two to choose between, got ${alternatives.length}`)]
+          : []),
+        ...(repeated.size > 0 ? [problem(`expected each lesson once, got ${[...repeated].join(', ')} again`)] : []),
       ];
     }),
   );

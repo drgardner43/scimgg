@@ -962,7 +962,7 @@ describe('views for the UI', () => {
       summary: 'The lobby.',
       topics: {
         Standing: { payoff: 'Stand still.' },
-        Stepping: { payoff: 'Step.', intro: 'When asked.', alternatives: { step: 'Step', hop: 'Hop' } },
+        Stepping: { payoff: 'Step.', intro: 'When asked.', alternatives: ['step', 'hop'] },
         Turning: { payoff: 'Turn.' },
       },
     };
@@ -983,7 +983,7 @@ describe('views for the UI', () => {
     // Each listing carries its exact kind and its own binding's entry for its topic.
     expect(listTechs(techs, 'lobby').map((t) => [t.encounter, t.topicInfo])).toEqual([
       ['lobby', { payoff: 'Turn.' }],
-      ['lobby', { payoff: 'Step.', intro: 'When asked.', alternatives: { step: 'Step', hop: 'Hop' } }],
+      ['lobby', { payoff: 'Step.', intro: 'When asked.', alternatives: ['step', 'hop'] }],
       ['lobby', null],
       ['lobby', { payoff: 'Stand still.' }],
     ]);
