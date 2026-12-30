@@ -84,7 +84,7 @@ export const attackTicks = (frames: readonly Frame[], bossId: string) =>
       : [],
   );
 
-/** The number over the player on each tick, by the lesson's count (`TickCount`); no entry where none shows. */
+/** The lesson's count (`TickCount`) on each tick; no entry where none runs. */
 export function shownCounts({ count }: Tech, frames: readonly Frame[]): ReadonlyMap<number, number> {
   const shown = new Map<number, number>();
   for (const { tick, sample } of frames) {

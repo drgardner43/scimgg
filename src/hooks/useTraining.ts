@@ -10,6 +10,7 @@ import { TECHS } from '../training/catalog';
 import type { Tech } from '../training/model';
 import { type TrainingControls, TrainingSession } from '../training/session';
 import {
+  countNumber,
   type PracticeOffer,
   practiceOffers,
   type ResultReceipt,
@@ -17,6 +18,7 @@ import {
 } from '../training/sessionView';
 import type { SimulationState } from '../types/simulation';
 import type { TileMarker } from '../types/tileMarkers';
+import type { TickCounterNumber } from '../util/tickColor';
 import type { GamePanelTab } from './keybindStore';
 import { GhostInputSource } from './trainingGhost';
 import { AppTrainingHost, type TrainingRunSeam } from './trainingHost';
@@ -26,7 +28,7 @@ import {
   type TooltipProbe,
   type TrainingPointerSupport,
 } from './trainingPointer';
-import { demonstratorSpeech, GUIDED_PAUSE_SPEECH, withCount } from './trainingSpeech';
+import { demonstratorSpeech, GUIDED_PAUSE_SPEECH } from './trainingSpeech';
 import { stepMarksInput } from './trainingStepMarks';
 
 /**
@@ -91,14 +93,14 @@ export interface UseTrainingReturn {
   readonly stepMarks: StepMarksInput | null;
   /**
    * The local player's overhead line: the demonstrator's timed prompts in Watch or a steady state
-   * label while Guided waits for the learner, with the lesson's count above it. Never a chat message.
+   * label while Guided waits for the learner. Never a chat message.
    */
   readonly playerSpeech: PlayerSpeechInput | null;
   /**
-   * The running lesson is taught on its own count (`Tech.count`) and is in Watch, its preview or Guided,
-   * whether or not a number shows now: no other tick count should be drawn beside it.
+   * The running lesson's own count (`Tech.count`), for the player's Tick Counter to show in place of its
+   * cycle. Undefined where the lesson keeps none (`TrainingSessionView.count`). One object per number.
    */
-  readonly counting: boolean;
+  readonly tickCounterNumber: TickCounterNumber | undefined;
   /** For the pointer presenter: the track, the displayed tick and the target resolver. Stable. */
   readonly pointer: TrainingPointerSupport;
   /** For the world views (`Grid`'s `onWorldToClientChange`): where the pointer's world targets project. Stable. */
@@ -392,15 +394,18 @@ export function useTraining({
   );
 
   // The pause names the state, not the answer; it belongs to the learner even with every aid off.
-  const said =
+  const playerSpeech =
     running === null || view === null
       ? null
       : view.mode === 'guided' && view.phase === 'holding' && view.guided?.state === 'holding'
         ? GUIDED_PAUSE_SPEECH
         : demonstratorSpeech(running.session.getExampleTrack(), view.mode === 'watch');
-  const counting = running?.tech.count !== undefined && (view?.mode === 'watch' || view?.mode === 'guided');
-  const count = view?.count ?? null;
-  const playerSpeech = useMemo(() => (counting ? withCount(said, count) : said), [counting, said, count]);
+  const countLength = view?.count === undefined ? undefined : running?.tech.count?.length;
+  const countValue = view === null ? null : countNumber(view);
+  const tickCounterNumber = useMemo(
+    () => (countLength === undefined ? undefined : { value: countValue, max: countLength }),
+    [countLength, countValue],
+  );
 
   const pointer = useMemo<TrainingPointerSupport>(() => {
     const sceneState = () => {
@@ -449,7 +454,7 @@ export function useTraining({
     ghostActor,
     stepMarks,
     playerSpeech,
-    counting,
+    tickCounterNumber,
     pointer,
     onWorldToClientChange,
     onTooltipProbeChange,

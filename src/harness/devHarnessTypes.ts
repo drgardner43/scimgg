@@ -58,8 +58,11 @@ export interface DevHarnessSource {
     /** The encounter picker (Explore in the lobby), on `selection` as choosing it in the quick search opens it. */
     openEncounterPicker: (selection?: EncounterSelection) => void;
     openQuickSearch: () => void;
-    /** `presentation` forces the chooser docked (`panel`) or centred, wherever it would show. */
-    openTutorialPicker: (presentation?: 'panel' | 'centred') => void;
+    /**
+     * `presentation` forces the chooser docked (`panel`) or centred, wherever it would show;
+     * `lessonId` opens it on that lesson's page, as About does.
+     */
+    openTutorialPicker: (presentation?: 'panel' | 'centred', lessonId?: string) => void;
     openShortcuts: () => void;
     openCredits: () => void;
     openCacheExplorer: () => void;

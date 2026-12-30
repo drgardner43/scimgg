@@ -1,6 +1,5 @@
 import type { PlayerSpeechInput, SpeechLine } from '../render/overlay/overheadSpeech';
 import type { PointerCue } from '../training/pointer';
-import type { CountView } from '../training/sessionView';
 import type { ExampleTrack } from '../training/track';
 
 /** Built once per performance's cues, so the lines keep their identity while the performance stands. */
@@ -58,35 +57,4 @@ export function demonstratorSpeech(track: ExampleTrack | null, watching: boolean
     DEMONSTRATOR.set(track, speech);
   }
   return speech;
-}
-
-/** One per running count, which keeps its identity until the next one starts. */
-const COUNTS = new WeakMap<CountView, readonly SpeechLine[]>();
-const NO_LINES: readonly SpeechLine[] = Object.freeze([]);
-
-/**
- * The lesson's count over the player: "Tick N", one line for each tick of the running count, so the
- * scene reads the number off the tick it is drawing.
- */
-export function countSpeech(count: CountView): readonly SpeechLine[] {
-  let lines = COUNTS.get(count);
-  if (lines === undefined) {
-    lines = Object.freeze(
-      Array.from({ length: count.length }, (_, index) => ({
-        tick: count.startTick + index,
-        ticks: 1,
-        text: `Tick ${index + 1}`,
-      })),
-    );
-    COUNTS.set(count, lines);
-  }
-  return lines;
-}
-
-/** `speech` in a lesson taught on a count: the running count above it, or an empty one while none runs. */
-export function withCount(speech: PlayerSpeechInput | null, count: CountView | null): PlayerSpeechInput {
-  return {
-    ...(speech ?? { lines: NO_LINES, tickOffset: 0 }),
-    count: count === null ? NO_LINES : countSpeech(count),
-  };
 }

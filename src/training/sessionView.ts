@@ -130,12 +130,13 @@ export interface TrainingSessionView {
   /** The committed tick the view reflects, or the tick of the frame shown in Watch and Review; null before any. */
   readonly tick: number | null;
   /**
-   * The count (`Tech.count`) running on `tick`, for "Tick N" over the player: in Watch the displayed
-   * frame's, in Guided the learner's own fight's. Null in every other mode, before the first start, past
-   * its last number, once the attempt is over, and for a lesson without one. The same object while one
+   * The count (`Tech.count`) running on `tick`, which the Tick Counter shows ({@link countNumber}): the
+   * displayed frame's in Watch and Review, else the learner's own fight's. Null while none runs: before
+   * the first start, past its last number and once the last judged tick has passed. Undefined where the
+   * lesson keeps no count: it has none, or its fight is over or handed back. The same object while one
    * count runs.
    */
-  readonly count: CountView | null;
+  readonly count?: CountView | null;
   /** Guided's state; null in every other mode. */
   readonly guided: GuidedView | null;
   /**
@@ -357,6 +358,11 @@ export interface PromptView {
 export interface CountView {
   readonly startTick: number;
   readonly length: number;
+}
+
+/** The number `view`'s count is on: the tick a click made now is made during. Null while none runs. */
+export function countNumber({ count, tick }: Pick<TrainingSessionView, 'count' | 'tick'>): number | null {
+  return count == null || tick === null ? null : tick - count.startTick + 1;
 }
 
 export interface VerdictView {
@@ -742,7 +748,6 @@ export function fakeTrainingView(overrides: Partial<TrainingSessionView> = {}): 
     cycle: null,
     waitingFor: null,
     entry: null,
-    count: null,
     review: null,
     transport: null,
     help: DEFAULT_HELP,
@@ -779,7 +784,7 @@ export interface TechListing {
   readonly topic: string | null;
   /**
    * What its own encounter binding says of `topic` (`Situation.trainingMenu.topics`): what it gets the
-   * player, when to use it, and whether its lessons are alternatives. Null when the binding does not list it.
+   * player, when to use it, and which of its lessons are alternatives. Null when the binding does not list it.
    */
   readonly topicInfo: TrainingTopic | null;
   /** One line: what this exercise has the learner do. */

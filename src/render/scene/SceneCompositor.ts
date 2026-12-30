@@ -2906,7 +2906,6 @@ export class SceneCompositor {
           visualPosition,
           speech,
           numbersTop,
-          ctx.playerSpeech?.count !== undefined,
         );
       } else {
         this.uiOverlayRenderer.buildPlayerOverheadText(
@@ -2918,10 +2917,6 @@ export class SceneCompositor {
           numbersTop,
           options.overheadTextPlugins,
         );
-      }
-      const count = speechLineAt(ctx.playerSpeech?.count, simulationState.currentTick);
-      if (count) {
-        this.uiOverlayRenderer.buildPlayerTickCount(queue, projection, visualPosition, count, numbersTop);
       }
     }
     this.uiOverlayRenderer.buildNpcHitsplats(

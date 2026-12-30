@@ -131,9 +131,12 @@ questions.
   a line over the character) go where the learner is looking, and must not hide what they need to
   see.
 - **Teach the how in the example, where the learner is looking.** The lesson page only introduces the
-  technique: what it is, why and when, and the goal. The example's lines, count and markers show how,
-  and Guided's prompts and tips say what to do now and how to fix it. Our pages once explained the
-  steps with text and diagrams, and learners had to remember them by the time the fight moved.
+  technique: what it is, why and when, and the goal. The example's lines and markers show how, with
+  the count in the player's own Tick Counter, and Guided's prompts and tips say what to do now and how
+  to fix it. Our pages once explained the steps with text and diagrams, and learners had to remember
+  them by the time the fight moved.
+- **Do not draw over the player what one of their plugins already shows.** The space over the head is
+  for the line being said. We once stood a tick number there as well, and it was not worth the room.
 - **Clicks in the game never dismiss or rearrange training.** That includes right-clicks.
 - **It is always obvious how to exit, change mode and change lesson.**
 - **Graphics in the world look as if they belong in OSRS.** Judge them in the real scene, at the

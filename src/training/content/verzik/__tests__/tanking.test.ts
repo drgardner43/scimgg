@@ -69,12 +69,12 @@ it(
         expect(frames.slice(1).find(({ sample }) => swung(sample, VERZIK_PHASE_THREE_ID))!.tick, world.id).toBe(
           clicks[0].tick,
         );
-        expect(opening).toContain(`First swing is ${counts.get(clicks[0].tick)}.`);
+        expect(opening).toContain(`First swing is tick ${counts.get(clicks[0].tick)}.`);
         expect(clicks).toHaveLength(12);
         for (const { on, tick } of clicks) {
           const count = counts.get(tick);
           expect(count, `${world.id}, tick ${tick}`).toBe(on === 'boss' ? 7 : 6);
-          for (const words of [rhythm, text]) {
+          for (const words of [rhythm.replaceAll('tick ', ''), text]) {
             expect(words).toContain(on === 'boss' ? `Verzik on ${count}.` : ` on ${count},`);
           }
         }

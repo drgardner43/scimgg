@@ -15,7 +15,7 @@ export const trainingMenu = {
       payoff: 'Pop crabs without breaking off Verzik.',
       intro:
         'On the purple throw, your team runs a set route on each side of her. West takes the north crabs and east takes the south. You run the full route whatever spawns.',
-      alternatives: true,
+      alternatives: { 'verzik-p2-boak-west': 'West', 'verzik-p2-boak-east': 'East' },
       listHeading: 'Phase 2',
     },
     Webs: {
@@ -24,10 +24,10 @@ export const trainingMenu = {
         'Circle Verzik clockwise as she spins. You hit from the middle of each side and turn the corner ahead of the webs.',
       listHeading: 'Phase 3',
     },
-    'Phase 3 tanking': {
+    Tanking: {
       payoff: "Avoid Verzik's melee before enrage.",
       intro: 'Step under her between swings to keep her still, or step away to pull her along with you.',
-      alternatives: true,
+      alternatives: { 'verzik-p3-tank-under': 'Step under', 'verzik-p3-tank-away': 'Step away' },
       listHeading: 'Phase 3',
     },
     Pogtank: {

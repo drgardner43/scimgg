@@ -117,6 +117,12 @@ describe('UiHarnessApp boot surfaces (?open=)', () => {
     20000,
   );
 
+  it('opens a lesson that shares its row with another way to do it', async () => {
+    await boot(['training:panel:lesson:verzik-p2-boak-east'], 'verzik');
+    expect(status(), status()).not.toMatch(/failed/);
+    expect(document.querySelector('[data-lesson-id=verzik-p2-boak-east]')).not.toBeNull();
+  }, 20000);
+
   // uiHarness.test.tsx boots each ending through ?outcome=, and the base-Yama refusal.
   it('opens a terminal dialog through the same fixture as ?outcome=, beside the seeded GPU warning', async () => {
     await boot(['death', 'hardware-warning']);

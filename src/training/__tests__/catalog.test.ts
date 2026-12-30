@@ -167,10 +167,15 @@ describe('the Tech catalog', () => {
       topics: {
         Lap: { payoff: 'Run the lap.' },
         Cycle: { payoff: 'Run the cycle.' },
-        Side: { payoff: 'Take either side.', alternatives: true as const },
+        Side: { payoff: 'Take either side.' },
         Solo: { payoff: 'One lesson.' },
       },
     };
+    /** `Side` as ways to choose between, by lesson id. */
+    const sides = (alternatives: Record<string, string>) => ({
+      ...menu,
+      topics: { ...menu.topics, Side: { payoff: 'Take either side.', alternatives } },
+    });
     const lesson = (
       id: string,
       purpose: Tech['purpose'],
@@ -268,24 +273,73 @@ describe('the Tech catalog', () => {
     });
 
     it('takes independent alternatives where the topic declares them, each free to build on another topic', () => {
+      const ways = sides({ 'side-east': 'East', 'side-middle': 'Middle', 'side-west': 'West' });
       const catalog = [
-        lesson('lap-1', 'method', 'Lap'),
-        lesson('side-east', 'method', 'Side'),
-        lesson('side-west', 'method', 'Side', 'lap-1'),
+        lesson('lap-1', 'method', 'Lap', undefined, undefined, ways),
+        lesson('side-east', 'method', 'Side', undefined, undefined, ways),
+        lesson('side-west', 'method', 'Side', 'lap-1', undefined, ways),
         // Two may build on the same lesson of another topic, and a step of another method on one of them.
-        lesson('side-middle', 'method', 'Side', 'lap-1'),
-        lesson('cycle-1', 'method', 'Cycle', 'side-east'),
+        lesson('side-middle', 'method', 'Side', 'lap-1', undefined, ways),
+        lesson('cycle-1', 'method', 'Cycle', 'side-east', undefined, ways),
+        // A drill sharing the topic is not one of its ways, nor is another kind's lesson.
+        lesson('side-drill', 'drill', 'Side', undefined, undefined, ways),
+        lesson('lobby-side', 'method', 'Side', undefined, 'lobby'),
       ];
       expect(validateCatalog(catalog.map(file), context)).toEqual([]);
     });
 
-    it('refuses an alternative that builds on another of its topic', () => {
+    it.each([
+      [
+        'a lesson it leaves out',
+        { 'side-east': 'East', 'side-west': 'West' },
+        ['expected every lesson of the method, but side-middle is missing'],
+      ],
+      [
+        "another method's lesson and an unknown id",
+        { 'side-east': 'East', 'side-west': 'West', 'side-middle': 'Middle', 'lap-1': 'Lap', 'side-north': 'North' },
+        ['expected only lessons of the method, got lap-1, side-north'],
+      ],
+      [
+        'one lesson',
+        { 'side-east': 'East' },
+        [
+          'expected every lesson of the method, but side-west, side-middle is missing',
+          'expected at least two to choose between, got 1',
+        ],
+      ],
+      [
+        'a blank label',
+        { 'side-east': 'East', 'side-west': ' ', 'side-middle': 'Middle' },
+        ['expected a one-line label for side-west'],
+      ],
+    ] satisfies [string, Record<string, string>, string[]][])('refuses alternatives with %s', (_, labels, problems) => {
+      const ways = sides(labels);
       expect(
         validateCatalog(
           [
-            lesson('side-east', 'method', 'Side'),
-            lesson('side-west', 'method', 'Side', 'side-east'),
-            lesson('side-middle', 'method', 'Side'),
+            lesson('side-east', 'method', 'Side', undefined, undefined, ways),
+            lesson('side-west', 'method', 'Side', undefined, undefined, ways),
+            lesson('side-middle', 'method', 'Side', undefined, undefined, ways),
+            lesson('lap-1', 'method', 'Lap', undefined, undefined, ways),
+          ].map(file),
+          context,
+        ),
+      ).toEqual(
+        problems.map(
+          (problem) =>
+            `method 'Side' (yama_p3) / alternatives: ${problem}. Inspect the binding's trainingMenu.topics['Side'].alternatives: each of its lessons' ids with a short label.`,
+        ),
+      );
+    });
+
+    it('refuses an alternative that builds on another of its topic', () => {
+      const ways = sides({ 'side-east': 'East', 'side-west': 'West', 'side-middle': 'Middle' });
+      expect(
+        validateCatalog(
+          [
+            lesson('side-east', 'method', 'Side', undefined, undefined, ways),
+            lesson('side-west', 'method', 'Side', 'side-east', undefined, ways),
+            lesson('side-middle', 'method', 'Side', undefined, undefined, ways),
           ].map(file),
           context,
         ),
@@ -295,13 +349,13 @@ describe('the Tech catalog', () => {
     });
 
     it('refuses two descriptions of one topic on one kind, but not on two kinds', () => {
-      const chained = { ...menu, topics: { ...menu.topics, Side: { payoff: 'Take either side.' } } };
-      const reworded = { ...menu, topics: { ...menu.topics, Lap: { payoff: 'Another reason.' } } };
+      const ways = sides({ 'side-east': 'East', 'side-west': 'West' });
+      const reworded = { ...ways, topics: { ...ways.topics, Lap: { payoff: 'Another reason.' } } };
       expect(
         validateCatalog(
           [
-            lesson('side-east', 'method', 'Side'),
-            lesson('side-west', 'method', 'Side', undefined, undefined, chained),
+            lesson('side-east', 'method', 'Side', undefined, undefined, ways),
+            lesson('side-west', 'method', 'Side'),
             // Any lesson's menu counts, whatever topic the lesson itself has.
             lesson('solo', 'drill', undefined, undefined, undefined, reworded),
           ].map(file),
@@ -315,10 +369,10 @@ describe('the Tech catalog', () => {
       expect(
         validateCatalog(
           [
-            lesson('side-east', 'method', 'Side'),
-            lesson('side-west', 'method', 'Side'),
-            lesson('lobby-side-1', 'method', 'Side', undefined, 'lobby', chained),
-            lesson('lobby-side-2', 'method', 'Side', 'lobby-side-1', 'lobby', chained),
+            lesson('side-east', 'method', 'Side', undefined, undefined, ways),
+            lesson('side-west', 'method', 'Side', undefined, undefined, ways),
+            lesson('lobby-side-1', 'method', 'Side', undefined, 'lobby'),
+            lesson('lobby-side-2', 'method', 'Side', 'lobby-side-1', 'lobby'),
           ].map(file),
           context,
         ),

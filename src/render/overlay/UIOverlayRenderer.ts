@@ -12,7 +12,12 @@ import type { EncounterPluginKey } from '../../data/encounterPlugins';
 import type { NpcSnapshot, PartnerState, SimulationState } from '../../types/simulation';
 import { PrayerType } from '../../types/simulation';
 import { type TzhaarHpTrackerOptions, tzhaarHpLocationFor, tzhaarHpTextColor } from '../../types/tzhaarHpTracker';
-import { resolveTickColor, type TickColorOverrides, tickCycleValue } from '../../util/tickColor';
+import {
+  resolveTickColor,
+  type TickColorOverrides,
+  type TickCounterNumber,
+  tickCounterNumber,
+} from '../../util/tickColor';
 import { CLIENT_CYCLES_PER_TICK } from '../core/animation';
 import type { Projection2D } from '../core/camera';
 import type { HitsplatOverlay, RenderQueue, ScreenPoint } from '../core/commands';
@@ -135,6 +140,8 @@ export interface TickCounterPresentation extends OverheadNumberPlacement {
   /** The tick the count shows as 1. */
   readonly origin?: number;
   readonly colors?: TickColorOverrides;
+  /** Shown in place of the cycle: a lesson's own count. */
+  readonly count?: TickCounterNumber;
 }
 
 /** The player's overhead numbers; null hides one. */
@@ -207,7 +214,6 @@ export class UIOverlayRenderer {
   private static readonly OSRS_OVERHEAD_TEXT_COLOR = '#ffff00';
   private static readonly OSRS_OVERHEAD_TEXT_FONT_SIZE = 16;
   private static readonly OVERHEAD_NUMBER_GAP = 2;
-  private static readonly TICK_COUNT_COLOR = '#ffffff';
   /** TzHaar HP's "Above HP bar" clearance over the bar: 25 model units (logical height + 40 vs + 15). */
   private static readonly HP_TEXT_ABOVE_BAR_HEIGHT = 25 / 128;
   // The Attack Timer Metronome plugin-hub default color.
@@ -399,8 +405,7 @@ export class UIOverlayRenderer {
    * The local player's presentation-only speech (training's demonstrator, `PlayerSpeechInput`), placed
    * as the ghost's is: a gap above the player's prayer icon (`buildPrayerOverheads`), or above the
    * head with none, in the overhead text style (key `player-speech`). `ceilingY` is the top of the
-   * player's overhead numbers (`buildOverheadNumbers`), which it then stands clear of. `iconRoom` leaves
-   * the icon's room with none up: beside a lesson's count, so the two stay together.
+   * player's overhead numbers (`buildOverheadNumbers`), which it then stands clear of.
    */
   buildPlayerSpeech(
     queue: RenderQueue,
@@ -409,38 +414,14 @@ export class UIOverlayRenderer {
     visualPos: readonly [number, number],
     speech: string | null,
     ceilingY: number | null = null,
-    iconRoom = false,
   ): void {
     if (!speech) return;
-    const hasIcon = iconRoom || UIOverlayRenderer.prayerOverheadIconPath(state) !== undefined;
+    const hasIcon = UIOverlayRenderer.prayerOverheadIconPath(state) !== undefined;
     this.pushSpeech(queue, projection, {
       speech,
       visualPos,
       hasIcon,
       key: 'player-speech',
-      ...(ceilingY === null ? {} : { ceilingY }),
-    });
-  }
-
-  /**
-   * A lesson's count over the local player ("Tick 4", `PlayerSpeechInput.count`; key `player-tick-count`):
-   * white, one line above where {@link buildPlayerSpeech} puts its line over a prayer icon. It stands
-   * there with or without that line or an icon, so it does not move as either comes and goes.
-   */
-  buildPlayerTickCount(
-    queue: RenderQueue,
-    projection: Projection2D,
-    visualPos: readonly [number, number],
-    count: string,
-    ceilingY: number | null = null,
-  ): void {
-    this.pushSpeech(queue, projection, {
-      speech: count,
-      visualPos,
-      hasIcon: true,
-      key: 'player-tick-count',
-      textColor: UIOverlayRenderer.TICK_COUNT_COLOR,
-      raise: UIOverlayRenderer.OSRS_OVERHEAD_TEXT_FONT_SIZE,
       ...(ceilingY === null ? {} : { ceilingY }),
     });
   }
@@ -544,7 +525,6 @@ export class UIOverlayRenderer {
       ceilingY,
       textColor = UIOverlayRenderer.OSRS_OVERHEAD_TEXT_COLOR,
       segments,
-      raise = 0,
     }: {
       readonly speech: string;
       readonly visualPos: readonly [number, number];
@@ -554,8 +534,6 @@ export class UIOverlayRenderer {
       readonly ceilingY?: number;
       readonly textColor?: string;
       readonly segments?: readonly OverheadTextSegment[];
-      /** Pixels above the line's usual place. */
-      readonly raise?: number;
     },
   ): void {
     const head = this.headAnchor(projection, visualPos);
@@ -566,7 +544,7 @@ export class UIOverlayRenderer {
     if (!queue.overheadTexts) queue.overheadTexts = [];
     queue.overheadTexts.push({
       screenX: head.x,
-      screenY: (ceilingY === undefined ? below : Math.min(below, ceilingY - gap)) - raise,
+      screenY: ceilingY === undefined ? below : Math.min(below, ceilingY - gap),
       text: speech,
       textColor,
       ...(segments ? { segments } : {}),
@@ -824,13 +802,20 @@ export class UIOverlayRenderer {
   ): number | null {
     const entries: OverheadNumberEntry[] = [];
     if (tickCounter && tickCounter.max > 0) {
-      const cycleValue = tickCycleValue(state.currentTick, tickCounter.max, tickCounter.origin);
-      entries.push({
-        placement: tickCounter,
-        text: cycleValue.toString(),
-        textColor: resolveTickColor(cycleValue, tickCounter.max, tickCounter.colors),
-        key: 'player-tick-counter',
-      });
+      const { value, max } = tickCounterNumber(
+        state.currentTick,
+        tickCounter.max,
+        tickCounter.origin,
+        tickCounter.count,
+      );
+      if (value !== null) {
+        entries.push({
+          placement: tickCounter,
+          text: value.toString(),
+          textColor: resolveTickColor(value, max, tickCounter.colors),
+          key: 'player-tick-counter',
+        });
+      }
     }
     const cooldownRemaining = state.playerNextAttackTick - state.currentTick;
     if (attackCooldown && cooldownRemaining > 0) {

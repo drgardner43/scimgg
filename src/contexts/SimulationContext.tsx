@@ -26,6 +26,7 @@ export type SimulationGridContextValue = Pick<
   | 'ghostActor'
   | 'stepMarks'
   | 'playerSpeech'
+  | 'tickCounterNumber'
   | 'onWorldToClientChange'
   | 'onTooltipProbeChange'
   | 'frameSoundTracker'

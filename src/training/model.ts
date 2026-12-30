@@ -176,8 +176,11 @@ export interface TrainingTopic {
   readonly payoff: string;
   /** When to use it, or a caveat, in one paragraph. Never the payoff again. */
   readonly intro?: string;
-  /** Its lessons are independent ways to do it, not successive steps. */
-  readonly alternatives?: true;
+  /**
+   * Set when its `method` lessons are independent ways to do it, not successive steps: every one of
+   * them by id, in the order to offer them, with the short label that tells it from the others.
+   */
+  readonly alternatives?: Readonly<Record<string, string>>;
   /**
    * Presentation only: the heading its methods are listed under, shared with the topics beside it that
    * have the same one ("Phase 3"). Absent, the topic itself.
@@ -721,14 +724,14 @@ export const TECH_PURPOSES = ['learn', 'fight', 'drill', 'method'] as const;
 export type TechPurpose = (typeof TECH_PURPOSES)[number];
 
 /**
- * The count a lesson is taught on: it restarts at 1 on each tick `starts` matches. "Tick N" stands over
- * the player in Watch and Guided, read from the fight on screen, so it names the tick a click is made
- * during, not the one it lands on.
+ * The count a lesson is taught on: it restarts at 1 on each tick `starts` matches. The player's Tick
+ * Counter shows it in place of its own cycle, read from the fight on screen, so it names the tick a
+ * click is made during, not the one it lands on.
  */
 export interface TickCount {
   /** Whether `sample` shows a new count's first tick (the attack start it is counted from). */
   readonly starts: (sample: Sample) => boolean;
-  /** The last number it can show: past it with no new start, nothing shows. */
+  /** The last number it can show: past it with no new start, no number shows. */
   readonly length: number;
 }
 
@@ -767,7 +770,7 @@ export interface Tech {
    * mechanic and every lesson with that mechanic lists the same one.
    */
   readonly tips?: readonly Tip[];
-  /** The count it is taught on, shown over the player in Watch and Guided; absent, none is. */
+  /** The count it is taught on, which the player's Tick Counter shows; absent, that keeps its own cycle. */
   readonly count?: TickCount;
   /** When the example stops matching the learner's world; absent, it always does. */
   readonly comparability?: Comparability;

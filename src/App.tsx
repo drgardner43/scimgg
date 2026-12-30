@@ -2365,8 +2365,9 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
           setEncounterPickerOpen(true);
         },
         openQuickSearch,
-        openTutorialPicker: (presentation) => {
+        openTutorialPicker: (presentation, lessonId) => {
           setTrainingMenuForced(presentation ?? null);
+          setTutorialPickerInitialTechId(lessonId ?? null);
           handleOpenTutorialPicker();
         },
         openShortcuts: () => setShortcutsModalOpen(true),
@@ -3521,6 +3522,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                               devHoldCue === '1' || devHoldCue === 'stack'
                                 ? GUIDED_PAUSE_SPEECH
                                 : training.playerSpeech,
+                            tickCounterNumber: training.tickCounterNumber,
                             onWorldToClientChange: training.onWorldToClientChange,
                             onTooltipProbeChange: training.onTooltipProbeChange,
                             presentationAttempt,
@@ -3567,8 +3569,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             sfxVolume,
                             showCoordinates: effectiveShowCoordinates,
                             tileGrid,
-                            // Both of its forms: it runs on another cycle than a lesson's own count.
-                            showTickCounter: showTickCounter && !training.counting,
+                            showTickCounter,
                             showTickCounterInfobox,
                             showTickCounterOverhead,
                             tickCounterAbovePrayerIcon,

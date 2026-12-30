@@ -1007,17 +1007,6 @@ describe('UIOverlayRenderer', () => {
       expect(line.screenY).toBeLessThan(top!);
       expect(line.screenY).toBe(ghostSays(PrayerType.ProtectRange, 'Ranged tell.', top!).screenY);
     });
-
-    it('stands a lesson’s count one line above, in white, over the icon’s room or the overhead numbers', () => {
-      for (const ceilingY of [null, -200]) {
-        const [line] = say(createBaseState({ activePrayer: PrayerType.ProtectRange }), 'Ranged tell.', ceilingY);
-        const queue = createQueue();
-        renderer.buildPlayerTickCount(queue, createMockProjection(), [31, 25], 'Tick 4', ceilingY);
-        expect(queue.overheadTexts).toEqual([
-          { ...line, text: 'Tick 4', textColor: '#ffffff', key: 'player-tick-count', screenY: line.screenY - 16 },
-        ]);
-      }
-    });
   });
 
   describe('tick counter overhead', () => {
@@ -1157,6 +1146,20 @@ describe('UIOverlayRenderer', () => {
       const queue = createQueue();
       build(queue, createBaseState({ currentTick: 7 }), { origin: 7 });
       expect(queue.tickCounters![0]).toMatchObject({ text: '1', textColor: getTickColor(1, 4) });
+    });
+
+    it('shows a lesson’s count in place of its cycle, in the same place and colors, and nothing while there is none', () => {
+      const number = (value: number | null) => {
+        const queue = createQueue();
+        const count = { value, max: 7 };
+        build(queue, createBaseState({ currentTick: 50 }), { origin: 49, colors: { '6': '#00ff00' }, count });
+        return queue.tickCounters?.[0];
+      };
+      const own = createQueue();
+      build(own, createBaseState({ currentTick: 50 }));
+      expect(number(6)).toEqual({ ...own.tickCounters![0], text: '6', textColor: '#00ff00' });
+      expect(number(7)).toMatchObject({ text: '7', textColor: getTickColor(7, 7) });
+      expect(number(null)).toBeUndefined();
     });
 
     it('paints an overridden tick in its chosen color and leaves the rest on the gradient', () => {

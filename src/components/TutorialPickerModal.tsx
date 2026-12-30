@@ -6,7 +6,15 @@ import { TrainingChevron } from '../training/components/TrainingChevron';
 import type { TechListing } from '../training/sessionView';
 import { getStartableTutorials, TRAINING_COURSES } from '../tutorial/content';
 import { loadTutorialProgress } from '../tutorial/persistence';
-import { lessonSearchText, type TrainingFight, trainingFights, trainingIndex } from './trainingCourses';
+import { MechanicsChoiceSegments } from './MechanicsSettings';
+import {
+  lessonPageOf,
+  lessonSearchText,
+  type MethodPath,
+  type TrainingFight,
+  trainingFights,
+  trainingIndex,
+} from './trainingCourses';
 import { useBackdropDismiss } from './ui/backdropDismiss';
 import { CloseButton } from './ui/CloseButton';
 import { sheet } from './ui/mobileSheet';
@@ -161,7 +169,15 @@ function matches(query: string, ...words: (string | null | undefined)[]) {
     .every((word) => text.includes(word));
 }
 
-type LessonRowOptions = { node?: string; topic?: string; descriptions: boolean; recommended: boolean; next?: boolean };
+type LessonRowOptions = {
+  node?: string;
+  topic?: string;
+  /** The row stands for this whole method, whose ways are chosen between on its page. */
+  method?: MethodPath;
+  descriptions: boolean;
+  recommended: boolean;
+  next?: boolean;
+};
 
 /** Browse the lesson index without owning or starting a session. Home's stage query follows only if it also names lessons here. */
 function LessonDirectory({
@@ -237,7 +253,7 @@ function LessonDirectory({
   const hasPaths = hasIntro || methods.length > 0;
   // A group selection limits the recommendation, but a text search only filters the existing rows.
   const suggested = group.startsWith('method:') ? methods[0]?.method.next : index.suggested;
-  const row = (t: TechListing, options: Pick<LessonRowOptions, 'node' | 'topic' | 'next'>) =>
+  const row = (t: TechListing, options: Pick<LessonRowOptions, 'node' | 'topic' | 'method' | 'next'>) =>
     renderRow(t, { descriptions, recommended: t === suggested || lessons.length === 1, ...options });
   function heading(label: string, first: boolean) {
     return (
@@ -287,7 +303,7 @@ function LessonDirectory({
               <Fragment key={method.key}>
                 {listHeading !== methods[i - 1]?.listHeading && heading(listHeading ?? 'Methods', !hasIntro && i === 0)}
                 <section className="tp-topic" data-grouped={!!listHeading || undefined} aria-label={method.topic}>
-                  {(numbered || descriptions) && (
+                  {(numbered || (descriptions && !method.alternatives)) && (
                     <div className="tp-topic-head">
                       <h3>{method.topic}</h3>
                       {descriptions && grouped && method.payoff && (
@@ -306,6 +322,8 @@ function LessonDirectory({
                         }),
                       )}
                     </div>
+                  ) : method.alternatives ? (
+                    row(method.steps[0], { method })
                   ) : (
                     steps.map((t, i) =>
                       row(t, { topic: descriptions || listHeading ? undefined : i === 0 ? method.topic : '' }),
@@ -406,13 +424,14 @@ function LessonDirectory({
   );
 }
 
-/** Reading belongs to the chooser, not the session. A new selection resets its scroll. */
+/** Reading belongs to the chooser, not the session. A new page resets its scroll; another way on it does not. */
 function LessonPage({
   lesson,
   lessons,
   docked,
   watching,
-  onSelect,
+  onHide,
+  onWay,
   onStart,
   onStop,
   confirmation,
@@ -421,17 +440,14 @@ function LessonPage({
   lessons: readonly TechListing[];
   docked: boolean;
   watching: boolean;
-  onSelect: (id: string | null) => void;
+  onHide: () => void;
+  onWay: (id: string) => void;
   onStart: (mode: Start) => void;
   onStop: () => void;
   confirmation: ReactNode;
 }) {
-  const alternatives = lesson.topicInfo?.alternatives
-    ? lessons.filter(
-        (t) =>
-          t !== lesson && t.encounter === lesson.encounter && t.purpose === lesson.purpose && t.topic === lesson.topic,
-      )
-    : [];
+  const { title, ways } = lessonPageOf(lesson);
+  const way = ways.find(({ value }) => value === lesson.id);
   const lead = lesson.topicInfo?.payoff ?? lesson.about;
   const repeats = !lesson.pauseAfterAttempt && lesson.purpose !== 'fight';
   return (
@@ -439,10 +455,15 @@ function LessonPage({
       <div className="tp-reading" {...sheet.body}>
         {docked && (
           <div className="tp-lesson-head">
-            <h2>{lesson.title}</h2>
-            <button type="button" tabIndex={-1} className="tp-link" onClick={() => onSelect(null)}>
+            <h2>{title}</h2>
+            <button type="button" tabIndex={-1} className="tp-link" onClick={onHide}>
               Hide lesson
             </button>
+          </div>
+        )}
+        {way && (
+          <div className="tp-ways">
+            <MechanicsChoiceSegments label={title} choices={ways} selected={way} disabled={false} onSelect={onWay} />
           </div>
         )}
         {lead && (
@@ -451,24 +472,19 @@ function LessonPage({
           </p>
         )}
         {lesson.topicInfo?.intro && <p className="tp-why">{lesson.topicInfo.intro}</p>}
-        {alternatives.map((other) => (
-          <button
-            type="button"
-            tabIndex={-1}
-            key={other.id}
-            className="tp-link tp-switch"
-            aria-label={`Switch to ${other.title}`}
-            onClick={() => onSelect(other.id)}
-          >
-            {other.title} <TrainingChevron />
-          </button>
-        ))}
       </div>
       <footer className="tp-foot">
         {lesson.topicInfo && lesson.about && (
           <div className="tp-goal">
             <b>Goal</b>
-            <span>{lesson.about}</span>
+            <div>
+              {/* Every way's goal takes up room, so choosing another never moves the page. */}
+              {(way ? lessons.filter((t) => ways.some(({ value }) => value === t.id)) : [lesson]).map((t) => (
+                <span key={t.id} aria-hidden={t !== lesson || undefined}>
+                  {t.about}
+                </span>
+              ))}
+            </div>
           </div>
         )}
         {confirmation ??
@@ -526,6 +542,8 @@ function Picker({
   // mechanic no longer fits below its path in the 900px dock; offer the index on every layout.
   const library = course ? lessons.length > 20 : fightList.length > 6;
   const [selected, setSelected] = useState(initialTechId ?? previewTechId);
+  /** The lessons whose pages were open, latest first: a method of several ways reopens on the last one. */
+  const [opened, setOpened] = useState(() => [selected, runningTechId].filter((id) => id != null));
   const [armed, setArmed] = useState<string | null>(null);
   const leaveAgreed = useRef(false);
   const shell = useRef<HTMLDivElement>(null);
@@ -534,6 +552,7 @@ function Picker({
   // A modal suspends Driver's spotlight and input; a non-modal dock cannot.
   const docked = !!(course && dock && !runningTourId);
   const shown = lessons.find((t) => t.id === selected);
+  const page = shown && lessonPageOf(shown);
   const reading = shown && !docked;
   useLayoutEffect(() => onDockedChange?.(docked), [docked, onDockedChange]);
   useLayoutEffect(() => () => onDockedChange?.(false), [onDockedChange]);
@@ -548,12 +567,23 @@ function Picker({
     if (armed) question.current?.scrollIntoView({ block: 'nearest' });
   }, [armed]);
   useLayoutEffect(() => {
-    if (docked && shown) body.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' });
-  }, [docked, shown]);
+    if (docked && page?.key) body.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' });
+  }, [docked, page?.key]);
+  function read(id: string | null) {
+    setSelected(id);
+    if (id) setOpened([id, ...opened]);
+    setArmed(null);
+  }
   function select(id: string | null) {
     if (previewTechId && previewTechId !== id) onEndPreview?.();
-    setSelected(id);
-    setArmed(null);
+    read(id);
+  }
+  /** Another way on the open page. An example the learner is watching goes on, as that way's. */
+  function switchWay(id: string) {
+    if (id === selected) return;
+    if (!docked || !previewTechId || previewTechId !== selected) return select(id);
+    read(id);
+    onStartTech?.(id, 'preview');
   }
   function browse(next: TrainingFight | null) {
     if (!course) homePosition.current = results.current?.scrollTop ?? 0;
@@ -602,26 +632,31 @@ function Picker({
     content: ReactNode,
     lessonPage: ReactNode = null;
   if (course) {
-    const row = (t: TechListing, { node, topic, descriptions, recommended, next }: LessonRowOptions) => {
+    const row = (first: TechListing, { node, topic, method, descriptions, recommended, next }: LessonRowOptions) => {
       const suggested = recommended && !shown;
+      const steps = method?.steps ?? [first];
+      const lastOpened = opened.find((id) => steps.some((step) => step.id === id));
+      const t = steps.find((step) => step.id === lastOpened) ?? first;
+      const open = !!shown && steps.includes(shown);
+      const running = steps.some((step) => step.id === runningTechId);
       return (
         <Choice
-          key={t.id}
+          key={first.id}
           id={t.id}
           node={node}
           topic={topic}
           suggested={suggested}
-          next={next && runningTechId !== t.id && shown !== t}
-          label={t.title}
-          detail={(descriptions || suggested) && t !== shown ? (t.about ?? undefined) : undefined}
+          next={next && !running && !open}
+          label={method?.topic ?? t.title}
+          detail={(descriptions || suggested) && !open ? (method?.payoff ?? t.about) : undefined}
           primary={recommended}
-          status={runningTechId === t.id ? 'In progress' : undefined}
-          selected={docked && shown === t}
+          status={running ? 'In progress' : undefined}
+          selected={docked && open}
           onClick={() => select(t.id)}
         />
       );
     };
-    title = reading ? shown.title : docked ? course.title : `${course.title} lessons`;
+    title = reading && page ? page.title : docked ? course.title : `${course.title} lessons`;
     subtitle = reading ? undefined : course.subtitle;
     content = (
       <LessonDirectory
@@ -634,7 +669,7 @@ function Picker({
         row={row}
       />
     );
-    if (shown) {
+    if (shown && page) {
       const launch = (mode: Start) => {
         const preview = mode === 'watch' && docked;
         onStartTech?.(shown.id, preview ? 'preview' : mode);
@@ -643,12 +678,13 @@ function Picker({
       const choice = starts.find(([mode]) => mode === armed);
       lessonPage = (
         <LessonPage
-          key={shown.id}
+          key={page.key}
           lesson={shown}
           lessons={lessons}
           docked={docked}
           watching={docked && previewTechId === shown.id}
-          onSelect={select}
+          onHide={() => select(null)}
+          onWay={switchWay}
           onStop={() => onEndPreview?.()}
           onStart={(mode) => choose(mode, () => launch(mode))}
           confirmation={

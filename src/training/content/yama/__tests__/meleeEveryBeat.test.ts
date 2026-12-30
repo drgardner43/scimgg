@@ -101,7 +101,7 @@ describe('an attack on every beat, for the melee drill', () => {
   });
 });
 
-/** "Tick N" over the player (`Tech.count`), which the example's lines and the tip name. */
+/** The numbers of the lesson's count (`Tech.count`), which the example's lines and the tip name. */
 describe('the count the melee lesson is taught on', () => {
   it('never breaks: every step out is clicked on 6, every step back in on 7 and every prayer on 1', () => {
     for (const world of variationsOf(stepOut)) {

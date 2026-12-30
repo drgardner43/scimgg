@@ -8,7 +8,6 @@ import { prayerFlickTimeline } from '../../components/prayerFlickTimeline';
 import type { SimulationEngine } from '../../core/SimulationEngine';
 import { TickProgressStore } from '../../core/tickProgressStore';
 import { getPresetById } from '../../data/tilePackPresets';
-import { speechLineAt } from '../../render/overlay/overheadSpeech';
 import gazeCover from '../../training/__tests__/fixtures/duke/gaze-cover.tech';
 import lineDodge from '../../training/__tests__/fixtures/lobby/line-dodge.tech';
 import prayerSwitch from '../../training/__tests__/fixtures/yama/prayer-switch.tech';
@@ -30,7 +29,7 @@ import { DEFAULT_MECHANICS_CONFIG, OSRS_TICK_MS, PrayerType } from '../../types/
 import { setStorageNamespace } from '../../util/storage';
 import { resetPageActivityForTests } from '../pageActivity';
 import { AppTrainingHost } from '../trainingHost';
-import { promptSpeech } from '../trainingSpeech';
+import { GUIDED_PAUSE_SPEECH, promptSpeech } from '../trainingSpeech';
 import { useSimulationWiring } from '../useSimulationWiring';
 import { lessonPlaceMarkers, useTraining } from '../useTraining';
 import { useViewportInteraction } from '../useViewportInteraction';
@@ -1080,56 +1079,47 @@ describe("Solo on the player's own clock (auto-advance off)", () => {
     expect(result.current.training.playerSpeech).toBeNull();
   });
 
-  it('puts the lesson’s count over the player beside the pause label, and never in a drill', async () => {
+  it('gives the Tick Counter the lesson’s count in Guided, still while it holds, and in a drill', async () => {
     const { result, engine } = renderManual();
-    const counted = () => {
-      const speech = result.current.training.playerSpeech;
-      return speechLineAt(speech?.count, engine.currentTick);
-    };
-    act(() => result.current.training.startTech(countedSwitch.id, 'guided'));
-    await settle();
-    // Before the first start: nothing said, the count's place already kept.
-    expect(result.current.training.playerSpeech).toEqual({ lines: [], tickOffset: 0, count: [] });
-    click(result, engine);
-    expect(engine.currentTick).toBe(19);
-    const held = result.current.training.playerSpeech;
-    expect(held?.lines[0].text).toBe('Guided: paused');
-    expect(counted()).toBe('Tick 1');
-    act(() => result.current.training.controls!.setHelp('pointer', false));
-    expect(result.current.training.playerSpeech).toBe(held);
-    act(() => result.current.sim.handlePrayerChange(PrayerType.ProtectRange));
-    await settle();
-    expect(result.current.training.playerSpeech?.lines).toEqual([]);
-    click(result, engine);
-    expect(counted()).toBe('Tick 2');
-    act(() => result.current.training.startTech(countedSwitch.id, 'drill'));
-    await settle();
-    click(result, engine);
-    expect(result.current.training.playerSpeech).toBeNull();
+    const shown = () => result.current.training.tickCounterNumber;
+    for (const mode of ['guided', 'drill'] as const) {
+      act(() => result.current.training.startTech(countedSwitch.id, mode));
+      await settle();
+      expect(shown(), mode).toEqual({ value: null, max: 4 });
+      click(result, engine);
+      expect(engine.currentTick).toBe(19);
+      expect(shown(), mode).toEqual({ value: 1, max: 4 });
+      if (mode === 'guided') {
+        const held = shown();
+        // The line is the pause label alone, as in a lesson with no count.
+        expect(result.current.training.playerSpeech).toBe(GUIDED_PAUSE_SPEECH);
+        act(() => result.current.training.controls!.setHelp('pointer', false));
+        expect(shown()).toBe(held);
+        act(() => result.current.sim.handlePrayerChange(PrayerType.ProtectRange));
+        await settle();
+      }
+      click(result, engine);
+      expect(shown(), mode).toEqual({ value: 2, max: 4 });
+      expect(result.current.training.playerSpeech).toBeNull();
+    }
+    expect(result.current.training.view?.assisted).toBe(false);
   });
 
-  it('counts from the moment Watch, a preview or Guided starts until it ends, and nowhere else', async () => {
+  it('gives it from the moment a mode starts until the lesson ends, and nothing for a lesson without one', async () => {
     const { result } = render();
-    const counting = () => result.current.training.counting;
-    expect(counting()).toBe(false);
-    for (const mode of ['watch', 'preview', 'guided'] as const) {
+    const shown = () => result.current.training.tickCounterNumber;
+    expect(shown()).toBeUndefined();
+    for (const mode of ['watch', 'preview', 'guided', 'drill'] as const) {
       act(() => result.current.training.startTech(countedSwitch.id, mode));
       // Still being set up, with no number to show.
-      expect([mode, result.current.training.view?.count, counting()]).toEqual([mode, null, true]);
+      expect(shown(), mode).toEqual({ value: null, max: 4 });
       await settle();
       act(() => result.current.training.end());
-      expect(counting()).toBe(false);
+      expect(shown(), mode).toBeUndefined();
     }
-    act(() => result.current.training.startTech(countedSwitch.id, 'drill'));
-    await settle();
-    expect(counting()).toBe(false);
-    act(() => result.current.training.controls!.watch());
-    expect(counting()).toBe(true);
-    act(() => result.current.training.controls!.solo());
-    expect(counting()).toBe(false);
     act(() => result.current.training.startTech(prayerSwitch.id, 'watch'));
     await settle();
-    expect(counting()).toBe(false);
+    expect(shown()).toBeUndefined();
   });
 
   it('holds Guided on the tell with no step, takes the answer unstepped, then steps on at the player pace', async () => {

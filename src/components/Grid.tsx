@@ -161,7 +161,7 @@ import { DEFAULT_VISUAL_TICKS_OPTIONS, layoutVisualTicks, type VisualTicksOption
 import { readActualZukSetCountdown } from '../types/zukSetTimer';
 import { matchesKeyboardKey } from '../util/hotkey';
 import { equipmentEqual } from '../util/loadoutUtils';
-import type { TickColorOverrides } from '../util/tickColor';
+import type { TickColorOverrides, TickCounterNumber } from '../util/tickColor';
 import { toElementLocalPoint } from '../util/viewportBounds';
 import { HUD_TOOL_GAP, uncoveredCentreX } from '../util/viewportLayout';
 import { BOSS_HEALTH_BAR_WIDTH, BossHealthBarOverlay } from './BossHealthBarOverlay';
@@ -872,6 +872,8 @@ export interface GridProps {
   stepMarks?: StepMarksInput | null;
   /** Presentation-only lines the player says over its head (training's demonstrator) in both world views; null for none. */
   playerSpeech?: PlayerSpeechInput | null;
+  /** What the Tick Counter shows in place of its own cycle, wherever it is on (a lesson's count); absent, its cycle. */
+  tickCounterNumber?: TickCounterNumber;
   /** Receives the mounted world view's {@link WorldToClient}, and null when none is mounted (training's pointer). */
   onWorldToClientChange?: (project: WorldToClient | null) => void;
   /**
@@ -1651,6 +1653,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     ghostActor = null,
     stepMarks = null,
     playerSpeech = null,
+    tickCounterNumber,
     onWorldToClientChange,
     onTooltipProbeChange,
     replayPaused,
@@ -3224,6 +3227,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
             offsetX: tickCounterOffsetX ?? 0,
             offsetY: tickCounterOffsetY ?? 0,
             colors: tickCounterColors,
+            count: tickCounterNumber,
           }
         : null,
       attackCooldown: attackCooldownTicks,
@@ -3237,6 +3241,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
       tickCounterOffsetX,
       tickCounterOffsetY,
       tickCounterColors,
+      tickCounterNumber,
       attackCooldownTicks,
     ],
   );
@@ -4023,6 +4028,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                             tickCounterMax,
                             tickCounterOrigin: tickCycleOrigin,
                             tickCounterColors,
+                            tickCounterNumber,
                             infoboxTextOutlineColor,
                             infoboxTextOutlineEnabled,
                           }}
@@ -4076,6 +4082,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                           tickCounterMax,
                           tickCounterOrigin: tickCycleOrigin,
                           tickCounterColors,
+                          tickCounterNumber,
                           infoboxTextOutlineColor,
                           infoboxTextOutlineEnabled,
                         }}

@@ -315,19 +315,15 @@ export function createHarnessControls(
           (state !== 'lesson' && state !== 'confirm' && !(presentation === 'panel' && state === 'preview')))
       )
         throw new Error('Choose lesson:<Tech id>, confirm:<Tech id> or, for the docked panel, preview:<Tech id>');
-      ui().openTutorialPicker(presentation || undefined);
+      ui().openTutorialPicker(presentation || undefined, id);
       if (!state) return;
       await waitFor(() => !!HARNESS_SURFACES.training.find(), 'the training chooser', OPEN_TIMEOUT_MS, signal);
       if (stopped(signal)) return;
-      const row = [...document.querySelectorAll<HTMLButtonElement>('[data-training-menu] [data-tech-id]')].find(
-        (el) => el.dataset.techId === id,
-      );
-      if (!row) throw new Error(`No '${id}' lesson on this encounter's training page`);
-      row.click();
+      const page = document.querySelector<HTMLElement>('[data-training-menu] [data-lesson-id]');
+      if (page?.dataset.lessonId !== id) throw new Error(`No '${id}' lesson on this encounter's training page`);
       const watch = () =>
         document.querySelector<HTMLButtonElement>('[data-training-menu] [data-start-mode="watch"] button');
-      await waitFor(() => !!watch(), 'the lesson page', OPEN_TIMEOUT_MS, signal);
-      if (state === 'lesson' || stopped(signal)) return;
+      if (state === 'lesson') return;
       watch()?.click();
       const confirm = () => document.querySelector<HTMLButtonElement>('[data-training-menu] [data-confirm-leave]');
       const preview = () => document.querySelector<HTMLElement>('[data-preview-tech-id]')?.dataset.previewTechId === id;

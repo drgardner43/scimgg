@@ -383,7 +383,7 @@ the first wave and the attack that throws it. Each attempt draws one, three or f
 third, fourth or fifth attack. Afterward the normal purple rolls resume.
 
 The lessons on her attacks share one clock: the tick her attack starts is 1, and a number is the tick to
-click on. The click takes effect a tick later. Watch and Guided show that number over the player
+click on. The click takes effect a tick later. The player's Tick Counter shows that number
 (`Tech.count`), restarted by the fight's own events: her throw or bounce animation here, and the start of her
 basic attack in Phase 3. The room tests compare it with every click of every example. On that clock the walk is out on 3 and Verzik on 4, and the
 purple throw is 1 as well, so tile 1 is a click on 3. East next leaves on 3 again, with tiles 2 and 3 on 3 and 4. West leaves on 2, with

@@ -179,6 +179,7 @@ const arenaProps = vi.hoisted(() => ({
     stepMarks?: StepMarksInput | null;
     tileMarkers?: readonly TileMarker[];
     teachingTileMarkers?: readonly TileMarker[];
+    tickCounterNumber?: { readonly value: number | null; readonly max: number };
     engine?: SimulationEngine | null;
     loadout?: TopChromeProps['loadout'];
     /** Everything App hands Grid, and the contexts GridProviders builds beside it. */
@@ -231,6 +232,7 @@ vi.mock('../components/Grid', async () => {
         stepMarks: simulation?.stepMarks,
         tileMarkers: simulation?.tileMarkers,
         teachingTileMarkers: simulation?.teachingTileMarkers,
+        tickCounterNumber: simulation?.tickCounterNumber,
         engine: simulation?.engine,
         grid: props,
         simulation,
@@ -1002,8 +1004,8 @@ describe('App tile markers while a lesson runs', () => {
   }, 30000);
 });
 
-// A lesson taught on a count is the only tick count on screen: the Tick Counter plugin runs on another cycle.
-describe('App Tick Counter plugin beside a lesson’s own count', () => {
+// A lesson taught on a count shows it in the player's own Tick Counter, where and only where that is on.
+describe('App Tick Counter plugin in a lesson with its own count', () => {
   afterEach(() => {
     cleanup();
     restoreWindowSize();
@@ -1012,9 +1014,8 @@ describe('App Tick Counter plugin beside a lesson’s own count', () => {
     setArenaConfig({ bounds: null, walkableTiles: null, collisionMap: null }, true);
   });
 
-  it('is not drawn in Watch, its preview or Guided, is in a drill, and comes back on exit with its setting untouched', async () => {
+  it('shows the lesson’s count in every mode, and its own cycle again on exit, with its settings untouched', async () => {
     const counted = 'yama-melee-step-out';
-    expect(TECHS.find(({ id }) => id === counted)?.count).toBeDefined();
     cacheBootstrapTestState.isFullyLoaded = true;
     window.history.replaceState(null, '', '/yama');
     // Wide enough for the docked chooser, whose preview plays in the scene.
@@ -1024,7 +1025,12 @@ describe('App Tick Counter plugin beside a lesson’s own count', () => {
     const harness = () => source.ref?.current ?? expect.fail('Expected the harness source');
     await waitFor(() => expect(harness().sceneKind).toBe('encounter'));
     act(() => harness().ui.updateSetting('showTickCounterOverhead', true));
-    const drawn = () => arenaProps.current?.settings?.showTickCounter;
+    /** The last number of the lesson's count the plugin is given; undefined for its own cycle. */
+    const lessonCount = () => {
+      expect(arenaProps.current?.settings?.showTickCounter).toBe(true);
+      return arenaProps.current?.tickCounterNumber?.max;
+    };
+    const length = TECHS.find(({ id }) => id === counted)!.count!.length;
     const stored = () => {
       const { showTickCounter, showTickCounterOverhead, showTickCounterInfobox } = JSON.parse(
         localStorage.getItem('osrs-yama-settings') ?? '{}',
@@ -1033,7 +1039,7 @@ describe('App Tick Counter plugin beside a lesson’s own count', () => {
     };
     const before = stored();
     expect(before).toEqual({ showTickCounter: true, showTickCounterOverhead: true, showTickCounterInfobox: true });
-    expect(drawn()).toBe(true);
+    expect(lessonCount()).toBeUndefined();
     const mode = async (name: string, value: string) => {
       const button = within(stripRegion()).getByRole('button', { name });
       await waitFor(() => expect(button).toBeEnabled());
@@ -1043,24 +1049,24 @@ describe('App Tick Counter plugin beside a lesson’s own count', () => {
 
     act(() => harness().ui.openTutorialPicker());
     fireEvent.click(techRow(counted) ?? expect.fail('No lesson row'));
-    expect(drawn()).toBe(true);
+    expect(lessonCount()).toBeUndefined();
     fireEvent.click(lessonsButton('Watch'));
     fireEvent.click(screen.getByRole('button', { name: 'Play example' }));
     await waitFor(() => expect(document.querySelector('[data-preview-tech-id]')).not.toBeNull());
-    expect(drawn()).toBe(false);
+    expect(lessonCount()).toBe(length);
 
     fireEvent.click(screen.getByRole('button', { name: /^Drill/ }));
     await waitFor(() => expect(document.querySelector('.training-strip')).toHaveAttribute('data-mode', 'solo'));
-    expect(drawn()).toBe(true);
+    expect(lessonCount()).toBe(length);
     await mode('Watch', 'watch');
-    expect(drawn()).toBe(false);
+    expect(lessonCount()).toBe(length);
     await mode('Guided', 'guided');
-    expect(drawn()).toBe(false);
+    expect(lessonCount()).toBe(length);
     expect(stored()).toEqual(before);
 
     fireEvent.click(menuButton('Exit lesson') ?? expect.fail("Missing the menu's Exit lesson"));
     await waitFor(() => expect(document.querySelector('.training-strip')).toBeNull());
-    expect(drawn()).toBe(true);
+    expect(lessonCount()).toBeUndefined();
     expect(stored()).toEqual(before);
   }, 30000);
 });

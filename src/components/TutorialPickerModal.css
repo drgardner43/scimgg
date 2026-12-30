@@ -437,6 +437,15 @@
 .tp-goal b {
   flex: none;
 }
+.tp-goal div {
+  display: grid;
+}
+.tp-goal span {
+  grid-area: 1 / 1;
+}
+.tp-goal span[aria-hidden] {
+  visibility: hidden;
+}
 .tp-foot {
   flex: none;
   background: var(--chrome-cap-bg);
@@ -472,11 +481,11 @@
   color: var(--color-accent-text);
   background: var(--color-surface-hover);
 }
-.tp-link.tp-switch {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 6px 0 -8px -4px;
+.tp-ways {
+  margin-bottom: 12px;
+}
+.tp-ways .mechanics-choice-segment {
+  font: inherit;
 }
 .tp-lesson-head .tp-link {
   margin-right: -4px;

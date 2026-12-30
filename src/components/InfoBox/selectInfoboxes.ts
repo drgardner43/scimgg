@@ -8,7 +8,12 @@ import {
   type RaidSupplyEffectType,
 } from '../../types/playerState';
 import type { SimulationState } from '../../types/simulation';
-import { resolveTickColor, type TickColorOverrides, tickCycleValue } from '../../util/tickColor';
+import {
+  resolveTickColor,
+  type TickColorOverrides,
+  type TickCounterNumber,
+  tickCounterNumber,
+} from '../../util/tickColor';
 import type { InfoBoxData } from './infoboxTypes';
 import { formatTicksToClock } from './timerFormat';
 
@@ -18,6 +23,8 @@ export interface InfoBoxSettings {
   /** The tick the count shows as 1. */
   tickCounterOrigin?: number;
   tickCounterColors?: TickColorOverrides;
+  /** Shown in place of the cycle: a lesson's own count. */
+  tickCounterNumber?: TickCounterNumber;
   /** Visual: whether the outline is drawn on ALL infobox text (used when enabled). */
   infoboxTextOutlineEnabled?: boolean;
   /** Visual: outline color applied to ALL infobox text (not selection). */
@@ -82,14 +89,20 @@ export function selectInfoboxes(state: SimulationState, settings?: InfoBoxSettin
   const tickCounterMax = settings?.tickCounterMax ?? 4;
 
   if (showTickCounterInfobox && tickCounterMax > 0) {
-    const cycleValue = tickCycleValue(state.currentTick, tickCounterMax, settings?.tickCounterOrigin);
+    const { value, max } = tickCounterNumber(
+      state.currentTick,
+      tickCounterMax,
+      settings?.tickCounterOrigin,
+      settings?.tickCounterNumber,
+    );
     infoboxes.push({
       id: 'tick-counter',
       spriteUrl: '',
-      text: cycleValue.toString(),
-      textColor: resolveTickColor(cycleValue, tickCounterMax, settings?.tickCounterColors),
+      // The box stays while there is no number, so the boxes after it never move.
+      text: value === null ? '-' : value.toString(),
+      textColor: value === null ? undefined : resolveTickColor(value, max, settings?.tickCounterColors),
       tooltipTitle: 'Tick Counter',
-      tooltipDetail: `Tick ${cycleValue} of ${tickCounterMax}`,
+      tooltipDetail: value === null ? 'Not counting right now' : `Tick ${value} of ${max}`,
     });
   }
 

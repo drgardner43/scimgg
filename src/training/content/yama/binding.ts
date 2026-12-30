@@ -862,8 +862,8 @@ const STEP_OUT_PROMPT = 'Before swing: step out.';
 const STEP_OUT_INSTRUCTION = 'Before he swings: step out of melee range.';
 /** The click that walks back into his reach and attacks: the first one, and each one after a step out. */
 const STEP_IN_PROMPT = 'Step in: attack Yama.';
-/** What the example's figure says for a step out and the step back in after it, on the count over it (`beatCount`). */
-const STEP_PAIR_LINE = 'Out on 6, Yama on 7.';
+/** What the example's figure says for a step out and the step back in after it, on the lesson's count (`beatCount`). */
+const STEP_PAIR_LINE = 'Out on tick 6, Yama on tick 7.';
 
 /** The first attack of a lesson that starts with none: asked for, so a learner who does only what is asked is attacking. */
 const FIRST_ATTACK_PROMPT = 'Attack Yama.';
@@ -1712,7 +1712,7 @@ export const phase3 = {
   },
 
   /**
-   * The melee method's count, over the player: 1 on the tick each attack of his starts, his axe
+   * The melee method's count: 1 on the tick each attack of his starts, his axe
    * included, and 7 on the last tick before the next. With an attack on every beat it never breaks.
    */
   beatCount(): TickCount {

@@ -39,8 +39,8 @@ const ROUTES = {
     title: 'Tank by stepping under',
     prompt: CLICK_UNDER,
     says: [
-      { step: 'First swing is 6. Go under.' },
-      { step: 'Under on 6, Verzik on 7.' },
+      { step: 'First swing is tick 6. Go under.' },
+      { step: 'Under on tick 6, Verzik on tick 7.' },
       { step: NO_MELEE_UNDER },
       { step: 'Under on 7 is too late.' },
       { click: KEEPS_HER_STILL },
@@ -53,8 +53,8 @@ const ROUTES = {
     title: 'Tank by stepping away',
     prompt: 'Step out of melee range.',
     says: [
-      { step: 'First swing is 6. Step out.' },
-      { step: 'Out on 6, Verzik on 7.' },
+      { step: 'First swing is tick 6. Step out.' },
+      { step: 'Out on tick 6, Verzik on tick 7.' },
       { step: "Out of reach, she can't choose melee." },
       { step: 'Out on 7 is too late.' },
       { click: 'She follows, so leave room behind you.' },
@@ -96,7 +96,7 @@ export function tanking(route: keyof typeof ROUTES): Omit<Tech, 'goalVersion'> {
     id: `verzik-p3-tank-${route}`,
     title,
     purpose: 'method',
-    topic: 'Phase 3 tanking',
+    topic: 'Tanking',
     pauseAfterAttempt: true,
     about,
     evidence: [

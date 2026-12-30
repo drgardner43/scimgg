@@ -1144,11 +1144,25 @@ export class TrainingSession<Frame = unknown> {
     return running !== null && sample.tick < running.startTick + running.length ? running : null;
   }
 
-  /** The count of what is on screen: Watch's displayed frame, or Guided's live fight until it rests on its end. */
-  private shownCount(shown: Captured<Frame> | undefined): CountView | null {
-    if (this.mode === 'watch') return shown === undefined ? (this.run?.count ?? null) : shown.count;
-    if (this.mode !== 'guided' || (this.restsAtEnd && this.guidedPlayedThrough)) return null;
-    return this.run?.count ?? null;
+  /** The count of what is on screen: the displayed frame's, or the live fight's until the lesson is done with it. */
+  private shownCount(shown: Captured<Frame> | undefined): CountView | null | undefined {
+    if (this.tech.count === undefined || this.exited || this.phase === 'error') return undefined;
+    if (this.awaitsRestart() || this.handedOver()) return undefined;
+    return (shown ?? this.run)?.count ?? null;
+  }
+
+  /** A whole fight or a paused lesson rests on its end, until the learner restarts it or plays on. */
+  private awaitsRestart(): boolean {
+    return (
+      this.restsAtEnd &&
+      ((this.mode === 'solo' && this.phase === 'verdict') ||
+        (this.mode === 'guided' && this.guide?.done === true && this.guidedPlayedThrough))
+    );
+  }
+
+  /** Guided's fight goes on as the learner's own (`GuidedView.handedOver`). */
+  private handedOver(): boolean {
+    return this.mode === 'guided' && this.guidedPlayedThrough && this.guide?.done === true && this.fightGoesOn();
   }
 
   /**
@@ -2317,10 +2331,7 @@ export class TrainingSession<Frame = unknown> {
       note: this.notes.line,
       missed: run?.kind === 'solo' && (live || this.phase === 'verdict') ? this.misses.line : null,
       verdictWaitMs: this.mode === 'solo' && this.phase === 'verdict' ? this.verdictWaitMs : null,
-      awaitsRestart:
-        this.restsAtEnd &&
-        ((this.mode === 'solo' && this.phase === 'verdict') ||
-          (this.mode === 'guided' && this.guide?.done === true && this.guidedPlayedThrough)),
+      awaitsRestart: this.awaitsRestart(),
       reports: this.reports,
       stats: {
         unit: judgedUnit(tech),
@@ -2345,7 +2356,7 @@ export class TrainingSession<Frame = unknown> {
           ? {
               ...guidedView(this.guide, this.lesson),
               playedThrough: this.guidedPlayedThrough,
-              handedOver: this.guidedPlayedThrough && this.guide?.done === true && this.fightGoesOn(),
+              handedOver: this.handedOver(),
             }
           : null,
       outOfSync: (() => {

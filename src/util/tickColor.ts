@@ -34,6 +34,22 @@ export function tickCycleValue(currentTick: number, max: number, origin = TICK_C
   return ((currentTick - origin) % max) + 1;
 }
 
+/** What the tick counter shows: a number, or null for none now, with the last number its colors run to. */
+export interface TickCounterNumber {
+  readonly value: number | null;
+  readonly max: number;
+}
+
+/** What the tick counter shows on `currentTick`: `count` where something else keeps it (a lesson), else its own cycle. */
+export function tickCounterNumber(
+  currentTick: number,
+  max: number,
+  origin?: number,
+  count?: TickCounterNumber,
+): TickCounterNumber {
+  return count ?? { value: tickCycleValue(currentTick, max, origin), max };
+}
+
 export function tickCycle(max: number): number[] {
   // Clamped, not just floored: `Array.from({length: Infinity})` is a RangeError
   // and a large finite length exhausts memory, both reachable from the stored blob.

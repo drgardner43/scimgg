@@ -2,7 +2,7 @@ import { baseEncounterKind, isEncounterListed } from '../encounters/catalog';
 import { encounterPresentationModuleForKind } from '../encounters/presentationModules';
 import { encounterRegistry } from '../encounters/registry';
 import { TECHS } from '../training/catalog';
-import type { Tech } from '../training/model';
+import type { Tech, TrainingTopic } from '../training/model';
 import { listTechs, type TechListing, topicOrder } from '../training/sessionView';
 
 /** The chooser reads a fight's lessons on entry, so current practice facts are not cached with its name. */
@@ -92,6 +92,26 @@ export function lessonSearchText(lesson: TechListing): string {
 }
 
 /**
+ * The page a lesson is read on: its own, or the one page of a method whose `alternatives` are chosen
+ * between on it. `ways` are those, by lesson id in their topic's order; empty on a lesson's own page.
+ */
+export function lessonPageOf(lesson: TechListing): {
+  readonly key: string;
+  readonly title: string;
+  readonly ways: readonly { readonly value: string; readonly label: string }[];
+} {
+  const labels = lesson.topicInfo?.alternatives;
+  // A drill may share the topic without being one of its ways.
+  if (!lesson.topic || !labels || !Object.hasOwn(labels, lesson.id))
+    return { key: lesson.id, title: lesson.title, ways: [] };
+  return {
+    key: `${lesson.encounter}:${lesson.topic}`,
+    title: lesson.topic,
+    ways: Object.entries(labels).map(([value, label]) => ({ value, label })),
+  };
+}
+
+/**
  * One method of an exact encounter kind: its `method` Techs of one topic, built up step by step, or
  * independent ways to do it (`alternatives`). Never a prerequisite: every lesson can be chosen.
  */
@@ -105,12 +125,9 @@ export interface MethodPath {
   /** What the binding says of it (`TrainingTopic`): what it gets the player, and when to use it. */
   readonly payoff?: string;
   readonly intro?: string;
-  /** Its lessons are independent ways to do it: list them without numbers or a "Next". */
-  readonly alternatives?: true;
-  /**
-   * In `buildsOn` order, and numbered when there is more than one. Alternatives are never numbered: any
-   * that another method builds on, then the rest as found.
-   */
+  /** Its lessons are independent ways to do it: list the method once, and choose between them on its page. */
+  readonly alternatives?: TrainingTopic['alternatives'];
+  /** In `buildsOn` order, and numbered when there is more than one; alternatives in their topic's order. */
   readonly steps: readonly TechListing[];
   /**
    * The lesson to suggest in it: the first step with no attempts (attempts, not successes), undefined
@@ -183,22 +200,19 @@ export function trainingIndex(techs: readonly TechListing[], order: readonly str
     const at = order.indexOf(topic);
     return at < 0 ? order.length : at;
   };
-  const leadsOn = new Set(techs.map((t) => (t.purpose === 'method' ? t.buildsOn : null)));
   const methods = [...byMethod]
     .map(([key, group]): MethodPath => {
       const info = group.find((t) => t.topicInfo)?.topicInfo;
-      // Of alternatives, one another method builds on comes first: it is the way that leads on.
-      const steps = info?.alternatives
-        ? [...group].sort((a, b) => Number(leadsOn.has(b.id)) - Number(leadsOn.has(a.id)))
-        : inBuildsOnOrder(group);
-      const next = info?.alternatives && steps.some(attempted) ? undefined : steps.find((t) => !attempted(t));
+      const ways = info?.alternatives && Object.keys(info.alternatives);
+      const steps = ways ? [...group].sort((a, b) => ways.indexOf(a.id) - ways.indexOf(b.id)) : inBuildsOnOrder(group);
+      const next = ways && steps.some(attempted) ? undefined : steps.find((t) => !attempted(t));
       return {
         key,
         encounter: group[0].encounter,
         topic: group[0].topic ?? '',
         ...(info ? { payoff: info.payoff } : {}),
         ...(info?.intro ? { intro: info.intro } : {}),
-        ...(info?.alternatives ? { alternatives: true as const } : {}),
+        ...(info?.alternatives ? { alternatives: info.alternatives } : {}),
         steps,
         ...(next ? { next } : {}),
       };

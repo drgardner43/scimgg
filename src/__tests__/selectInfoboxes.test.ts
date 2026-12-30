@@ -15,6 +15,7 @@ import {
 } from '../types/playerState';
 import type { SimulationState } from '../types/simulation';
 import { createDefaultPrayerState } from '../types/simulation';
+import { getTickColor } from '../util/tickColor';
 
 const NO_TICK_COUNTER = { showTickCounterInfobox: false } as const;
 
@@ -273,6 +274,25 @@ describe('selectInfoboxes', () => {
         return result.find((r) => r.id === 'tick-counter')!.text;
       });
       expect(values).toEqual(['1', '2', '3', '4', '1']);
+    });
+
+    it('shows a lesson’s count in place of its cycle, and an empty box while there is none', () => {
+      const box = (tickCounterNumber: { value: number | null; max: number }, show = true) =>
+        selectInfoboxes(createMinimalState({ currentTick: 50 }), {
+          showTickCounterInfobox: show,
+          tickCounterMax: 3,
+          tickCounterOrigin: 49,
+          tickCounterColors: { '6': '#00ff00' },
+          tickCounterNumber,
+        }).find((r) => r.id === 'tick-counter');
+      expect(box({ value: 6, max: 7 })).toMatchObject({
+        text: '6',
+        textColor: '#00ff00',
+        tooltipDetail: 'Tick 6 of 7',
+      });
+      expect(box({ value: 7, max: 7 })).toMatchObject({ text: '7', textColor: getTickColor(7, 7) });
+      expect(box({ value: null, max: 7 })).toMatchObject({ text: '-', tooltipDetail: 'Not counting right now' });
+      expect(box({ value: 6, max: 7 }, false)).toBeUndefined();
     });
 
     it('should not show tick counter when disabled', () => {

@@ -96,57 +96,6 @@ describe('the local player’s speech (training’s demonstrator)', () => {
     expect(said(scene.build(context(11), projection, viewport))).toEqual([]);
   });
 
-  it('draws a lesson’s count on the displayed tick itself, with or without a line, in 3D and 2D', () => {
-    const count = [
-      { tick: 11, ticks: 1, text: 'Tick 1' },
-      { tick: 12, ticks: 1, text: 'Tick 2' },
-    ];
-    for (const renderMode of ['3d', '2d'] as const) {
-      const scene = new SceneCompositor();
-      const drawn = [10, 11, 12, 13].map((tick) => {
-        const ctx = context(tick, { playerSpeech: { ...speech, count } });
-        ctx.options = { ...ctx.options, renderMode };
-        return (scene.build(ctx, projection, viewport).overheadTexts ?? []).map(({ key, text }) => [key, text]);
-      });
-      expect(drawn, renderMode).toEqual([
-        [],
-        [
-          ['player-speech', speech.lines[0].text],
-          ['player-tick-count', 'Tick 1'],
-        ],
-        [
-          ['player-speech', speech.lines[0].text],
-          ['player-tick-count', 'Tick 2'],
-        ],
-        [],
-      ]);
-      const alone = scene.build(
-        context(11, { playerSpeech: { lines: [], tickOffset: 0, count } }),
-        projection,
-        viewport,
-      );
-      expect((alone.overheadTexts ?? []).map(({ key }) => key)).toEqual(['player-tick-count']);
-    }
-  });
-
-  it('keeps the count and its line where they are as the prayer icon comes and goes; a line alone still moves', () => {
-    const scene = new SceneCompositor();
-    const heights = (prayer: PrayerType | null, playerSpeech: PlayerSpeechInput) => {
-      const ctx = context(11, { playerSpeech });
-      ctx.simulationState = { ...ctx.simulationState, activePrayer: prayer };
-      const texts = scene.build(ctx, projection, viewport).overheadTexts ?? [];
-      return Object.fromEntries(texts.map(({ key, screenY }) => [key, screenY]));
-    };
-    const count = [{ tick: 11, ticks: 1, text: 'Tick 1' }];
-    const up = heights(PrayerType.ProtectMelee, { ...speech, count });
-    expect(up['player-tick-count']).toBe(up['player-speech'] - 16);
-    expect(heights(null, { ...speech, count })).toEqual(up);
-    // The line keeps its place before the first count too.
-    expect(heights(null, { ...speech, count: [] })).toEqual({ 'player-speech': up['player-speech'] });
-    expect(heights(PrayerType.ProtectMelee, speech)).toEqual({ 'player-speech': up['player-speech'] });
-    expect(heights(null, speech)['player-speech']).toBe(up['player-speech'] + 25);
-  });
-
   it('is drawn only: the state it is drawn from is left as it was', () => {
     const scene = new SceneCompositor();
     const ctx = context(11, { playerSpeech: speech });

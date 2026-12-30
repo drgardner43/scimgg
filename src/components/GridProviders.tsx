@@ -130,6 +130,7 @@ interface GridProvidersSimulationProps {
   ghostActor?: GridProps['ghostActor'];
   stepMarks?: GridProps['stepMarks'];
   playerSpeech?: GridProps['playerSpeech'];
+  tickCounterNumber?: GridProps['tickCounterNumber'];
   /** Receives the mounted world view's projection to client pixels (training's pointer). Stable. */
   onWorldToClientChange?: GridProps['onWorldToClientChange'];
   /** Receives the hover-text probe (training's pointer). Stable. */
@@ -387,6 +388,7 @@ export function GridProviders({
     ghostActor = null,
     stepMarks = null,
     playerSpeech = null,
+    tickCounterNumber,
     onWorldToClientChange,
     onTooltipProbeChange,
     presentationAttempt = 0,
@@ -701,6 +703,7 @@ export function GridProviders({
       ghostActor,
       stepMarks,
       playerSpeech,
+      tickCounterNumber,
       onWorldToClientChange,
       onTooltipProbeChange,
       underlayLoader: underlayLoader ?? undefined,
@@ -818,6 +821,7 @@ export function GridProviders({
       ghostActor,
       stepMarks,
       playerSpeech,
+      tickCounterNumber,
       onWorldToClientChange,
       onTooltipProbeChange,
       tileMarkerWidth,

@@ -18,6 +18,7 @@ import {
   rearmDelayMs,
 } from '../session';
 import {
+  countNumber,
   fakeTrainingView,
   listTechs,
   missWords,
@@ -961,7 +962,7 @@ describe('views for the UI', () => {
       summary: 'The lobby.',
       topics: {
         Standing: { payoff: 'Stand still.' },
-        Stepping: { payoff: 'Step.', intro: 'When asked.', alternatives: true as const },
+        Stepping: { payoff: 'Step.', intro: 'When asked.', alternatives: { step: 'Step', hop: 'Hop' } },
         Turning: { payoff: 'Turn.' },
       },
     };
@@ -982,7 +983,7 @@ describe('views for the UI', () => {
     // Each listing carries its exact kind and its own binding's entry for its topic.
     expect(listTechs(techs, 'lobby').map((t) => [t.encounter, t.topicInfo])).toEqual([
       ['lobby', { payoff: 'Turn.' }],
-      ['lobby', { payoff: 'Step.', intro: 'When asked.', alternatives: true }],
+      ['lobby', { payoff: 'Step.', intro: 'When asked.', alternatives: { step: 'Step', hop: 'Hop' } }],
       ['lobby', null],
       ['lobby', { payoff: 'Stand still.' }],
     ]);
@@ -2479,13 +2480,12 @@ describe('a preview: Watch looping beside the menu', () => {
   });
 });
 
-describe('the count over the player', () => {
+describe('the lesson’s count', () => {
   const at = (...ticks: readonly number[]) => ({ starts: ({ tick }: Sample) => ticks.includes(tick), length: 3 });
   /** The example's frames run from tick 19 to 26: a count from 20, one from 24. */
   const counted: Tech = { ...prayerSwitch, count: at(20, 24) };
   const SHOWN = [null, 1, 2, 3, null, 1, 2, 3];
-  const number = ({ count, tick }: TrainingSessionView) =>
-    count === null || tick === null ? null : tick - count.startTick + 1;
+  const number = countNumber;
 
   it('counts from each start in Watch, shows nothing before the first or past its length, and follows the scrub', async () => {
     const { host, session, view } = open(counted, 'watch');
@@ -2578,7 +2578,7 @@ describe('the count over the player', () => {
         length: 5,
       },
     };
-    const startOf = (views: readonly TrainingSessionView[]) => views.find(({ count }) => count !== null)?.tick;
+    const startOf = (views: readonly TrainingSessionView[]) => views.find(({ count }) => count)?.tick;
     const example = open(arrival, 'watch');
     await example.host.settle();
     example.host.ticks(12);
@@ -2589,10 +2589,10 @@ describe('the count over the player', () => {
     learner.host.ticks(12);
     // The first view with a count is its 1.
     expect(startOf(learner.views)! - startOf(example.views)!).toBe(9 - 4);
-    expect(learner.views.find(({ count }) => count !== null)!.count!.startTick).toBe(startOf(learner.views));
+    expect(learner.views.find(({ count }) => count)!.count!.startTick).toBe(startOf(learner.views));
   });
 
-  it('is gone once Guided’s last judged tick has passed, and while a fight rests on its end', async () => {
+  it('stops once Guided’s last judged tick has passed, and is given up while a fight rests on its end', async () => {
     const always = { starts: ({ tick }: Sample) => tick === 18, length: 500 };
     const { host, session, view } = open({ ...prayerSwitch, count: always }, 'guided');
     await host.settle();
@@ -2610,36 +2610,68 @@ describe('the count over the player', () => {
     resting.host.tickUntil(() => resting.view().phase === 'holding');
     resting.host.learner(protect('range'));
     resting.host.tickUntil(() => resting.view().guided?.state === 'done');
-    expect(resting.view()).toMatchObject({ awaitsRestart: true, count: null });
+    expect(resting.view().awaitsRestart).toBe(true);
+    expect(resting.view().count).toBeUndefined();
   });
 
-  it('is never in a drill, its verdict or Review, and goes on a switch, an exit and for a lesson without one', async () => {
-    const always = { starts: () => true, length: 3 };
-    const drill = open({ ...prayerSwitch, count: always }, 'solo');
-    await drill.host.settle();
-    drill.session.start();
-    drill.host.tickUntil(() => drill.view().phase === 'verdict');
-    drill.session.review();
-    expect(drill.view().mode).toBe('review');
-    expect(drill.views.every(({ count }) => count === null)).toBe(true);
+  it('counts in a drill as in Watch, assisting nothing, and in Review on the frame shown', async () => {
+    const { host, session, view, views } = open(counted, 'solo');
+    await host.settle();
+    expect(view().count).toBeNull();
+    session.start();
+    const played: [number, number | null][] = [];
+    while (view().phase === 'live') {
+      host.tick();
+      played.push([view().tick!, number(view())]);
+    }
+    expect(played.length).toBeGreaterThan(3);
+    expect(played).toEqual(played.map((_, index) => [19 + index, SHOWN[index]]));
+    expect(views.some(({ assisted }) => assisted)).toBe(false);
+    session.review();
+    expect(view().mode).toBe('review');
+    for (const position of [2, 0, 3]) {
+      session.seek(position);
+      expect(number(view()), `frame ${position}`).toBe(played.find(([tick]) => tick === view().tick)![1]);
+    }
+    // The next attempt starts with none again.
+    session.solo();
+    expect(view().count).toBeNull();
+  });
 
-    const watched = open({ ...prayerSwitch, count: always }, 'watch');
+  it.each([
+    'solo',
+    'guided',
+  ] as const)('is given up on the results of a paused lesson in %s, and while the player goes on', async (mode) => {
+    const always = { starts: () => true, length: 3 };
+    const { host, session, view } = open({ ...prayerSwitch, pauseAfterAttempt: true, count: always }, mode);
+    await host.settle();
+    session.start();
+    if (mode === 'guided') {
+      host.tickUntil(() => view().phase === 'holding');
+      host.learner(protect('range'));
+    }
+    host.tickUntil(() => view().attemptEnd !== undefined);
+    expect(view().count).toBeUndefined();
+    session.keepFighting();
+    expect(view().attemptEnd?.fight).toBe('playing');
+    host.tick();
+    expect(view().count).toBeUndefined();
+    session.restart();
+    expect(view().count).toBeNull();
+  });
+
+  it('is given up on exit, and never kept by a lesson without one', async () => {
+    const watched = open(counted, 'watch');
     await watched.host.settle();
-    watched.host.tick();
-    expect(watched.view().count).not.toBeNull();
-    watched.session.solo();
-    expect(watched.view().count).toBeNull();
-    watched.session.watch();
-    await watched.host.settle();
-    watched.host.tick();
-    expect(watched.view().count).not.toBeNull();
+    watched.host.ticks(2);
+    expect(number(watched.view())).toBe(1);
     watched.session.exit();
-    expect(watched.view().count).toBeNull();
+    expect(watched.view().count).toBeUndefined();
 
     const plain = open(prayerSwitch, 'watch');
     await plain.host.settle();
     plain.host.ticks(8);
-    expect(plain.views.every(({ count }) => count === null)).toBe(true);
+    expect(plain.views.every(({ count }) => count === undefined)).toBe(true);
   });
 });
 

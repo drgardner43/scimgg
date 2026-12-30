@@ -1,6 +1,6 @@
 import { canonicalJson } from './canonicalJson';
 import type { Tech } from './model';
-import { attemptTickBound, isValidatedTech, trainingMessage, variationName, variationsOf } from './tech';
+import { attemptTickBound, isOneLine, isValidatedTech, trainingMessage, variationName, variationsOf } from './tech';
 
 /** No drill runs past this tick (ten minutes): an attempt, its pre-roll and its CI run stay cheap. */
 export const MAX_TECH_TICKS = 1000;
@@ -87,6 +87,7 @@ export function validateCatalog(files: readonly TechFile[], context: CatalogCont
   }
   problems.push(...topicProblems(files));
   problems.push(...methodProblems(files));
+  problems.push(...alternativesProblems(files));
   return problems;
 }
 
@@ -191,6 +192,44 @@ function methodProblems(files: readonly TechFile[]): string[] {
     }
   }
   return problems;
+}
+
+/**
+ * A topic's `alternatives` are the one place that orders and names its ways, so they list exactly its
+ * `method` Techs of that encounter kind: at least two, each with a label.
+ */
+function alternativesProblems(files: readonly TechFile[]): string[] {
+  const techs = files.map(({ exported }) => exported).filter(isValidatedTech);
+  const seen = new Set<string>();
+  return techs.flatMap(({ situation: { encounter, trainingMenu } }) =>
+    Object.entries(trainingMenu?.topics ?? {}).flatMap(([topic, { alternatives }]) => {
+      const key = `${encounter}:${topic}`;
+      if (!alternatives || seen.has(key)) return [];
+      seen.add(key);
+      const lessons = techs
+        .filter((t) => t.purpose === 'method' && t.situation.encounter === encounter && t.topic === topic)
+        .map((t) => t.id);
+      const listed = Object.keys(alternatives);
+      const missing = lessons.filter((id) => !listed.includes(id));
+      const foreign = listed.filter((id) => !lessons.includes(id));
+      const unnamed = listed.filter((id) => !isOneLine(alternatives[id]));
+      const problem = (expected: string) =>
+        trainingMessage(
+          `method '${topic}' (${encounter})`,
+          'alternatives',
+          expected,
+          `the binding's trainingMenu.topics['${topic}'].alternatives: each of its lessons' ids with a short label`,
+        );
+      return [
+        ...(missing.length > 0
+          ? [problem(`expected every lesson of the method, but ${missing.join(', ')} is missing`)]
+          : []),
+        ...(foreign.length > 0 ? [problem(`expected only lessons of the method, got ${foreign.join(', ')}`)] : []),
+        ...(listed.length < 2 ? [problem(`expected at least two to choose between, got ${listed.length}`)] : []),
+        ...(unnamed.length > 0 ? [problem(`expected a one-line label for ${unnamed.join(', ')}`)] : []),
+      ];
+    }),
+  );
 }
 
 /** A check's `practicedIn` must name a Tech in the catalog, of the same encounter. */

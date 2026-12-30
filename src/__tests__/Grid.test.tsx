@@ -2144,6 +2144,31 @@ describe('Grid', () => {
       expect(overheadOrigin()).toBe(1);
     });
 
+    it('leaves a lesson’s count alone, which only the Tick Counter shows and only where it is on', () => {
+      const overhead = () => viewportProps.current?.playerOverheadNumbers?.tickCounter;
+      const lesson = (value: number | null) => ({ visualTicks, tickCounterNumber: { value, max: 7 } });
+      const { rerender } = render(grid(7, lesson(6)));
+      expect([infobox(), visualTick()]).toEqual(['6', '3']);
+      expect(overhead()?.count).toEqual({ value: 6, max: 7 });
+
+      // The key still restarts Visual Ticks.
+      fireEvent.keyDown(document.body, { key: 't' });
+      expect([infobox(), visualTick()]).toEqual(['6', '1']);
+      expect(overhead()?.count).toEqual({ value: 6, max: 7 });
+
+      rerender(grid(8, lesson(null)));
+      expect([infobox(), visualTick()]).toEqual(['-', '2']);
+      rerender(grid(8, { ...lesson(6), showTickCounterInfobox: false }));
+      expect(infobox()).toBeUndefined();
+      rerender(grid(8, { ...lesson(6), showTickCounter: false }));
+      expect([infobox(), overhead()]).toEqual([undefined, null]);
+
+      // The lesson over and its fight set up afresh: the plugin's own cycle.
+      rerender(grid(2, { visualTicks }));
+      expect([infobox(), visualTick()]).toEqual(['2', '2']);
+      expect(overhead()?.count).toBeUndefined();
+    });
+
     it('works with either plugin on alone', () => {
       const { rerender } = render(grid(7));
       fireEvent.keyDown(document.body, { key: 't' });

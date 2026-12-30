@@ -242,7 +242,7 @@ is looking.
 
 - **The topic** (`payoff`, `intro`): what it is, why and when.
 - **`about`**: the goal.
-- **The example's lines, count and markers**: how. A decision's line is the third argument of
+- **The example's lines and markers, and the count** in the player's Tick Counter: how. A decision's line is the third argument of
   `decision(prompt, input, say)`: one short line said over the player in Watch, `null` for none, absent
   for the prompt itself. Say what the picture alone cannot show, and nothing a player can see.
 - **Guided's prompts and tips**: what to do now, and how to fix it. Guided does not show the example's
@@ -295,9 +295,11 @@ or gives a caveat, and never repeats the payoff. Topics side by side may share a
   another method with its own topic.
 - A single `method` Tech is a method of one lesson, listed without a number.
 - Lessons that are independent ways to do one thing (from the west side or the east) are not steps.
-  Give them one topic with `alternatives: true` beside its `payoff`, and no `buildsOn` between them:
-  they are listed without numbers, and trying one does not suggest the next. Write the menu
-  `as const satisfies Situation['trainingMenu']`, or `true` widens to `boolean`.
+  Give them one topic with `alternatives` beside its `payoff`, and no `buildsOn` between them. It lists
+  every one of them by id with a short label, in the order to offer them
+  (`alternatives: { 'verzik-p2-boak-west': 'West', 'verzik-p2-boak-east': 'East' }`). They share one row
+  and one page, both named for the topic, where the label chooses the way; trying one does not suggest
+  the next. Keep each `title` full (`West Boak`): the running lesson and Results show it alone.
 - The kind is exact: a contract's method is another method than the base fight's of the same
   topic, so give each kind's steps their own chain.
 - A drill with the same topic stays a drill, even when it builds on a step of the method.
@@ -305,7 +307,8 @@ or gives a caveat, and never repeats the payoff. Topics side by side may share a
   `goalVersion`, so leave `goalVersion` alone unless what counts changes.
 
 `tech()` refuses a method without a topic or without a `payoff` for it; the catalog test refuses a
-second first step, none, or a fork, an alternative that builds on another, and two lessons of a kind
+second first step, none, or a fork, an alternative that builds on another, `alternatives` that are not
+exactly the method's lessons with a label each, and two lessons of a kind
 whose bindings describe a topic differently, naming the Tech ids and the fix.
 
 ## Variations
@@ -923,10 +926,12 @@ export const MAGE_TILES: readonly Tile[] = (MAGE_PACK?.markers ?? [])
   .map((marker): Tile => [marker.x, marker.y]);
 ```
 
-- **The count** a method is taught on: `count` puts "Tick N" over the player in Watch and Guided,
-  never in a drill. Use it when the text names clicks by tick ("on tick 4, attack her"), and count
-  the same way in both: the sample that shows the start is tick 1, and a click made on tick N lands
-  on the next one, so an example input N ticks after the start (`beforeOffset`) is clicked on tick N.
+- **The count** a method is taught on: with `count`, the player's Tick Counter shows the lesson's number
+  in place of its own cycle, in every mode. A player may have that plugin off, so the text must stand
+  without it ("His attack is 1. Click out on 6"; "Out on tick 6"). Use it when the text names clicks by
+  tick, and count the same way in both: the sample that shows the start is tick 1, and a click made on
+  tick N lands on the next one, so an example input N ticks after the start (`beforeOffset`) is clicked
+  on tick N.
   `starts` reads one sample and nothing else, and every world of the lesson shares it. `length` is
   the last number shown before a new start: the last tick the lesson asks something on.
 
