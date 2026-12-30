@@ -702,6 +702,7 @@ export interface GridProps {
   xpDropsOnTarget?: boolean;
   xpDropsOffsetX?: number;
   xpDropsOffsetY?: number;
+  xpDropsFontSize?: number;
   xpDropsSpeed?: number;
   xpDropsPosition?: UIPosition | null;
   onXpDropsPositionChange?: (position: UIPosition) => void;
@@ -842,6 +843,8 @@ export interface GridProps {
   chatboxTransparent?: boolean;
   /** The client's "Click through transparent chatbox". Read only while the chatbox is transparent. */
   chatboxClickThrough?: boolean;
+  /** Draws the chatbox's scrollbar left of the messages, in every desktop layout. */
+  chatboxScrollbarLeft?: boolean;
   /**
    * The desktop top chrome's app-owned parts (launcher/TopChrome.tsx): the menu's buttons, Plugins,
    * the Modifiers launcher, the FPS readout, whether a drawer tucks the row, and whether a combat tutorial hides Replay.
@@ -1556,6 +1559,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     xpDropsOnTarget = false,
     xpDropsOffsetX = 0,
     xpDropsOffsetY = 0,
+    xpDropsFontSize = 16,
     xpDropsSpeed = 44,
     xpDropsPosition,
     onXpDropsPositionChange,
@@ -1634,6 +1638,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     onChatboxVisibleChange,
     chatboxTransparent = PERSISTED_SETTINGS_DEFAULTS.transparentChatbox,
     chatboxClickThrough = PERSISTED_SETTINGS_DEFAULTS.clickThroughTransparentChatbox,
+    chatboxScrollbarLeft = PERSISTED_SETTINGS_DEFAULTS.chatboxScrollbarLeft,
     topChrome,
     compactOrbs,
     compactOrbsLayout,
@@ -3522,6 +3527,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                         showPredictedHit={xpDropsShowPredictedHit}
                         grouped={xpDropsGrouped}
                         showIcons={xpDropsShowIcons}
+                        fontSize={xpDropsFontSize}
                         speed={xpDropsSpeed}
                         offsetX={xpDropsOffsetX}
                         offsetY={xpDropsOffsetY}
@@ -3803,6 +3809,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                         visible={chatboxVisible}
                         transparent={chatboxTransparent && !isFixedLayout}
                         clickThrough={chatboxClickThrough}
+                        scrollbarLeft={chatboxScrollbarLeft}
                         sceneRef={sceneRef}
                         onToggle={toggleChatbox}
                       />
@@ -4090,6 +4097,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                       showPredictedHit={xpDropsShowPredictedHit}
                       grouped={xpDropsGrouped}
                       showIcons={xpDropsShowIcons}
+                      fontSize={xpDropsFontSize}
                       speed={xpDropsSpeed}
                       onTarget={xpDropsOnTarget}
                       position={mobileHud?.xpDrops ?? xpDropsPosition}

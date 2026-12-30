@@ -444,6 +444,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
     transparentSidePanel,
     hotkeysCloseSidePanel,
     clickThroughTransparentChatbox,
+    chatboxScrollbarLeft,
     inputLagMs,
     fightStartCountdown: fightStartCountdownEnabled,
     fightStartCountdownTicks,
@@ -3351,6 +3352,8 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
               onHotkeysCloseSidePanelChange: (next) => updateSetting('hotkeysCloseSidePanel', next),
               clickThroughTransparentChatbox,
               onClickThroughTransparentChatboxChange: (next) => updateSetting('clickThroughTransparentChatbox', next),
+              chatboxScrollbarLeft,
+              onChatboxScrollbarLeftChange: (next) => updateSetting('chatboxScrollbarLeft', next),
               onOpenPopout: handleOpenPopout,
               canPopOut: !IS_POPOUT_WINDOW,
               isPopoutWindow: IS_POPOUT_WINDOW,
@@ -3685,6 +3688,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             xpDropsOnTarget={xpDropState.onTarget}
                             xpDropsOffsetX={xpDropState.offsetX}
                             xpDropsOffsetY={xpDropState.offsetY}
+                            xpDropsFontSize={xpDropState.fontSize}
                             xpDropsSpeed={xpDropState.speed}
                             xpDropsPosition={xpDropState.position}
                             onXpDropsPositionChange={xpDropState.setPosition}
@@ -3700,6 +3704,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             onChatboxVisibleChange={replay.replayMode ? undefined : handleChatboxVisibleChange}
                             chatboxTransparent={transparentChatbox}
                             chatboxClickThrough={clickThroughTransparentChatbox}
+                            chatboxScrollbarLeft={chatboxScrollbarLeft}
                             topChrome={
                               isMobileLayout
                                 ? undefined
@@ -3995,6 +4000,8 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
             xpDropsOffsetX={xpDropState.offsetX}
             xpDropsOffsetY={xpDropState.offsetY}
             onXpDropsOffsetChange={xpDropState.setOffset}
+            xpDropsFontSize={xpDropState.fontSize}
+            onXpDropsFontSizeChange={xpDropState.setFontSize}
             xpDropsSpeed={xpDropState.speed}
             onXpDropsSpeedChange={xpDropState.setSpeed}
             bossHealthBarEnabled={bossHealthBarState.enabled}
